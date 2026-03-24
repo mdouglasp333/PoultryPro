@@ -9,7 +9,8 @@ import {
   LineChart, Line, Legend, Area, AreaChart
 } from "recharts";
 import { 
-  TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff
+  TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
+  Wheat, Scale
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -104,6 +105,75 @@ export default function Dashboard() {
           subtitle="Target < 5%"
         />
       </div>
+
+      {/* Today at a Glance */}
+      {(() => {
+        // Expected bird weight (g) by week for layer hens (Lohmann/ISA Brown standard targets)
+        const weightTargets: [number, number][] = [
+          [0, 40], [1, 120], [2, 180], [3, 260], [4, 340], [5, 450],
+          [6, 570], [7, 680], [8, 800], [10, 1030], [12, 1200],
+          [14, 1350], [16, 1450], [18, 1550], [20, 1600], [24, 1720],
+          [28, 1750], [32, 1780], [80, 1800],
+        ];
+        const weeks = data.flockAgeWeeks || 0;
+        let birdWeight = 0;
+        for (let i = 0; i < weightTargets.length - 1; i++) {
+          const [w0, g0] = weightTargets[i];
+          const [w1, g1] = weightTargets[i + 1];
+          if (weeks >= w0 && weeks <= w1) {
+            const t = (weeks - w0) / (w1 - w0);
+            birdWeight = Math.round(g0 + t * (g1 - g0));
+            break;
+          }
+        }
+
+        const glanceStats = [
+          {
+            icon: Wheat,
+            label: "Daily Feed Required",
+            value: `${(data.dailyFeedRequirementKg || 0).toFixed(1)} kg`,
+            sub: `${((data.dailyFeedRequirementKg || 0) / (data.currentLiveBirds || 1) * 1000).toFixed(0)} g/bird/day`,
+            color: "text-amber-600",
+            bg: "bg-amber-50",
+            border: "border-amber-200",
+          },
+          {
+            icon: Egg,
+            label: "Expected Eggs / Day",
+            value: `${Math.round(data.projectedEggsPerDay || 0)} eggs`,
+            sub: `≈ ${((data.projectedEggsPerDay || 0) / 30).toFixed(1)} trays/day`,
+            color: "text-orange-500",
+            bg: "bg-orange-50",
+            border: "border-orange-200",
+          },
+          {
+            icon: Scale,
+            label: `Bird Weight — Week ${Math.floor(weeks)}`,
+            value: birdWeight >= 1000 ? `${(birdWeight / 1000).toFixed(2)} kg` : `${birdWeight} g`,
+            sub: "Standard layer target",
+            color: "text-green-600",
+            bg: "bg-green-50",
+            border: "border-green-200",
+          },
+        ];
+
+        return (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            {glanceStats.map(({ icon: Icon, label, value, sub, color, bg, border }) => (
+              <div key={label} className={`flex items-center gap-4 rounded-2xl border ${border} ${bg} px-6 py-4 shadow-sm`}>
+                <div className={`w-12 h-12 rounded-xl ${bg} border ${border} flex items-center justify-center flex-shrink-0 shadow-inner`}>
+                  <Icon className={`w-6 h-6 ${color}`} />
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">{label}</p>
+                  <p className={`text-2xl font-display font-bold leading-tight ${color}`}>{value}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{sub}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {/* Pricing Strategy Card */}
