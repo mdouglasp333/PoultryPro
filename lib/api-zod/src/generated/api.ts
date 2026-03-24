@@ -316,6 +316,8 @@ export const GetSummaryResponse = zod.object({
   marketPricePerTray: zod.number().optional(),
   profitMarginPct: zod.number().optional(),
   marketVsSuggestedDiff: zod.number().optional(),
+  nextNcdIbDate: zod.string().nullable().optional(),
+  nextDewormingDate: zod.string().nullable().optional(),
 });
 
 /**

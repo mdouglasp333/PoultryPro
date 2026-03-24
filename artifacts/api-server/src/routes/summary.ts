@@ -222,6 +222,32 @@ router.get("/summary", async (_req, res): Promise<void> => {
   const marketPricePerTray = flock?.avgMarketEggPriceTray ?? 12000;
   const marketVsSuggestedDiff = marketPricePerTray - suggestedPricePerTray;
 
+  // Recurring reminder dates (computed dynamically — not stored as calendar rows)
+  function addDaysToDate(dateStr: string, days: number): string {
+    const d = new Date(dateStr);
+    d.setDate(d.getDate() + days);
+    return d.toISOString().split("T")[0];
+  }
+
+  let nextNcdIbDate: string | null = null;
+  let nextDewormingDate: string | null = null;
+
+  if (flock) {
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const start = new Date(flock.startDate); start.setHours(0, 0, 0, 0);
+    const daysFromStart = Math.floor((today.getTime() - start.getTime()) / 86400000);
+
+    // NCD+IB: first recurring at day 160 (week 23, after week 15 dose at day 104), then every 56 days (8 weeks)
+    let nextNcdDay = 160;
+    while (nextNcdDay <= daysFromStart) nextNcdDay += 56;
+    nextNcdIbDate = addDaysToDate(flock.startDate, nextNcdDay);
+
+    // Deworming: first dose at day 48 (week 7), then every 91 days (3 months)
+    let nextDewormDay = 48;
+    while (nextDewormDay <= daysFromStart) nextDewormDay += 91;
+    nextDewormingDate = addDaysToDate(flock.startDate, nextDewormDay);
+  }
+
   res.json(
     GetSummaryResponse.parse({
       totalFeedCost,
@@ -246,6 +272,8 @@ router.get("/summary", async (_req, res): Promise<void> => {
       marketPricePerTray,
       profitMarginPct,
       marketVsSuggestedDiff,
+      nextNcdIbDate,
+      nextDewormingDate,
     })
   );
 });

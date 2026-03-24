@@ -189,17 +189,29 @@ export default function Dashboard() {
           <h3 className="font-display font-bold text-lg">Vaccination Calendar</h3>
         </div>
 
-        {/* Reminder banner */}
-        {vaccines && (() => {
+        {/* Reminder banners */}
+        {(() => {
           const today = new Date(); today.setHours(0,0,0,0);
-          const missed = vaccines.filter(v => !v.done && v.dueDate && new Date(v.dueDate) < today);
-          const soon = vaccines.filter(v => {
+
+          // One-time vaccine reminders (missed or due within 7 days)
+          const missed = vaccines?.filter(v => !v.done && v.dueDate && (() => { const d = new Date(v.dueDate!); d.setHours(0,0,0,0); return d < today; })()) ?? [];
+          const soon = vaccines?.filter(v => {
             if (v.done || !v.dueDate) return false;
             const due = new Date(v.dueDate); due.setHours(0,0,0,0);
             const diff = Math.ceil((due.getTime() - today.getTime()) / 86400000);
             return diff >= 0 && diff <= 7;
-          });
-          if (missed.length === 0 && soon.length === 0) return null;
+          }) ?? [];
+
+          // Recurring reminder helpers
+          const ncdDate = data.nextNcdIbDate ? (() => { const d = new Date(data.nextNcdIbDate!); d.setHours(0,0,0,0); return d; })() : null;
+          const dewormDate = data.nextDewormingDate ? (() => { const d = new Date(data.nextDewormingDate!); d.setHours(0,0,0,0); return d; })() : null;
+          const ncdDays = ncdDate ? Math.ceil((ncdDate.getTime() - today.getTime()) / 86400000) : null;
+          const dewormDays = dewormDate ? Math.ceil((dewormDate.getTime() - today.getTime()) / 86400000) : null;
+          const ncdSoon = ncdDays !== null && ncdDays <= 14;
+          const dewormSoon = dewormDays !== null && dewormDays <= 14;
+
+          if (missed.length === 0 && soon.length === 0 && !ncdSoon && !dewormSoon) return null;
+
           return (
             <div className="px-6 py-4 flex flex-col gap-2">
               {missed.length > 0 && (
@@ -209,9 +221,7 @@ export default function Dashboard() {
                     <p className="text-sm font-semibold text-red-700">
                       {missed.length} missed vaccination{missed.length > 1 ? 's' : ''}
                     </p>
-                    <p className="text-xs text-red-600 mt-0.5">
-                      {missed.map(v => v.vaccine).join(' · ')}
-                    </p>
+                    <p className="text-xs text-red-600 mt-0.5">{missed.map(v => v.vaccine).join(' · ')}</p>
                   </div>
                 </div>
               )}
@@ -228,6 +238,32 @@ export default function Dashboard() {
                         const diff = Math.ceil((due.getTime() - today.getTime()) / 86400000);
                         return `${v.vaccine} (${diff === 0 ? 'today' : `in ${diff}d`})`;
                       }).join(' · ')}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {ncdSoon && ncdDays !== null && ncdDate && (
+                <div className={`flex items-start gap-3 rounded-xl px-4 py-3 border ${ncdDays <= 0 ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
+                  <BellRing className={`w-5 h-5 mt-0.5 flex-shrink-0 ${ncdDays <= 0 ? 'text-red-500' : 'text-amber-500'}`} />
+                  <div>
+                    <p className={`text-sm font-semibold ${ncdDays <= 0 ? 'text-red-700' : 'text-amber-700'}`}>
+                      Newcastle + Infectious Bronchitis — {ncdDays <= 0 ? 'due today!' : ncdDays === 1 ? 'due tomorrow' : `due in ${ncdDays} days`}
+                    </p>
+                    <p className={`text-xs mt-0.5 ${ncdDays <= 0 ? 'text-red-600' : 'text-amber-600'}`}>
+                      Recurring every 8 weeks · Next dose: {format(ncdDate, 'MMM dd, yyyy')} · Coarse Spray / Drinking Water
+                    </p>
+                  </div>
+                </div>
+              )}
+              {dewormSoon && dewormDays !== null && dewormDate && (
+                <div className={`flex items-start gap-3 rounded-xl px-4 py-3 border ${dewormDays <= 0 ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
+                  <BellRing className={`w-5 h-5 mt-0.5 flex-shrink-0 ${dewormDays <= 0 ? 'text-red-500' : 'text-amber-500'}`} />
+                  <div>
+                    <p className={`text-sm font-semibold ${dewormDays <= 0 ? 'text-red-700' : 'text-amber-700'}`}>
+                      Deworming — {dewormDays <= 0 ? 'due today!' : dewormDays === 1 ? 'due tomorrow' : `due in ${dewormDays} days`}
+                    </p>
+                    <p className={`text-xs mt-0.5 ${dewormDays <= 0 ? 'text-red-600' : 'text-amber-600'}`}>
+                      Recurring every 3 months · Next dose: {format(dewormDate, 'MMM dd, yyyy')} · Oral / Drinking Water
                     </p>
                   </div>
                 </div>
