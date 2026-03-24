@@ -1,6 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
-import { backfillFeedCosts } from "./routes/daily-records";
+import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 
 const rawPort = process.env["PORT"];
 
@@ -26,5 +26,8 @@ app.listen(port, (err) => {
 
   backfillFeedCosts().catch((e) =>
     logger.warn({ err: e }, "Feed cost backfill failed (non-fatal)")
+  );
+  backfillPriceSnapshots().catch((e) =>
+    logger.warn({ err: e }, "Price snapshot backfill failed (non-fatal)")
   );
 });

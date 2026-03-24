@@ -99,30 +99,30 @@ export default function DailyRecords() {
   const existing = records?.find((r) => r.date === selectedDate);
   const isPastDate = selectedDate < today;
 
-  // Derive the price that was actually used when this record was last saved.
-  // If the record has both quantity and revenue stored, back-calculate the unit price.
-  // Otherwise fall back to the current setting.
-  const effectivePricePerEgg: number = (() => {
-    if (!isPastDate) return currentPricePerEgg;
-    const sold = existing?.eggsSold ?? 0;
-    const rev = existing?.eggRevenueUgx ?? 0;
-    if (sold > 0 && rev > 0) return rev / sold;
-    return currentPricePerEgg;
-  })();
+  // For past records: use the stored price snapshot from the DB.
+  // These were captured when the record was first saved, so they reflect
+  // the exact prices that were in the system on that date.
+  // Fall back to current prices if the snapshot hasn't been populated yet.
+  const effectivePricePerEgg: number = isPastDate
+    ? (existing?.snapshotEggPricePerEgg ?? currentPricePerEgg)
+    : currentPricePerEgg;
 
-  const effectivePricePerBird: number = (() => {
-    if (!isPastDate) return currentPricePerBird;
-    const culled = existing?.birdsCulledSold ?? 0;
-    const rev = existing?.cullRevenueUgx ?? 0;
-    if (culled > 0 && rev > 0) return rev / culled;
-    return currentPricePerBird;
-  })();
+  const effectivePricePerBird: number = isPastDate
+    ? (existing?.snapshotCullPricePerBird ?? currentPricePerBird)
+    : currentPricePerBird;
+
+  // The snapshot feed cost per kg is stored on the record — use it for past records
+  // to compute how feed entry changes would affect cost, based on that day's prices.
+  const effectiveFeedCostPerKg: number | null = isPastDate
+    ? (existing?.snapshotFeedCostPerKg ?? null)
+    : null;
 
   const usingHistoricalPrices =
     isPastDate &&
     existing != null &&
-    (effectivePricePerEgg !== currentPricePerEgg ||
-      effectivePricePerBird !== currentPricePerBird);
+    (Math.abs(effectivePricePerEgg - currentPricePerEgg) > 0.01 ||
+     Math.abs(effectivePricePerBird - currentPricePerBird) > 0.01 ||
+     effectiveFeedCostPerKg !== null);
 
   const form = useForm<RecordFormValues>({
     resolver: zodResolver(recordSchema),
@@ -171,7 +171,12 @@ export default function DailyRecords() {
     form.setValue("cullRevenueUgx", Math.round(culled * effectivePricePerBird), { shouldDirty: true });
   }, [birdsCulledVal, effectivePricePerBird]);
 
-  const estimatedFeedCost = calcFeedCost(selectedDate, Number(feedKgWatched) || 0);
+  // For past records: use snapshot cost/kg (prices locked to that date) × current form kg value.
+  // For today: recompute live from current ingredient prices.
+  const feedKgNum = Number(feedKgWatched) || 0;
+  const estimatedFeedCost = isPastDate && effectiveFeedCostPerKg !== null
+    ? feedKgNum * effectiveFeedCostPerKg
+    : calcFeedCost(selectedDate, feedKgNum);
 
   const goToPrev = () => {
     setSelectedDate(subDays(parseISO(selectedDate), 1).toISOString().split("T")[0]);
@@ -278,8 +283,11 @@ export default function DailyRecords() {
                 <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
                   <Flame className="w-4 h-4 text-amber-500 flex-shrink-0" />
                   <p className="text-sm text-amber-800">
-                    Estimated feed cost: <span className="font-semibold">UGX {Math.round(estimatedFeedCost).toLocaleString()}</span>
-                    <span className="text-amber-600"> (auto from ingredient prices)</span>
+                    Feed cost: <span className="font-semibold">UGX {Math.round(estimatedFeedCost).toLocaleString()}</span>
+                    {isPastDate && effectiveFeedCostPerKg !== null
+                      ? <span className="text-amber-600"> (UGX {Math.round(effectiveFeedCostPerKg).toLocaleString()}/kg — locked to this date's prices)</span>
+                      : <span className="text-amber-600"> (auto from ingredient prices)</span>
+                    }
                   </p>
                 </div>
               )}

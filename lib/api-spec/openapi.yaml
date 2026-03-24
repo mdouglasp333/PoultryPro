@@ -417,6 +417,14 @@ components:
           type: number
         deadBirdsToday:
           type: number
+        feedCostUgx:
+          type: number
+        snapshotEggPricePerEgg:
+          type: number
+        snapshotCullPricePerBird:
+          type: number
+        snapshotFeedCostPerKg:
+          type: number
         notes:
           type: string
       required:

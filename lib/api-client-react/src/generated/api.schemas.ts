@@ -48,6 +48,10 @@ export interface DailyRecord {
   birdsCulledSold?: number;
   cullRevenueUgx?: number;
   deadBirdsToday?: number;
+  feedCostUgx?: number | null;
+  snapshotEggPricePerEgg?: number | null;
+  snapshotCullPricePerBird?: number | null;
+  snapshotFeedCostPerKg?: number | null;
   notes?: string;
 }
 
