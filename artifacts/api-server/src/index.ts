@@ -2,6 +2,7 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
+import { ensureDefaultFeedIngredients } from "./lib/seed";
 
 const rawPort = process.env["PORT"];
 
@@ -27,6 +28,10 @@ app.listen(port, (err) => {
 
   ensureAdminExists().catch((e) =>
     logger.warn({ err: e }, "Admin seed failed (non-fatal)")
+  );
+
+  ensureDefaultFeedIngredients().catch((e) =>
+    logger.warn({ err: e }, "Feed ingredient seed failed (non-fatal)")
   );
 
   backfillFeedCosts().catch((e) =>

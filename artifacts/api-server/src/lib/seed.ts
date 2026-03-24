@@ -2,6 +2,30 @@ import { db, flocksTable, farmsTable, usersTable, dailyRecordsTable, expensesTab
 import { eq, isNull } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 
+const DEFAULT_INGREDIENTS = [
+  { name: "Galdus Layer",     pricePerKgUgx: 3680, preStarter: 11, starter: 0,  grower: 0,  developer: 0,   preLayer: 0,   prePeak: 0,   layer1: 0,   layer2: 0   },
+  { name: "KBC 30/35",        pricePerKgUgx: 3900, preStarter: 0,  starter: 50, grower: 50, developer: 0,   preLayer: 0,   prePeak: 0,   layer1: 0,   layer2: 0   },
+  { name: "KLC 5",            pricePerKgUgx: 4260, preStarter: 0,  starter: 0,  grower: 0,  developer: 50,  preLayer: 50,  prePeak: 50,  layer1: 50,  layer2: 50  },
+  { name: "Broken Maize",     pricePerKgUgx: 1200, preStarter: 0,  starter: 76, grower: 87, developer: 260, preLayer: 50,  prePeak: 50,  layer1: 40,  layer2: 30  },
+  { name: "Maize Bran",       pricePerKgUgx:  850, preStarter: 0,  starter: 17, grower: 30, developer: 110, preLayer: 180, prePeak: 100, layer1: 70,  layer2: 60  },
+  { name: "Soya Cake",        pricePerKgUgx: 2900, preStarter: 0,  starter: 0,  grower: 0,  developer: 180, preLayer: 100, prePeak: 70,  layer1: 60,  layer2: 60  },
+  { name: "Sun Flower",       pricePerKgUgx: 1400, preStarter: 0,  starter: 0,  grower: 0,  developer: 100, preLayer: 70,  prePeak: 60,  layer1: 50,  layer2: 50  },
+  { name: "Limestone/Shells", pricePerKgUgx:  600, preStarter: 0,  starter: 0,  grower: 0,  developer: 60,  preLayer: 80,  prePeak: 110, layer1: 120, layer2: 117 },
+];
+
+export async function ensureDefaultFeedIngredients(): Promise<void> {
+  const flocks = await db.select().from(flocksTable);
+  for (const flock of flocks) {
+    const existing = await db.select().from(feedIngredientsTable).where(eq(feedIngredientsTable.flockId, flock.id)).limit(1);
+    if (existing.length === 0) {
+      await db.insert(feedIngredientsTable).values(
+        DEFAULT_INGREDIENTS.map(ing => ({ ...ing, flockId: flock.id }))
+      );
+      console.log(`[seed] Seeded default feed ingredients for flock ${flock.id} (${flock.name})`);
+    }
+  }
+}
+
 export async function ensureDefaultFarmAndFlock(): Promise<void> {
   const existingFarms = await db.select().from(farmsTable).limit(1);
   if (existingFarms.length > 0) {

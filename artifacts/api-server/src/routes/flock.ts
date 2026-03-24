@@ -7,6 +7,7 @@ import {
   UpdateFlockResponse,
 } from "@workspace/api-zod";
 import { requireRole } from "../middlewares/authMiddleware";
+import { ensureDefaultFeedIngredients } from "../lib/seed";
 
 const router: IRouter = Router();
 
@@ -110,6 +111,9 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
       isActive: true,
     })
     .returning();
+
+  // Seed default feed ingredients for the new flock
+  ensureDefaultFeedIngredients().catch(() => {});
 
   // Auto-switch to the new flock
   req.session.activeFlockId = flock.id;
