@@ -20,8 +20,8 @@ function cn(...inputs: ClassValue[]) {
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/records", label: "Daily Records", icon: BookOpenCheck },
-  { href: "/report", label: "Records Report", icon: FileBarChart2 },
   { href: "/expenses", label: "Expenses", icon: Receipt },
+  { href: "/report", label: "Reports", icon: FileBarChart2 },
   { href: "/feed", label: "Feed Formula", icon: TestTube },
   { href: "/production", label: "Egg Production", icon: Egg },
   { href: "/settings", label: "Flock Settings", icon: Settings },

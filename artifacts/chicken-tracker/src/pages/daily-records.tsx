@@ -2,13 +2,15 @@ import { useEffect } from "react";
 import {
   useGetDailyRecords,
   useCreateDailyRecord,
+  useGetFeedFormulation,
+  useGetSummary,
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Save, ChevronLeft, ChevronRight } from "lucide-react";
+import { Save, ChevronLeft, ChevronRight, Flame } from "lucide-react";
 import { format, addDays, subDays, parseISO } from "date-fns";
 import { useState } from "react";
 
@@ -38,13 +40,57 @@ const emptyValues = (date: string): RecordFormValues => ({
   notes: "",
 });
 
+function getFeedPhase(ageWeeks: number): string {
+  if (ageWeeks < 1) return "Pre Starter";
+  if (ageWeeks < 8) return "Starter";
+  if (ageWeeks < 12) return "Grower";
+  if (ageWeeks < 16) return "Developer";
+  if (ageWeeks < 18) return "Pre Layer";
+  if (ageWeeks < 20) return "Pre Peak";
+  if (ageWeeks < 40) return "Layer 1";
+  return "Layer 2";
+}
+
+const PHASE_KEYS: Record<string, string> = {
+  "Pre Starter": "preStarter",
+  Starter: "starter",
+  Grower: "grower",
+  Developer: "developer",
+  "Pre Layer": "preLayer",
+  "Pre Peak": "prePeak",
+  "Layer 1": "layer1",
+  "Layer 2": "layer2",
+};
+
 export default function DailyRecords() {
   const today = new Date().toISOString().split("T")[0];
   const [selectedDate, setSelectedDate] = useState(today);
 
   const { data: records } = useGetDailyRecords();
+  const { data: formulation } = useGetFeedFormulation();
+  const { data: summary } = useGetSummary();
   const createMutation = useCreateDailyRecord();
   const queryClient = useQueryClient();
+
+  // Calculate feed cost per kg for a given date
+  const calcFeedCost = (date: string, feedKg: number): number => {
+    if (!formulation?.ingredients || !summary?.flockAgeWeeks) return 0;
+    const todayMs = new Date().getTime();
+    const flockStartMs = todayMs - summary.flockAgeWeeks * 7 * 24 * 60 * 60 * 1000;
+    const recordMs = new Date(date).getTime();
+    const dayOffset = (recordMs - flockStartMs) / (1000 * 60 * 60 * 24);
+    const weekOffset = Math.max(0, dayOffset / 7);
+    const phase = getFeedPhase(weekOffset);
+    const key = PHASE_KEYS[phase] ?? "starter";
+    let totalQty = 0, totalCost = 0;
+    for (const ing of formulation.ingredients) {
+      const qty = (ing as any)[key] ?? 0;
+      totalQty += qty;
+      totalCost += qty * ing.pricePerKgUgx;
+    }
+    const costPerKg = totalQty > 0 ? totalCost / totalQty : 0;
+    return feedKg * costPerKg;
+  };
 
   const existing = records?.find((r) => r.date === selectedDate);
 
@@ -82,6 +128,8 @@ export default function DailyRecords() {
   };
 
   const [saved, setSaved] = useState(false);
+  const feedKgWatched = form.watch("feedConsumedKg");
+  const estimatedFeedCost = calcFeedCost(selectedDate, Number(feedKgWatched) || 0);
 
   const onSubmit = (data: RecordFormValues) => {
     createMutation.mutate(
@@ -165,6 +213,16 @@ export default function DailyRecords() {
                 {...form.register("feedConsumedKg")}
                 className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
               />
+              {estimatedFeedCost > 0 && (
+                <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
+                  <Flame className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                  <p className="text-sm text-amber-800">
+                    Estimated feed cost:{" "}
+                    <span className="font-semibold">UGX {Math.round(estimatedFeedCost).toLocaleString()}</span>
+                    {" "}(auto-calculated from ingredient prices)
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
