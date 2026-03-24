@@ -2,6 +2,7 @@ import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Dashboard from "./pages/dashboard";
 import DailyRecords from "./pages/daily-records";
+import Report from "./pages/report";
 import Expenses from "./pages/expenses";
 import FeedFormulationPage from "./pages/feed-formulation";
 import EggProductionPage from "./pages/egg-production";
@@ -33,6 +34,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/records" component={DailyRecords} />
+      <Route path="/report" component={Report} />
       <Route path="/expenses" component={Expenses} />
       <Route path="/feed" component={FeedFormulationPage} />
       <Route path="/production" component={EggProductionPage} />

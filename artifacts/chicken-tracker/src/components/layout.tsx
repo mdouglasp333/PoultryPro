@@ -7,7 +7,8 @@ import {
   TestTube, 
   Egg, 
   Settings,
-  Tractor
+  Tractor,
+  FileBarChart2
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -19,6 +20,7 @@ function cn(...inputs: ClassValue[]) {
 const navItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/records", label: "Daily Records", icon: BookOpenCheck },
+  { href: "/report", label: "Records Report", icon: FileBarChart2 },
   { href: "/expenses", label: "Expenses", icon: Receipt },
   { href: "/feed", label: "Feed Formula", icon: TestTube },
   { href: "/production", label: "Egg Production", icon: Egg },
