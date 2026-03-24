@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
-import { Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, Loader2, AlertCircle, WifiOff } from "lucide-react";
 const chickenIcon = `${import.meta.env.BASE_URL}images/chicken-icon.png`;
 
 export default function LoginPage() {
@@ -10,6 +10,18 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
+
+  useEffect(() => {
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,6 +47,16 @@ export default function LoginPage() {
           <h1 className="text-2xl font-display font-bold text-foreground">STEPHENS POULTRY FARM</h1>
           <p className="text-muted-foreground text-sm mt-1">Farm Management System</p>
         </div>
+
+        {/* Offline notice */}
+        {!isOnline && (
+          <div className="flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3 mb-4 text-sm">
+            <WifiOff className="w-4 h-4 flex-shrink-0 text-amber-600" />
+            <span>
+              <strong>You're offline.</strong> Sign in with your last-used credentials to continue.
+            </span>
+          </div>
+        )}
 
         {/* Card */}
         <div className="bg-card border border-border rounded-2xl p-7 shadow-lg shadow-black/5">
