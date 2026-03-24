@@ -471,7 +471,7 @@ function MetricCard({ title, value, icon: Icon, trend, subtitle }: any) {
       ? "bg-destructive/10 text-destructive"
       : "bg-primary/10 text-primary";
   return (
-    <div className="bg-card rounded-2xl p-6 border border-border shadow-sm shadow-black/5 hover:shadow-md transition-shadow">
+    <div className="bg-card rounded-2xl p-6 border border-border shadow-sm shadow-black/5 hover:shadow-md hover:scale-[1.03] active:scale-[0.98] transition-all duration-200">
       <div className="flex justify-between items-start mb-4">
         <div className={`p-3 rounded-xl ${iconBg}`}>
           <Icon className="w-6 h-6" />
