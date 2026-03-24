@@ -53,6 +53,13 @@ const DEFAULT_VACCINATIONS = [
     notes: "Done at the farm; Use MA5+ND CLONE 30 & IB 4-91",
   },
   {
+    dayOffset: 49,
+    ageLabel: "Week 7",
+    vaccine: "Dewormers",
+    method: "Oral/Drinking Water",
+    notes: "First deworming dose; repeat every 8 weeks",
+  },
+  {
     dayOffset: 98,
     ageLabel: "Week 14",
     vaccine: "Fowl Typhoid 2",
@@ -66,6 +73,14 @@ const DEFAULT_VACCINATIONS = [
     method: "Coarse Spray/Eye Drop Spray/Drinking Water Oral/Eye Drop",
     notes: "Done at the farm; Use ND CLONE 30+ MA5",
   },
+  // Recurring every 8 weeks from week 23: NCD+IB (after week 15 dose) + Deworming (after week 7 dose)
+  ...[23, 31, 39, 47, 55, 63, 71, 79].map((week) => ({
+    dayOffset: week * 7,
+    ageLabel: `Week ${week}`,
+    vaccine: "Newcastle + Infectious Bronchitis + Dewormers",
+    method: "Coarse Spray/Eye Drop Spray/Drinking Water",
+    notes: `Recurring every 8 weeks — NCD+IB (after week 15 dose) and Deworming (after week 7 dose)`,
+  })),
 ];
 
 function addDays(dateStr: string, days: number): string {
