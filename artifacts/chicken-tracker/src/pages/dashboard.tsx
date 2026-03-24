@@ -65,14 +65,43 @@ export default function Dashboard() {
           <h1 className="text-4xl font-display font-bold text-foreground">Farm Overview</h1>
           <p className="text-muted-foreground mt-2">Week {formatNum(data.flockAgeWeeks || 0)} • {data.currentFeedPhase || "N/A"} Phase</p>
         </div>
-        <div className="bg-card px-4 py-2 rounded-xl shadow-sm border border-border flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-            <Bird className="text-primary w-5 h-5" />
+        <div className="bg-card px-5 py-3 rounded-2xl shadow-md border border-green-200 flex items-center gap-4 relative overflow-hidden"
+          style={{ boxShadow: '0 0 0 1px #bbf7d0, 0 4px 20px rgba(34,197,94,0.12)' }}>
+          {/* Animated background pulse */}
+          <div className="absolute inset-0 bg-gradient-to-r from-green-50/60 to-emerald-50/40 animate-pulse" style={{ animationDuration: '2.5s' }} />
+          
+          {/* Bird icon with heartbeat scale */}
+          <div className="relative w-12 h-12 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0"
+            style={{ animation: 'heartbeat 1.4s ease-in-out infinite' }}>
+            <Bird className="text-green-600 w-6 h-6" style={{ animation: 'birdBounce 1.4s ease-in-out infinite' }} />
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground font-medium uppercase">Live Birds</p>
-            <p className="text-xl font-bold text-foreground leading-none">{formatNum(data.currentLiveBirds || 0)}</p>
+
+          <div className="relative">
+            {/* LIVE dot */}
+            <div className="flex items-center gap-1.5 mb-0.5">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
+              </span>
+              <p className="text-[10px] text-green-600 font-bold uppercase tracking-widest">Live Birds</p>
+            </div>
+            <p className="text-2xl font-display font-bold text-green-700 leading-none">{formatNum(data.currentLiveBirds || 0)}</p>
           </div>
+
+          <style>{`
+            @keyframes heartbeat {
+              0%, 100% { transform: scale(1); }
+              14% { transform: scale(1.12); }
+              28% { transform: scale(1); }
+              42% { transform: scale(1.08); }
+              56% { transform: scale(1); }
+            }
+            @keyframes birdBounce {
+              0%, 100% { transform: translateY(0); }
+              40% { transform: translateY(-2px); }
+              60% { transform: translateY(0px); }
+            }
+          `}</style>
         </div>
       </div>
 
