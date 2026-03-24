@@ -7,6 +7,7 @@ import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { Save, Pencil, Trash2, X, CirclePlus, CheckCircle, Loader2, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
+import { useAuth } from "@/lib/auth";
 
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
@@ -34,6 +35,8 @@ export default function Expenses() {
   const deleteMutation = useDeleteExpense();
   const queryClient = useQueryClient();
   const { data: allExpenses } = useGetExpenses();
+  const { user } = useAuth();
+  const isUser = user?.role === "user";
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saved, setSaved] = useState<"created" | "updated" | null>(null);
@@ -53,9 +56,9 @@ export default function Expenses() {
   const amount = form.watch("amountUgx");
   const allWatchedValues = form.watch();
 
-  // Filter previous records to the same category
+  // Filter previous records to the same category (or show all for "user" role)
   const similarRecords = (allExpenses ?? [])
-    .filter(e => e.category === watchedCategory)
+    .filter(e => isUser || e.category === watchedCategory)
     .sort((a, b) => b.date.localeCompare(a.date));
 
   const isEditing = editingId !== null;
@@ -164,15 +167,17 @@ export default function Expenses() {
       <div className="mb-8 flex items-end justify-between">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground">
-            {isEditing ? "Edit Expense" : "Record Expense"}
+            {isUser ? "Expenses" : isEditing ? "Edit Expense" : "Record Expense"}
           </h1>
           <p className="text-muted-foreground mt-1">
-            {isEditing
+            {isUser
+              ? "View all recorded farm expenses."
+              : isEditing
               ? "Modify the selected record then save changes."
               : "Log a farm expense. Previous records for the selected category appear on the right."}
           </p>
         </div>
-        {isEditing && (
+        {!isUser && isEditing && (
           <button
             onClick={cancelEdit}
             className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground border border-border rounded-xl px-4 py-2 transition-colors"
@@ -182,9 +187,9 @@ export default function Expenses() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
+      <div className={`grid grid-cols-1 gap-8 items-start ${!isUser ? "lg:grid-cols-5" : ""}`}>
         {/* ── Form (left) ── */}
-        <div className="lg:col-span-2">
+        {!isUser && <div className="lg:col-span-2">
           <form
             onSubmit={form.handleSubmit(onSubmit)}
             onChange={() => { userModifiedRef.current = true; }}
@@ -308,18 +313,18 @@ export default function Expenses() {
               </button>
             </div>
           </form>
-        </div>
+        </div>}
 
         {/* ── Similar Records Panel (right) ── */}
-        <div className="lg:col-span-3">
+        <div className={!isUser ? "lg:col-span-3" : ""}>
           <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between">
               <div>
-                <h2 className="font-display font-bold text-base">Previous "{watchedCategory}" Records</h2>
+                <h2 className="font-display font-bold text-base">{isUser ? "All Expense Records" : `Previous "${watchedCategory}" Records`}</h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {similarRecords.length === 0
                     ? "No records yet for this category"
-                    : `${similarRecords.length} record${similarRecords.length !== 1 ? 's' : ''} — click any row to edit`}
+                    : `${similarRecords.length} record${similarRecords.length !== 1 ? 's' : ''}${isUser ? "" : " — click any row to edit"}`}
                 </p>
               </div>
               <span className="text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
@@ -343,9 +348,11 @@ export default function Expenses() {
                       className={`flex items-center gap-4 px-6 py-3.5 transition-colors group ${
                         isActive
                           ? "bg-amber-50 border-l-4 border-amber-400"
+                          : isUser
+                          ? "hover:bg-muted/10 border-l-4 border-transparent"
                           : "hover:bg-muted/30 cursor-pointer border-l-4 border-transparent"
                       }`}
-                      onClick={() => !isActive && loadForEdit(expense)}
+                      onClick={() => !isUser && !isActive && loadForEdit(expense)}
                     >
                       {/* Date */}
                       <div className="w-20 flex-shrink-0">
@@ -364,35 +371,37 @@ export default function Expenses() {
                       </div>
 
                       {/* Actions */}
-                      <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                        {isActive ? (
-                          <span className="text-[10px] text-amber-600 font-bold uppercase tracking-wide bg-amber-100 px-2 py-0.5 rounded-full">
-                            Editing
-                          </span>
-                        ) : (
+                      {!isUser && (
+                        <div className="flex items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                          {isActive ? (
+                            <span className="text-[10px] text-amber-600 font-bold uppercase tracking-wide bg-amber-100 px-2 py-0.5 rounded-full">
+                              Editing
+                            </span>
+                          ) : (
+                            <button
+                              onClick={() => loadForEdit(expense)}
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors opacity-0 group-hover:opacity-100"
+                              title="Edit"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           <button
-                            onClick={() => loadForEdit(expense)}
-                            className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors opacity-0 group-hover:opacity-100"
-                            title="Edit"
+                            onClick={() => handleDelete(expense.id)}
+                            className={`p-1.5 rounded-lg transition-colors ${
+                              confirmDelete
+                                ? "bg-red-100 text-red-600 opacity-100"
+                                : "text-muted-foreground hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100"
+                            }`}
+                            title={confirmDelete ? "Click again to confirm delete" : "Delete"}
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                        <button
-                          onClick={() => handleDelete(expense.id)}
-                          className={`p-1.5 rounded-lg transition-colors ${
-                            confirmDelete
-                              ? "bg-red-100 text-red-600 opacity-100"
-                              : "text-muted-foreground hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100"
-                          }`}
-                          title={confirmDelete ? "Click again to confirm delete" : "Delete"}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                        {confirmDelete && (
-                          <span className="text-[10px] text-red-500 font-semibold whitespace-nowrap">Confirm?</span>
-                        )}
-                      </div>
+                          {confirmDelete && (
+                            <span className="text-[10px] text-red-500 font-semibold whitespace-nowrap">Confirm?</span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}

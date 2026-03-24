@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-export type UserRole = "admin" | "manager" | "viewer";
+export type UserRole = "admin" | "manager" | "user";
 
 export interface AuthUser {
   id: number;

@@ -25,7 +25,7 @@ interface User {
 const ROLE_CONFIG = {
   admin: { label: "Admin", icon: ShieldCheck, color: "text-primary bg-primary/10 border-primary/20" },
   manager: { label: "Manager", icon: Briefcase, color: "text-amber-700 bg-amber-50 border-amber-200" },
-  viewer: { label: "Viewer", icon: Eye, color: "text-muted-foreground bg-muted border-border" },
+  user: { label: "User", icon: Eye, color: "text-muted-foreground bg-muted border-border" },
 };
 
 export default function UserManagement() {
@@ -35,7 +35,7 @@ export default function UserManagement() {
   const [error, setError] = useState("");
 
   const [showAdd, setShowAdd] = useState(false);
-  const [addForm, setAddForm] = useState({ username: "", password: "", role: "viewer", displayName: "" });
+  const [addForm, setAddForm] = useState({ username: "", password: "", role: "user", displayName: "" });
   const [addError, setAddError] = useState("");
   const [addLoading, setAddLoading] = useState(false);
   const [addSuccess, setAddSuccess] = useState(false);
@@ -134,7 +134,7 @@ export default function UserManagement() {
           const descriptions: Record<string, string> = {
             admin: "Full access — manage users, view and edit all data",
             manager: "Can view and edit all farm data, cannot manage users",
-            viewer: "Read-only access — can view all data",
+            user: "Can enter daily records only — cannot view finances or reports",
           };
           return (
             <div key={role} className="bg-card border border-border rounded-xl p-4">
@@ -184,7 +184,7 @@ export default function UserManagement() {
               <label className="block text-sm font-medium mb-1.5">Role</label>
               <select value={addForm.role} onChange={e => setAddForm(f => ({ ...f, role: e.target.value }))}
                 className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background">
-                <option value="viewer">Viewer</option>
+                <option value="user">User</option>
                 <option value="manager">Manager</option>
                 <option value="admin">Admin</option>
               </select>
@@ -234,7 +234,7 @@ export default function UserManagement() {
                       {isEditing ? (
                         <select value={editForm.role} onChange={e => setEditForm(f => ({ ...f, role: e.target.value }))}
                           className="px-3 py-1.5 rounded-lg border border-border outline-none bg-background text-sm">
-                          <option value="viewer">Viewer</option>
+                          <option value="user">User</option>
                           <option value="manager">Manager</option>
                           <option value="admin">Admin</option>
                         </select>

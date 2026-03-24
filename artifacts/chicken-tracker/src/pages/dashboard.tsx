@@ -14,12 +14,15 @@ import {
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
+import { useAuth } from "@/lib/auth";
 
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetSummary();
   const { data: vaccines, isLoading: loadingVaccines } = useGetVaccinationSchedule();
   const updateVaccine = useUpdateVaccinationEntry();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isUser = user?.role === "user";
 
   const handleToggleVaccine = (id: number, currentStatus: boolean) => {
     updateVaccine.mutate(
@@ -106,31 +109,35 @@ export default function Dashboard() {
       </div>
 
       {/* KPI Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
-        <MetricCard
-          title="Total Revenue"
-          value={formatUGX(data.totalRevenue)}
-          icon={CircleDollarSign}
-          trend="positive"
-          subtitle={`Eggs: ${formatUGX(data.totalEggRevenue)} · Cull: ${formatUGX(data.totalCullRevenue)} · Manure: ${formatUGX(data.totalPooRevenue ?? 0)}`}
-        />
-        <MetricCard 
-          title="Net Profit" 
-          value={formatUGX(data.netProfit)} 
-          icon={TrendingUp} 
-          trend={data.netProfit >= 0 ? "positive" : "negative"}
-          subtitle={
-            (data.totalActualEggs ?? 0) > 0
-              ? `${formatUGX(Math.round(data.netProfit / data.totalActualEggs))} / egg · Total balance`
-              : "Total balance to date"
-          }
-        />
-        <MetricCard 
-          title="Total Expenses" 
-          value={formatUGX(data.totalExpenses)} 
-          icon={Wallet} 
-          subtitle={`Feed cost (ref): ${formatUGX(data.totalFeedCost)}`}
-        />
+      <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 ${isUser ? "lg:grid-cols-2" : "lg:grid-cols-5"}`}>
+        {!isUser && (
+          <>
+            <MetricCard
+              title="Total Revenue"
+              value={formatUGX(data.totalRevenue)}
+              icon={CircleDollarSign}
+              trend="positive"
+              subtitle={`Eggs: ${formatUGX(data.totalEggRevenue)} · Cull: ${formatUGX(data.totalCullRevenue)} · Manure: ${formatUGX(data.totalPooRevenue ?? 0)}`}
+            />
+            <MetricCard 
+              title="Net Profit" 
+              value={formatUGX(data.netProfit)} 
+              icon={TrendingUp} 
+              trend={data.netProfit >= 0 ? "positive" : "negative"}
+              subtitle={
+                (data.totalActualEggs ?? 0) > 0
+                  ? `${formatUGX(Math.round(data.netProfit / data.totalActualEggs))} / egg · Total balance`
+                  : "Total balance to date"
+              }
+            />
+            <MetricCard 
+              title="Total Expenses" 
+              value={formatUGX(data.totalExpenses)} 
+              icon={Wallet} 
+              subtitle={`Feed cost (ref): ${formatUGX(data.totalFeedCost)}`}
+            />
+          </>
+        )}
         <MetricCard 
           title="Total Eggs" 
           value={formatNum(data.totalActualEggs)} 
@@ -213,7 +220,7 @@ export default function Dashboard() {
         );
       })()}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+      {!isUser && <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {/* Pricing Strategy Card */}
         <div className="bg-gradient-to-br from-primary to-primary/80 rounded-2xl p-6 text-primary-foreground shadow-lg shadow-primary/20 flex flex-col gap-4">
           <div className="flex items-center justify-between">
@@ -288,7 +295,7 @@ export default function Dashboard() {
             </ResponsiveContainer>
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Vaccination Schedule */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">

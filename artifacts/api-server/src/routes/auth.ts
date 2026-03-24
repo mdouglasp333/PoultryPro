@@ -66,8 +66,8 @@ router.post("/auth/users", requireAuth, requireRole("admin"), async (req, res): 
     res.status(400).json({ error: "Username, password, and role are required" });
     return;
   }
-  if (!["admin", "manager", "viewer"].includes(role)) {
-    res.status(400).json({ error: "Role must be admin, manager, or viewer" });
+  if (!["admin", "manager", "user"].includes(role)) {
+    res.status(400).json({ error: "Role must be admin, manager, or user" });
     return;
   }
   if (password.length < 6) {
@@ -96,7 +96,7 @@ router.put("/auth/users/:id", requireAuth, requireRole("admin"), async (req, res
 
   const updates: Record<string, any> = {};
   if (role) {
-    if (!["admin", "manager", "viewer"].includes(role)) {
+    if (!["admin", "manager", "user"].includes(role)) {
       res.status(400).json({ error: "Invalid role" });
       return;
     }

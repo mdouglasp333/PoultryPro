@@ -17,6 +17,18 @@ router.use(authRouter);
 
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
+
+// 'user' role can only mutate daily-records; block writes to everything else
+protectedRouter.use((req, res, next) => {
+  const isWrite = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
+  const isDailyRecord = req.path.startsWith("/daily-records");
+  if (isWrite && !isDailyRecord && req.user?.role === "user") {
+    res.status(403).json({ error: "Insufficient permissions" });
+    return;
+  }
+  next();
+});
+
 protectedRouter.use(flockRouter);
 protectedRouter.use(summaryRouter);
 protectedRouter.use(dailyRecordsRouter);

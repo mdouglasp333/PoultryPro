@@ -6,7 +6,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || "farm-secret-change-in-prod
 
 export { SESSION_SECRET };
 
-export type UserRole = "admin" | "manager" | "viewer";
+export type UserRole = "admin" | "manager" | "user";
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 12);

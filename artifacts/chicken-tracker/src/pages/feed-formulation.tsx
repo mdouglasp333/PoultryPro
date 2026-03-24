@@ -7,11 +7,14 @@ import { Layout } from "@/components/layout";
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Save, AlertCircle } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 
 export default function FeedFormulationPage() {
   const { data: formulation, isLoading } = useGetFeedFormulation();
   const updateMutation = useUpdateFeedFormulation();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isUser = user?.role === "user";
 
   const [ingredients, setIngredients] = useState<FeedIngredient[]>([]);
 
@@ -57,14 +60,16 @@ export default function FeedFormulationPage() {
           <h1 className="text-3xl font-display font-bold text-foreground">Feed Formulation</h1>
           <p className="text-muted-foreground mt-1">Define ingredient mixtures for each growth phase (kg per mix).</p>
         </div>
-        <button 
-          onClick={handleSave}
-          disabled={updateMutation.isPending}
-          className="flex items-center gap-2 px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50"
-        >
-          <Save className="w-5 h-5" />
-          {updateMutation.isPending ? "Saving..." : "Save Formulation"}
-        </button>
+        {!isUser && (
+          <button 
+            onClick={handleSave}
+            disabled={updateMutation.isPending}
+            className="flex items-center gap-2 px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50"
+          >
+            <Save className="w-5 h-5" />
+            {updateMutation.isPending ? "Saving..." : "Save Formulation"}
+          </button>
+        )}
       </div>
 
       <div className="bg-amber-500/10 border border-amber-500/20 text-amber-800 rounded-xl p-4 mb-6 flex items-start gap-3">
@@ -94,7 +99,8 @@ export default function FeedFormulationPage() {
                     type="number" 
                     value={ing.pricePerKgUgx || ''} 
                     onChange={(e) => handleChange(i, 'pricePerKgUgx', e.target.value)}
-                    className="w-24 px-2 py-1 border border-border rounded text-sm focus:border-primary outline-none"
+                    disabled={isUser}
+                    className={`w-24 px-2 py-1 border border-border rounded text-sm outline-none ${isUser ? "opacity-60 cursor-not-allowed bg-muted" : "focus:border-primary"}`}
                   />
                 </td>
                 {phases.map(phase => (
@@ -103,7 +109,8 @@ export default function FeedFormulationPage() {
                       type="number" 
                       value={ing[phase] || ''} 
                       onChange={(e) => handleChange(i, phase, e.target.value)}
-                      className="w-16 px-2 py-1 text-center border border-transparent hover:border-border rounded text-sm focus:border-primary focus:bg-primary/5 outline-none transition-colors"
+                      disabled={isUser}
+                      className={`w-16 px-2 py-1 text-center border border-transparent rounded text-sm outline-none transition-colors ${isUser ? "opacity-60 cursor-not-allowed bg-muted" : "hover:border-border focus:border-primary focus:bg-primary/5"}`}
                       placeholder="-"
                     />
                   </td>

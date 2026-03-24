@@ -6,6 +6,7 @@ import {
 import { Layout } from "@/components/layout";
 import { useQueryClient } from "@tanstack/react-query";
 import { Egg, TrendingUp, TrendingDown, Target } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 import {
   ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer, ReferenceLine,
@@ -16,6 +17,8 @@ export default function EggProductionPage() {
   const { data: summary } = useGetSummary();
   const updateMutation = useUpdateEggProductionWeek();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isUser = user?.role === "user";
 
   const handleUpdate = (week: number, value: string) => {
     const actualEggs = value === "" ? 0 : parseInt(value, 10);
@@ -244,13 +247,19 @@ export default function EggProductionPage() {
                         {Math.round(row.projectedEggs).toLocaleString()}
                       </td>
                       <td className="px-6 py-2.5">
-                        <input
-                          type="number"
-                          defaultValue={row.actualEggs || ''}
-                          onBlur={(e) => handleUpdate(row.week, e.target.value)}
-                          className="w-32 px-3 py-1.5 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 outline-none shadow-inner font-semibold text-foreground text-sm"
-                          placeholder="Log eggs…"
-                        />
+                        {isUser ? (
+                          <span className="font-semibold text-foreground text-sm">
+                            {row.actualEggs ? row.actualEggs.toLocaleString() : <span className="text-muted-foreground/40">—</span>}
+                          </span>
+                        ) : (
+                          <input
+                            type="number"
+                            defaultValue={row.actualEggs || ''}
+                            onBlur={(e) => handleUpdate(row.week, e.target.value)}
+                            className="w-32 px-3 py-1.5 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary/20 outline-none shadow-inner font-semibold text-foreground text-sm"
+                            placeholder="Log eggs…"
+                          />
+                        )}
                       </td>
                       <td className="px-6 py-2.5 text-center">
                         {hasActual ? (

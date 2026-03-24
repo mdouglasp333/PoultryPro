@@ -36,16 +36,20 @@ const baseNavItems = [
 const ROLE_BADGE: Record<string, { label: string; icon: typeof ShieldCheck; color: string }> = {
   admin: { label: "Admin", icon: ShieldCheck, color: "text-primary bg-primary/10" },
   manager: { label: "Manager", icon: Briefcase, color: "text-amber-700 bg-amber-50" },
-  viewer: { label: "Viewer", icon: Eye, color: "text-muted-foreground bg-muted" },
+  user: { label: "User", icon: Eye, color: "text-muted-foreground bg-muted" },
 };
 
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user, logout, canAdmin } = useAuth();
 
-  const navItems = canAdmin
-    ? [...baseNavItems, { href: "/users", label: "Users", icon: Users }]
+  const isUser = user?.role === "user";
+  const visibleBaseItems = isUser
+    ? baseNavItems.filter(item => item.href !== "/report" && item.href !== "/settings")
     : baseNavItems;
+  const navItems = canAdmin
+    ? [...visibleBaseItems, { href: "/users", label: "Users", icon: Users }]
+    : visibleBaseItems;
 
   const roleBadge = user ? ROLE_BADGE[user.role] : null;
 
