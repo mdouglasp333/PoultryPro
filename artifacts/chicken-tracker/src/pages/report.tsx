@@ -110,6 +110,18 @@ export default function Report() {
     return feedKg * (phaseCostPerKg[key] ?? 0);
   }
 
+  function phaseForRecord(date: string): string {
+    const recordDate = new Date(date).getTime();
+    const dayOffset = (recordDate - flockStartMs) / (1000 * 60 * 60 * 24);
+    const weekOffset = Math.max(0, dayOffset / 7);
+    return getFeedPhase(weekOffset);
+  }
+
+  function costPerKgForPhase(phase: string): number {
+    const key = PHASE_KEYS[phase] ?? "starter";
+    return phaseCostPerKg[key] ?? 0;
+  }
+
   const sortedRecords = records
     ? [...records].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     : [];
@@ -155,6 +167,8 @@ export default function Report() {
         <DailyTab
           records={sortedRecords}
           feedCostForRecord={feedCostForRecord}
+          phaseForRecord={phaseForRecord}
+          costPerKgForPhase={costPerKgForPhase}
           deleteRecord={(id) => {
             if (confirm("Delete this record?")) {
               deleteRecord.mutate({ id }, {
@@ -203,13 +217,44 @@ export default function Report() {
 
 // ── DAILY RECORDS TABLE ──────────────────────────────────────────────────────
 
+const PHASE_ORDER = [
+  "Pre Starter", "Starter", "Grower", "Developer",
+  "Pre Layer", "Pre Peak", "Layer 1", "Layer 2",
+];
+
+const PHASE_COLORS: Record<string, string> = {
+  "Pre Starter": "bg-violet-50 border-violet-200 text-violet-700",
+  "Starter":     "bg-sky-50 border-sky-200 text-sky-700",
+  "Grower":      "bg-emerald-50 border-emerald-200 text-emerald-700",
+  "Developer":   "bg-teal-50 border-teal-200 text-teal-700",
+  "Pre Layer":   "bg-amber-50 border-amber-200 text-amber-700",
+  "Pre Peak":    "bg-orange-50 border-orange-200 text-orange-700",
+  "Layer 1":     "bg-rose-50 border-rose-200 text-rose-700",
+  "Layer 2":     "bg-pink-50 border-pink-200 text-pink-700",
+};
+
+const PHASE_BAR_COLORS: Record<string, string> = {
+  "Pre Starter": "bg-violet-400",
+  "Starter":     "bg-sky-400",
+  "Grower":      "bg-emerald-400",
+  "Developer":   "bg-teal-400",
+  "Pre Layer":   "bg-amber-400",
+  "Pre Peak":    "bg-orange-400",
+  "Layer 1":     "bg-rose-400",
+  "Layer 2":     "bg-pink-400",
+};
+
 function DailyTab({
   records,
   feedCostForRecord,
+  phaseForRecord,
+  costPerKgForPhase,
   deleteRecord,
 }: {
   records: any[];
   feedCostForRecord: (date: string, kg: number) => number;
+  phaseForRecord: (date: string) => string;
+  costPerKgForPhase: (phase: string) => number;
   deleteRecord: (id: number) => void;
 }) {
   const todayStr = new Date().toISOString().split("T")[0];
@@ -285,6 +330,22 @@ function DailyTab({
     />
   );
 
+  // ── Build phase breakdown ──
+  const phaseMap: Record<string, { kg: number; cost: number; days: number }> = {};
+  for (const r of records) {
+    const phase = phaseForRecord(r.date);
+    const kg = r.feedConsumedKg ?? 0;
+    const cost = feedCostForRecord(r.date, kg);
+    if (!phaseMap[phase]) phaseMap[phase] = { kg: 0, cost: 0, days: 0 };
+    phaseMap[phase].kg += kg;
+    phaseMap[phase].cost += cost;
+    phaseMap[phase].days += 1;
+  }
+  const phaseBreakdown = PHASE_ORDER
+    .filter((p) => phaseMap[p])
+    .map((p) => ({ phase: p, ...phaseMap[p] }));
+  const maxKg = Math.max(...phaseBreakdown.map((p) => p.kg), 1);
+
   const totalFeed = records.reduce((s, r) => s + (r.feedConsumedKg ?? 0), 0);
   const totalEggs = records.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
   const totalRevenue = records.reduce((s, r) => s + (r.eggRevenueUgx ?? 0) + (r.cullRevenueUgx ?? 0), 0);
@@ -307,6 +368,70 @@ function DailyTab({
           </div>
         ))}
       </div>
+
+      {/* ── Feed by Stage Breakdown ── */}
+      {phaseBreakdown.length > 0 && (
+        <div className="bg-card border border-border rounded-2xl p-5 shadow-sm mb-5">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h3 className="font-display font-bold text-base text-foreground">Feed Consumption by Stage</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Total feed and cost subtotalled per growth phase
+              </p>
+            </div>
+            <span className="text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
+              {phaseBreakdown.length} stage{phaseBreakdown.length !== 1 ? "s" : ""} active
+            </span>
+          </div>
+          <div className="space-y-3">
+            {phaseBreakdown.map(({ phase, kg, cost, days }) => {
+              const barPct = Math.round((kg / maxKg) * 100);
+              const colorCls = PHASE_COLORS[phase] ?? "bg-muted border-border text-foreground";
+              const barCls = PHASE_BAR_COLORS[phase] ?? "bg-primary";
+              const costPerKg = costPerKgForPhase(phase);
+              return (
+                <div key={phase} className={`rounded-xl border px-4 py-3 ${colorCls}`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm font-bold">{phase}</span>
+                      <span className="text-xs opacity-70">{days} day{days !== 1 ? "s" : ""}</span>
+                    </div>
+                    <div className="flex items-center gap-4 text-right">
+                      <div>
+                        <p className="text-xs opacity-60 uppercase tracking-wide font-medium">Feed</p>
+                        <p className="font-display font-bold text-sm">{kg.toFixed(1)} kg</p>
+                      </div>
+                      <div>
+                        <p className="text-xs opacity-60 uppercase tracking-wide font-medium">Cost/kg</p>
+                        <p className="font-display font-bold text-sm">{costPerKg > 0 ? ugx(Math.round(costPerKg)) : "—"}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs opacity-60 uppercase tracking-wide font-medium">Subtotal</p>
+                        <p className="font-display font-bold text-sm">{ugx(Math.round(cost))}</p>
+                      </div>
+                    </div>
+                  </div>
+                  {/* Progress bar */}
+                  <div className="h-1.5 w-full bg-black/10 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${barCls}`}
+                      style={{ width: `${barPct}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {/* Stage total row */}
+          <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-sm">
+            <span className="font-semibold text-muted-foreground">Grand Total</span>
+            <div className="flex items-center gap-6">
+              <span className="font-bold text-foreground">{totalFeed.toFixed(1)} kg</span>
+              <span className="font-bold text-foreground">{ugx(Math.round(totalFeedCost))}</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Legend */}
       <div className="flex items-center gap-4 mb-3 text-xs text-muted-foreground">
