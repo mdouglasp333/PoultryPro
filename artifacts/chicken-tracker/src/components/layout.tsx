@@ -1,4 +1,4 @@
-import { ReactNode, useState, useEffect } from "react";
+import { ReactNode, useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "wouter";
 import { 
   LayoutDashboard, 
@@ -17,11 +17,15 @@ import {
   X,
   KeyRound,
   CheckCircle2,
-  EyeOff
+  EyeOff,
+  ChevronDown,
+  Layers,
+  Building2,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useAuth } from "@/lib/auth";
+import { useFlock } from "@/lib/flock-context";
 
 const chickenIcon = `${import.meta.env.BASE_URL}images/chicken-icon.png`;
 
@@ -40,17 +44,79 @@ const baseNavItems = [
 ];
 
 const ROLE_BADGE: Record<string, { label: string; icon: typeof ShieldCheck; color: string }> = {
+  superadmin: { label: "Superadmin", icon: ShieldCheck, color: "text-purple-700 bg-purple-50" },
   admin: { label: "Admin", icon: ShieldCheck, color: "text-primary bg-primary/10" },
   manager: { label: "Manager", icon: Briefcase, color: "text-amber-700 bg-amber-50" },
   user: { label: "User", icon: Eye, color: "text-muted-foreground bg-muted" },
 };
 
+function FlockSwitcher() {
+  const { activeFlock, flocks, switchFlock, isSwitching } = useFlock();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  if (flocks.length === 0) return null;
+
+  return (
+    <div ref={ref} className="px-3 pb-3 border-b border-border relative">
+      <button
+        onClick={() => setOpen(v => !v)}
+        disabled={isSwitching}
+        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-primary/5 hover:bg-primary/10 border border-primary/10 hover:border-primary/20 transition-all text-sm group"
+      >
+        <Layers className="w-4 h-4 text-primary flex-shrink-0" />
+        <span className="flex-1 text-left font-medium text-foreground truncate">
+          {activeFlock?.name ?? "No flock active"}
+        </span>
+        <ChevronDown className={cn(
+          "w-4 h-4 text-muted-foreground transition-transform flex-shrink-0",
+          open && "rotate-180"
+        )} />
+      </button>
+
+      {open && (
+        <div className="absolute left-3 right-3 top-full mt-1 z-50 bg-card border border-border rounded-xl shadow-xl overflow-hidden">
+          <div className="px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider border-b border-border">
+            Switch Flock
+          </div>
+          {flocks.map(flock => (
+            <button
+              key={flock.id}
+              onClick={() => { switchFlock(flock.id); setOpen(false); }}
+              className={cn(
+                "w-full text-left px-3 py-2.5 text-sm flex items-center gap-2 hover:bg-muted transition-colors",
+                activeFlock?.id === flock.id && "bg-primary/5 text-primary font-medium"
+              )}
+            >
+              <Layers className="w-3.5 h-3.5 flex-shrink-0 opacity-60" />
+              <span className="flex-1 truncate">{flock.name}</span>
+              <span className="text-xs text-muted-foreground flex-shrink-0">
+                {flock.numberOfBirds.toLocaleString()} birds
+              </span>
+              {!flock.isActive && (
+                <span className="text-xs text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full">archived</span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  const { user, logout, canAdmin } = useAuth();
+  const { user, logout, canAdmin, isSuperAdmin } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // Change password modal state
   const [pwModalOpen, setPwModalOpen] = useState(false);
   const [pwCurrent, setPwCurrent] = useState("");
   const [pwNew, setPwNew] = useState("");
@@ -94,18 +160,41 @@ export function Layout({ children }: { children: ReactNode }) {
   const visibleBaseItems = isUser
     ? baseNavItems.filter(item => item.href !== "/report" && item.href !== "/settings" && item.href !== "/expenses")
     : baseNavItems;
-  const navItems = canAdmin
-    ? [...visibleBaseItems, { href: "/users", label: "Users", icon: Users }]
-    : visibleBaseItems;
+
+  let navItems = [...visibleBaseItems];
+  if (canAdmin && !isSuperAdmin) {
+    navItems.push({ href: "/users", label: "Users", icon: Users });
+    navItems.push({ href: "/flocks", label: "Manage Flocks", icon: Layers });
+  } else if (canAdmin && !isSuperAdmin) {
+    navItems.push({ href: "/flocks", label: "Manage Flocks", icon: Layers });
+  }
+  if (user?.role === "admin" || user?.role === "manager") {
+    // already covered above
+  }
+  if (isSuperAdmin) {
+    navItems = [
+      { href: "/farms", label: "Farms", icon: Building2 },
+      { href: "/users", label: "Users", icon: Users },
+    ];
+  } else if (user?.role === "admin") {
+    navItems = [...visibleBaseItems,
+      { href: "/flocks", label: "Manage Flocks", icon: Layers },
+      { href: "/users", label: "Users", icon: Users },
+    ];
+  } else if (user?.role === "manager") {
+    navItems = [...visibleBaseItems,
+      { href: "/flocks", label: "Manage Flocks", icon: Layers },
+    ];
+  } else {
+    navItems = visibleBaseItems;
+  }
 
   const roleBadge = user ? ROLE_BADGE[user.role] : null;
 
-  // Close drawer on navigation
   useEffect(() => {
     setDrawerOpen(false);
   }, [location]);
 
-  // Prevent body scroll when drawer is open
   useEffect(() => {
     if (drawerOpen) {
       document.body.style.overflow = "hidden";
@@ -125,7 +214,6 @@ export function Layout({ children }: { children: ReactNode }) {
         <span className="font-display font-bold text-base text-foreground tracking-tight leading-tight">
           STEPHENS<br />POULTRY FARM
         </span>
-        {/* Close button — mobile only */}
         <button
           onClick={() => setDrawerOpen(false)}
           className="lg:hidden ml-auto p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
@@ -134,8 +222,15 @@ export function Layout({ children }: { children: ReactNode }) {
         </button>
       </div>
 
+      {/* Flock switcher (not shown for superadmin) */}
+      {!isSuperAdmin && user?.farmId && (
+        <div className="pt-3">
+          <FlockSwitcher />
+        </div>
+      )}
+
       {/* Nav */}
-      <nav className="flex-1 py-6 px-3 space-y-1 overflow-y-auto">
+      <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
         {navItems.map((item) => {
           const isActive = location === item.href;
           return (
@@ -257,11 +352,8 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* ── Change Password Modal ── */}
       {pwModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          {/* Backdrop */}
           <div className="absolute inset-0 bg-black/50" onClick={() => { setPwModalOpen(false); resetPwModal(); }} />
-          {/* Dialog */}
           <div className="relative bg-card rounded-2xl shadow-2xl border border-border w-full max-w-sm p-6 z-10">
-            {/* Header */}
             <div className="flex items-center gap-3 mb-6">
               <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                 <KeyRound className="w-5 h-5 text-primary" />
@@ -282,7 +374,6 @@ export function Layout({ children }: { children: ReactNode }) {
               </div>
             ) : (
               <div className="space-y-4">
-                {/* Current password */}
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1.5">Current Password</label>
                   <div className="relative">
@@ -299,7 +390,6 @@ export function Layout({ children }: { children: ReactNode }) {
                   </div>
                 </div>
 
-                {/* New password */}
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1.5">New Password</label>
                   <div className="relative">
@@ -316,7 +406,6 @@ export function Layout({ children }: { children: ReactNode }) {
                   </div>
                 </div>
 
-                {/* Confirm new password */}
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1.5">Confirm New Password</label>
                   <input

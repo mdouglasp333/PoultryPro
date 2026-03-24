@@ -11,7 +11,7 @@ export interface HealthStatus {
 
 export interface Flock {
   id: number;
-  farmName: string;
+  name: string;
   numberOfBirds: number;
   startDate: string;
   profitMarginPct: number;
@@ -25,7 +25,7 @@ export interface Flock {
 }
 
 export interface FlockInput {
-  farmName: string;
+  name: string;
   numberOfBirds: number;
   startDate: string;
   profitMarginPct: number;
@@ -36,6 +36,34 @@ export interface FlockInput {
   feeders?: number;
   drinkers?: number;
   nestBoxes?: number;
+}
+
+/** Summary info about a flock (for list views) */
+export interface FlockSummary {
+  id: number;
+  name: string;
+  numberOfBirds: number;
+  startDate: string;
+  isActive: boolean;
+  createdAt: string;
+}
+
+/** Input for creating a new flock */
+export interface CreateFlockInput {
+  name: string;
+  numberOfBirds?: number;
+  startDate: string;
+  profitMarginPct?: number;
+  avgMarketEggPriceTray?: number;
+  expectedSalePriceSpentHen?: number;
+  endOfCycleWeek?: number;
+}
+
+/** Currently active flock info */
+export interface ActiveFlock {
+  id: number;
+  name: string;
+  farmId: number;
 }
 
 export interface DailyRecord {

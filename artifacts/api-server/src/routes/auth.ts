@@ -32,6 +32,7 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     username: user.username,
     role: user.role,
     displayName: user.displayName,
+    farmId: user.farmId ?? null,
   });
 });
 
@@ -46,6 +47,7 @@ router.get("/auth/me", requireAuth, (req, res): void => {
     username: req.user!.username,
     role: req.user!.role,
     displayName: req.user!.displayName,
+    farmId: req.user!.farmId ?? null,
   });
 });
 

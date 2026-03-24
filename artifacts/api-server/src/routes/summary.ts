@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
-import { db, flockTable, dailyRecordsTable, expensesTable, feedIngredientsTable, eggProductionTable } from "@workspace/db";
+import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable, eggProductionTable } from "@workspace/db";
 import { GetSummaryResponse } from "@workspace/api-zod";
-import { asc } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -48,18 +48,29 @@ function getProductionPct(week: number): number {
   return PRODUCTION_PCT_TABLE[week] ?? 0;
 }
 
-router.get("/summary", async (_req, res): Promise<void> => {
+router.get("/summary", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+
   const [flockRows, dailyRows, expenseRows, ingredientRows, eggRows] = await Promise.all([
-    db.select().from(flockTable).limit(1),
-    db.select().from(dailyRecordsTable).orderBy(asc(dailyRecordsTable.date)),
-    db.select().from(expensesTable),
-    db.select().from(feedIngredientsTable),
-    db.select().from(eggProductionTable),
+    flockId
+      ? db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1)
+      : db.select().from(flocksTable).limit(1),
+    flockId
+      ? db.select().from(dailyRecordsTable).where(eq(dailyRecordsTable.flockId, flockId)).orderBy(asc(dailyRecordsTable.date))
+      : db.select().from(dailyRecordsTable).orderBy(asc(dailyRecordsTable.date)),
+    flockId
+      ? db.select().from(expensesTable).where(eq(expensesTable.flockId, flockId))
+      : db.select().from(expensesTable),
+    flockId
+      ? db.select().from(feedIngredientsTable).where(eq(feedIngredientsTable.flockId, flockId))
+      : db.select().from(feedIngredientsTable),
+    flockId
+      ? db.select().from(eggProductionTable).where(eq(eggProductionTable.flockId, flockId))
+      : db.select().from(eggProductionTable),
   ]);
 
   const flock = flockRows[0];
 
-  // Flock metrics
   let flockAgeWeeks = 0;
   let currentLiveBirds = flock?.numberOfBirds ?? 0;
   let mortalityRate = 0;
@@ -86,13 +97,10 @@ router.get("/summary", async (_req, res): Promise<void> => {
     projectedEggsPerDay = pct * currentLiveBirds;
   }
 
-  // Feed cost from phases
   const phaseColumns: Array<keyof typeof ingredientRows[0]> = [
     "preStarter", "starter", "grower", "developer", "preLayer", "prePeak", "layer1", "layer2"
   ];
 
-  // Feed cost: use stored (locked) feedCostUgx per record — snapshotted at the time of data entry.
-  // Falls back to dynamic computation using current prices only for records missing the snapshot.
   const phaseMixSizes: Record<string, number> = {
     preStarter: 0, starter: 0, grower: 0, developer: 0, preLayer: 0, prePeak: 0, layer1: 0, layer2: 0
   };
@@ -119,10 +127,8 @@ router.get("/summary", async (_req, res): Promise<void> => {
   for (const record of dailyRows) {
     if (!record.feedConsumedKg) continue;
     if (record.feedCostUgx != null) {
-      // Use the locked snapshot value
       totalFeedCost += record.feedCostUgx;
     } else if (flock && ingredientRows.length > 0) {
-      // Fallback: compute dynamically (for legacy records before locking was introduced)
       const recordDate = new Date(record.date);
       const startDate = new Date(flock.startDate);
       const dayOffset = Math.max(0, Math.floor((recordDate.getTime() - startDate.getTime()) / 86400000));
@@ -135,31 +141,21 @@ router.get("/summary", async (_req, res): Promise<void> => {
     }
   }
 
-  // Other expenses
   const totalOtherExpenses = expenseRows.reduce((sum, e) => sum + (e.amountUgx ?? 0), 0);
-
-  // Revenue
   const totalEggRevenue = dailyRows.reduce((sum, r) => sum + (r.eggRevenueUgx ?? 0), 0);
   const totalCullRevenue = dailyRows.reduce((sum, r) => sum + (r.cullRevenueUgx ?? 0), 0);
   const totalPooRevenue = dailyRows.reduce((sum, r) => sum + (r.pooRevenueUgx ?? 0), 0);
   const totalRevenue = totalEggRevenue + totalCullRevenue + totalPooRevenue;
-
-  // Total expenses = actual cash spent (other expenses only).
-  // Feed cost is kept separately as a reference metric — ingredients are already captured in other expenses.
   const totalExpenses = totalOtherExpenses;
   const netProfit = totalRevenue - totalExpenses;
-
-  // Egg stats — actual
   const totalActualEggs = dailyRows.reduce((sum, r) => sum + (r.eggsCollected ?? 0), 0);
 
-  // Full-cycle projected eggs (all 80 weeks) — used for forward-looking pricing
   const endWeek = flock?.endOfCycleWeek ?? 80;
   let fullCycleProjectedEggs = 0;
   for (let w = 1; w <= endWeek; w++) {
     fullCycleProjectedEggs += (getProductionPct(w) / 100) * currentLiveBirds * 7;
   }
 
-  // Full-cycle projected feed cost (all 80 weeks) — using feed rate per phase × cost/kg
   let fullCycleProjectedFeedCost = 0;
   if (ingredientRows.length > 0 && flock) {
     const phaseMixSizes2: Record<string, number> = {
@@ -182,7 +178,7 @@ router.get("/summary", async (_req, res): Promise<void> => {
       "layer1": "layer1", "layer2": "layer2",
     };
     for (let w = 1; w <= endWeek; w++) {
-      const ageWeeks = w; // week number = age in weeks
+      const ageWeeks = w;
       const feedPerBirdDay = getFeedPerBirdKg(ageWeeks);
       const weekFeed = feedPerBirdDay * currentLiveBirds * 7;
       const phase = getFeedPhase(ageWeeks);
@@ -194,24 +190,21 @@ router.get("/summary", async (_req, res): Promise<void> => {
     }
   }
 
-  // Forward-looking pricing — based on projected full-cycle costs + current other expenses
   const profitMarginPct = flock?.profitMarginPct ?? 0.3;
   const projectedTotalCost = fullCycleProjectedFeedCost + totalOtherExpenses;
   const projectedCostPerEgg = fullCycleProjectedEggs > 0 ? projectedTotalCost / fullCycleProjectedEggs : 0;
   const projectedBreakEvenPerTray = projectedCostPerEgg * 30;
   const projectedSuggestedPricePerTray = projectedBreakEvenPerTray * (1 + profitMarginPct);
 
-  // Actual-based pricing (once eggs are being sold)
-  const totalProjectedEggs = fullCycleProjectedEggs; // keep for existing KPI card
+  const totalProjectedEggs = fullCycleProjectedEggs;
   const costPerEgg = totalActualEggs > 0 ? totalExpenses / totalActualEggs : projectedCostPerEgg;
   const suggestedPricePerEgg = costPerEgg * (1 + profitMarginPct);
-  const suggestedPricePerTray = projectedSuggestedPricePerTray; // always use projected for guidance
+  const suggestedPricePerTray = projectedSuggestedPricePerTray;
   const breakEvenPricePerTray = projectedBreakEvenPerTray;
 
   const marketPricePerTray = flock?.avgMarketEggPriceTray ?? 12000;
   const marketVsSuggestedDiff = marketPricePerTray - suggestedPricePerTray;
 
-  // Recurring reminder dates (computed dynamically — not stored as calendar rows)
   function addDaysToDate(dateStr: string, days: number): string {
     const d = new Date(dateStr);
     d.setDate(d.getDate() + days);
@@ -226,12 +219,10 @@ router.get("/summary", async (_req, res): Promise<void> => {
     const start = new Date(flock.startDate); start.setHours(0, 0, 0, 0);
     const daysFromStart = Math.floor((today.getTime() - start.getTime()) / 86400000);
 
-    // NCD+IB: first recurring at day 160 (week 23, after week 15 dose at day 104), then every 56 days (8 weeks)
     let nextNcdDay = 160;
     while (nextNcdDay <= daysFromStart) nextNcdDay += 56;
     nextNcdIbDate = addDaysToDate(flock.startDate, nextNcdDay);
 
-    // Deworming: first dose at day 48 (week 7), then every 91 days (3 months)
     let nextDewormDay = 48;
     while (nextDewormDay <= daysFromStart) nextDewormDay += 91;
     nextDewormingDate = addDaysToDate(flock.startDate, nextDewormDay);

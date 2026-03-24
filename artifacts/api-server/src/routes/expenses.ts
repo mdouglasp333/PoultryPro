@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, asc } from "drizzle-orm";
+import { and, eq, asc } from "drizzle-orm";
 import { db, expensesTable } from "@workspace/db";
 import {
   GetExpensesResponse,
@@ -13,10 +13,13 @@ import {
 
 const router: IRouter = Router();
 
-router.get("/expenses", async (_req, res): Promise<void> => {
+router.get("/expenses", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  const filter = flockId ? eq(expensesTable.flockId, flockId) : undefined;
   const rows = await db
     .select()
     .from(expensesTable)
+    .where(filter)
     .orderBy(asc(expensesTable.date));
   res.json(GetExpensesResponse.parse(rows));
 });
@@ -29,7 +32,10 @@ router.post("/expenses", async (req, res): Promise<void> => {
     return;
   }
 
-  const [row] = await db.insert(expensesTable).values(parsed.data).returning();
+  const [row] = await db
+    .insert(expensesTable)
+    .values({ ...parsed.data, flockId: req.activeFlockId ?? null })
+    .returning();
   res.json(CreateExpenseResponse.parse(row));
 });
 

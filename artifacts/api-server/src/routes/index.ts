@@ -2,13 +2,14 @@ import { Router, type IRouter } from "express";
 import healthRouter from "./health";
 import authRouter from "./auth";
 import flockRouter from "./flock";
+import farmsRouter from "./farms";
 import dailyRecordsRouter from "./daily-records";
 import expensesRouter from "./expenses";
 import feedFormulationRouter from "./feed-formulation";
 import eggProductionRouter from "./egg-production";
 import vaccinationsRouter from "./vaccinations";
 import summaryRouter from "./summary";
-import { requireAuth, requireRole } from "../middlewares/authMiddleware";
+import { requireAuth, resolveActiveFlock } from "../middlewares/authMiddleware";
 
 const router: IRouter = Router();
 
@@ -17,6 +18,9 @@ router.use(authRouter);
 
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
+
+// Resolve the active flock for the user (populates req.activeFlockId from session)
+protectedRouter.use(resolveActiveFlock);
 
 // 'user' role can only access daily-records (read+write); block everything else for writes,
 // and block expenses entirely (read + write)
@@ -33,6 +37,7 @@ protectedRouter.use((req, res, next) => {
 });
 
 protectedRouter.use(flockRouter);
+protectedRouter.use(farmsRouter);
 protectedRouter.use(summaryRouter);
 protectedRouter.use(dailyRecordsRouter);
 protectedRouter.use(expensesRouter);

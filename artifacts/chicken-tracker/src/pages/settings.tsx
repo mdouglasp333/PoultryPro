@@ -12,7 +12,7 @@ import { Settings as SettingsIcon, Save } from "lucide-react";
 import { useEffect } from "react";
 
 const flockSchema = z.object({
-  farmName: z.string().min(1, "Required"),
+  name: z.string().min(1, "Required"),
   numberOfBirds: z.coerce.number().min(1),
   startDate: z.string().min(1),
   profitMarginPct: z.coerce.number().min(0).max(1),
@@ -33,7 +33,7 @@ export default function Settings() {
   const form = useForm<FlockInput>({
     resolver: zodResolver(flockSchema),
     defaultValues: {
-      farmName: "", numberOfBirds: 0, startDate: "", profitMarginPct: 0.3,
+      name: "", numberOfBirds: 0, startDate: "", profitMarginPct: 0.3,
       avgMarketEggPriceTray: 0, expectedSalePriceSpentHen: 0, endOfCycleWeek: 80,
       floorSpaceSqm: 0, feeders: 0, drinkers: 0, nestBoxes: 0
     }
@@ -55,6 +55,8 @@ export default function Settings() {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ["/api/flock"] });
           queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/flocks"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/active-flock"] });
           alert("Settings updated successfully. Dashboard will recalculate.");
         }
       }
@@ -81,8 +83,8 @@ export default function Settings() {
         <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
           <h3 className="text-lg font-bold font-display mb-6 border-b border-border/50 pb-2">Core Parameters</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Field label="Farm Name">
-              <input type="text" {...form.register("farmName")} className="input-styled" />
+            <Field label="Flock Name">
+              <input type="text" {...form.register("name")} className="input-styled" />
             </Field>
             <Field label="Initial Number of Birds">
               <input type="number" {...form.register("numberOfBirds")} className="input-styled" />

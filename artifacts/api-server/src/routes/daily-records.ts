@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, asc, isNull, or } from "drizzle-orm";
-import { db, dailyRecordsTable, feedIngredientsTable, flockTable } from "@workspace/db";
+import { and, eq, asc, isNull } from "drizzle-orm";
+import { db, dailyRecordsTable, feedIngredientsTable, flocksTable } from "@workspace/db";
 import {
   GetDailyRecordsResponse,
   CreateDailyRecordBody,
@@ -35,14 +35,17 @@ const PHASE_KEY_MAP: Record<string, string> = {
   "layer2": "layer2",
 };
 
-/** Returns { feedCostUgx, costPerKg } for a given date + kg consumed */
 async function computeFeedMetrics(
   feedConsumedKg: number,
   recordDate: string,
+  flockId: number | null,
 ): Promise<{ feedCostUgx: number | null; snapshotFeedCostPerKg: number | null }> {
+  const flockFilter = flockId ? eq(feedIngredientsTable.flockId, flockId) : undefined;
   const [flockRows, ingredientRows] = await Promise.all([
-    db.select().from(flockTable).limit(1),
-    db.select().from(feedIngredientsTable),
+    flockId
+      ? db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1)
+      : [],
+    db.select().from(feedIngredientsTable).where(flockFilter),
   ]);
 
   const flock = flockRows[0];
@@ -70,12 +73,12 @@ async function computeFeedMetrics(
   };
 }
 
-/** Returns { snapshotEggPricePerEgg, snapshotCullPricePerBird } from current flock settings */
-async function getFlockPriceSnapshot(): Promise<{
+async function getFlockPriceSnapshot(flockId: number | null): Promise<{
   snapshotEggPricePerEgg: number | null;
   snapshotCullPricePerBird: number | null;
 }> {
-  const [flock] = await db.select().from(flockTable).limit(1);
+  if (!flockId) return { snapshotEggPricePerEgg: null, snapshotCullPricePerBird: null };
+  const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
   if (!flock) return { snapshotEggPricePerEgg: null, snapshotCullPricePerBird: null };
   return {
     snapshotEggPricePerEgg: (flock.avgMarketEggPriceTray ?? 12000) / 30,
@@ -83,10 +86,13 @@ async function getFlockPriceSnapshot(): Promise<{
   };
 }
 
-router.get("/daily-records", async (_req, res): Promise<void> => {
+router.get("/daily-records", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  const filter = flockId ? eq(dailyRecordsTable.flockId, flockId) : undefined;
   const rows = await db
     .select()
     .from(dailyRecordsTable)
+    .where(filter)
     .orderBy(asc(dailyRecordsTable.date));
   res.json(GetDailyRecordsResponse.parse(rows));
 });
@@ -99,32 +105,36 @@ router.post("/daily-records", async (req, res): Promise<void> => {
     return;
   }
 
+  const flockId = req.activeFlockId ?? null;
+
   const [feedMetrics, priceSnapshot] = await Promise.all([
     parsed.data.feedConsumedKg
-      ? computeFeedMetrics(parsed.data.feedConsumedKg, parsed.data.date)
+      ? computeFeedMetrics(parsed.data.feedConsumedKg, parsed.data.date, flockId)
       : Promise.resolve({ feedCostUgx: null, snapshotFeedCostPerKg: null }),
-    getFlockPriceSnapshot(),
+    getFlockPriceSnapshot(flockId),
   ]);
 
   const payload = {
     ...parsed.data,
+    flockId,
     feedCostUgx: feedMetrics.feedCostUgx,
     snapshotFeedCostPerKg: feedMetrics.snapshotFeedCostPerKg,
     snapshotEggPricePerEgg: priceSnapshot.snapshotEggPricePerEgg,
     snapshotCullPricePerBird: priceSnapshot.snapshotCullPricePerBird,
   };
 
-  const existing = await db
-    .select()
-    .from(dailyRecordsTable)
-    .where(eq(dailyRecordsTable.date, parsed.data.date));
+  const existingFilter = flockId
+    ? and(eq(dailyRecordsTable.date, parsed.data.date), eq(dailyRecordsTable.flockId, flockId))
+    : eq(dailyRecordsTable.date, parsed.data.date);
+
+  const existing = await db.select().from(dailyRecordsTable).where(existingFilter);
 
   let row;
   if (existing.length > 0) {
     [row] = await db
       .update(dailyRecordsTable)
       .set(payload)
-      .where(eq(dailyRecordsTable.date, parsed.data.date))
+      .where(existingFilter)
       .returning();
   } else {
     [row] = await db.insert(dailyRecordsTable).values(payload).returning();
@@ -147,11 +157,13 @@ router.put("/daily-records/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  const flockId = req.activeFlockId ?? null;
+
   const [feedMetrics, priceSnapshot] = await Promise.all([
     parsed.data.feedConsumedKg
-      ? computeFeedMetrics(parsed.data.feedConsumedKg, parsed.data.date)
+      ? computeFeedMetrics(parsed.data.feedConsumedKg, parsed.data.date, flockId)
       : Promise.resolve({ feedCostUgx: null, snapshotFeedCostPerKg: null }),
-    getFlockPriceSnapshot(),
+    getFlockPriceSnapshot(flockId),
   ]);
 
   const [row] = await db
@@ -181,10 +193,7 @@ router.delete("/daily-records/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  await db
-    .delete(dailyRecordsTable)
-    .where(eq(dailyRecordsTable.id, params.data.id));
-
+  await db.delete(dailyRecordsTable).where(eq(dailyRecordsTable.id, params.data.id));
   res.sendStatus(204);
 });
 
@@ -197,37 +206,15 @@ async function backfillFeedCosts(): Promise<void> {
 
   if (unlockedRows.length === 0) return;
 
-  const [flockRows, ingredientRows] = await Promise.all([
-    db.select().from(flockTable).limit(1),
-    db.select().from(feedIngredientsTable),
-  ]);
-
-  const flock = flockRows[0];
-  if (!flock || ingredientRows.length === 0) return;
-
   for (const record of unlockedRows) {
-    if (!record.feedConsumedKg) continue;
-    const startDate = new Date(flock.startDate);
-    const recDate = new Date(record.date);
-    const dayOffset = Math.max(0, Math.floor((recDate.getTime() - startDate.getTime()) / 86400000));
-    const phase = getFeedPhase(dayOffset / 7);
-    const phaseKey = PHASE_KEY_MAP[phase.toLowerCase().replace(/\s/g, "")] ?? "starter";
-
-    let mixSize = 0;
-    let mixCost = 0;
-    for (const ing of ingredientRows) {
-      const qty = (ing[phaseKey as keyof typeof ing] as number) ?? 0;
-      mixSize += qty;
-      mixCost += qty * ing.pricePerKgUgx;
+    if (!record.feedConsumedKg || !record.flockId) continue;
+    const metrics = await computeFeedMetrics(record.feedConsumedKg, record.date, record.flockId);
+    if (metrics.feedCostUgx != null) {
+      await db
+        .update(dailyRecordsTable)
+        .set({ feedCostUgx: metrics.feedCostUgx })
+        .where(eq(dailyRecordsTable.id, record.id));
     }
-
-    const costPerKg = mixSize > 0 ? mixCost / mixSize : 0;
-    const feedCostUgx = record.feedConsumedKg * costPerKg;
-
-    await db
-      .update(dailyRecordsTable)
-      .set({ feedCostUgx })
-      .where(eq(dailyRecordsTable.id, record.id));
   }
 
   console.log(`[backfill] Locked feed costs for ${unlockedRows.length} daily record(s).`);
@@ -242,50 +229,25 @@ async function backfillPriceSnapshots(): Promise<void> {
 
   if (rows.length === 0) return;
 
-  const [flockRows, ingredientRows] = await Promise.all([
-    db.select().from(flockTable).limit(1),
-    db.select().from(feedIngredientsTable),
-  ]);
-
-  const flock = flockRows[0];
-  const currentEggPrice = flock ? (flock.avgMarketEggPriceTray ?? 12000) / 30 : 400;
-  const currentCullPrice = flock?.expectedSalePriceSpentHen ?? 12000;
-
   for (const record of rows) {
-    // Derive historical egg price from stored revenue ÷ quantity if available
+    if (!record.flockId) continue;
+    const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, record.flockId)).limit(1);
+    if (!flock) continue;
+
+    const currentEggPrice = (flock.avgMarketEggPriceTray ?? 12000) / 30;
+    const currentCullPrice = flock.expectedSalePriceSpentHen ?? 12000;
+
     const sold = record.eggsSold ?? 0;
     const eggRev = record.eggRevenueUgx ?? 0;
-    const snapshotEggPricePerEgg =
-      sold > 0 && eggRev > 0 ? eggRev / sold : currentEggPrice;
+    const snapshotEggPricePerEgg = sold > 0 && eggRev > 0 ? eggRev / sold : currentEggPrice;
 
-    // Derive historical cull price from stored revenue ÷ quantity if available
     const culled = record.birdsCulledSold ?? 0;
     const cullRev = record.cullRevenueUgx ?? 0;
-    const snapshotCullPricePerBird =
-      culled > 0 && cullRev > 0 ? cullRev / culled : currentCullPrice;
-
-    // Compute feed cost per kg for the record's phase
-    let snapshotFeedCostPerKg: number | null = null;
-    if (flock && ingredientRows.length > 0) {
-      const startDate = new Date(flock.startDate);
-      const recDate = new Date(record.date);
-      const dayOffset = Math.max(0, Math.floor((recDate.getTime() - startDate.getTime()) / 86400000));
-      const phase = getFeedPhase(dayOffset / 7);
-      const phaseKey = PHASE_KEY_MAP[phase.toLowerCase().replace(/\s/g, "")] ?? "starter";
-
-      let mixSize = 0;
-      let mixCost = 0;
-      for (const ing of ingredientRows) {
-        const qty = (ing[phaseKey as keyof typeof ing] as number) ?? 0;
-        mixSize += qty;
-        mixCost += qty * ing.pricePerKgUgx;
-      }
-      snapshotFeedCostPerKg = mixSize > 0 ? mixCost / mixSize : null;
-    }
+    const snapshotCullPricePerBird = culled > 0 && cullRev > 0 ? cullRev / culled : currentCullPrice;
 
     await db
       .update(dailyRecordsTable)
-      .set({ snapshotEggPricePerEgg, snapshotCullPricePerBird, snapshotFeedCostPerKg })
+      .set({ snapshotEggPricePerEgg, snapshotCullPricePerBird })
       .where(eq(dailyRecordsTable.id, record.id));
   }
 

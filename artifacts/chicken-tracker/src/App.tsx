@@ -8,8 +8,11 @@ import FeedFormulationPage from "./pages/feed-formulation";
 import EggProductionPage from "./pages/egg-production";
 import Settings from "./pages/settings";
 import UserManagement from "./pages/user-management";
+import FlocksPage from "./pages/flocks";
+import FarmsPage from "./pages/farms";
 import LoginPage from "./pages/login";
 import { AuthProvider, useAuth } from "./lib/auth";
+import { FlockProvider } from "./lib/flock-context";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,6 +46,8 @@ function Router() {
       <Route path="/production" component={EggProductionPage} />
       <Route path="/settings" component={Settings} />
       <Route path="/users" component={UserManagement} />
+      <Route path="/flocks" component={FlocksPage} />
+      <Route path="/farms" component={FarmsPage} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -63,7 +68,11 @@ function AppContent() {
     return <LoginPage />;
   }
 
-  return <Router />;
+  return (
+    <FlockProvider>
+      <Router />
+    </FlockProvider>
+  );
 }
 
 function App() {

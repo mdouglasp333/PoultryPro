@@ -19,7 +19,7 @@ export const HealthCheckResponse = zod.object({
  */
 export const GetFlockResponse = zod.object({
   id: zod.number(),
-  farmName: zod.string(),
+  name: zod.string(),
   numberOfBirds: zod.number(),
   startDate: zod.string(),
   profitMarginPct: zod.number(),
@@ -36,7 +36,7 @@ export const GetFlockResponse = zod.object({
  * @summary Update flock configuration
  */
 export const UpdateFlockBody = zod.object({
-  farmName: zod.string(),
+  name: zod.string(),
   numberOfBirds: zod.number(),
   startDate: zod.string(),
   profitMarginPct: zod.number(),
@@ -51,7 +51,7 @@ export const UpdateFlockBody = zod.object({
 
 export const UpdateFlockResponse = zod.object({
   id: zod.number(),
-  farmName: zod.string(),
+  name: zod.string(),
   numberOfBirds: zod.number(),
   startDate: zod.string(),
   profitMarginPct: zod.number(),
@@ -62,6 +62,41 @@ export const UpdateFlockResponse = zod.object({
   feeders: zod.number().optional(),
   drinkers: zod.number().optional(),
   nestBoxes: zod.number().optional(),
+});
+
+/**
+ * @summary Get active flock info
+ */
+export const GetActiveFlockResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  farmId: zod.number(),
+});
+
+/**
+ * @summary List flocks for the farm
+ */
+export const GetFlocksResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  numberOfBirds: zod.number(),
+  startDate: zod.string(),
+  isActive: zod.boolean(),
+  createdAt: zod.string(),
+});
+export const GetFlocksResponse = zod.array(GetFlocksResponseItem);
+
+/**
+ * @summary Create a new flock
+ */
+export const CreateFlockBody = zod.object({
+  name: zod.string(),
+  numberOfBirds: zod.number().optional(),
+  startDate: zod.string(),
+  profitMarginPct: zod.number().optional(),
+  avgMarketEggPriceTray: zod.number().optional(),
+  expectedSalePriceSpentHen: zod.number().optional(),
+  endOfCycleWeek: zod.number().optional(),
 });
 
 /**

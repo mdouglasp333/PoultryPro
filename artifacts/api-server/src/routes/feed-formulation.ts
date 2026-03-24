@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, feedIngredientsTable } from "@workspace/db";
 import {
   GetFeedFormulationResponse,
@@ -9,8 +9,10 @@ import {
 
 const router: IRouter = Router();
 
-router.get("/feed-formulation", async (_req, res): Promise<void> => {
-  const rows = await db.select().from(feedIngredientsTable).orderBy(feedIngredientsTable.id);
+router.get("/feed-formulation", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  const filter = flockId ? eq(feedIngredientsTable.flockId, flockId) : undefined;
+  const rows = await db.select().from(feedIngredientsTable).where(filter).orderBy(feedIngredientsTable.id);
   res.json(GetFeedFormulationResponse.parse({ ingredients: rows }));
 });
 
@@ -22,22 +24,28 @@ router.put("/feed-formulation", async (req, res): Promise<void> => {
     return;
   }
 
+  const flockId = req.activeFlockId ?? null;
   const updatedIngredients = [];
+
   for (const ing of parsed.data.ingredients) {
-    const existing = await db
-      .select()
-      .from(feedIngredientsTable)
-      .where(eq(feedIngredientsTable.name, ing.name));
+    const filter = flockId
+      ? and(eq(feedIngredientsTable.name, ing.name), eq(feedIngredientsTable.flockId, flockId))
+      : eq(feedIngredientsTable.name, ing.name);
+
+    const existing = await db.select().from(feedIngredientsTable).where(filter);
 
     let row;
     if (existing.length > 0) {
       [row] = await db
         .update(feedIngredientsTable)
         .set(ing)
-        .where(eq(feedIngredientsTable.name, ing.name))
+        .where(filter)
         .returning();
     } else {
-      [row] = await db.insert(feedIngredientsTable).values(ing).returning();
+      [row] = await db
+        .insert(feedIngredientsTable)
+        .values({ ...ing, flockId })
+        .returning();
     }
     updatedIngredients.push(row);
   }

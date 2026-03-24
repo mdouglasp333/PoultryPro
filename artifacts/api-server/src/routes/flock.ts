@@ -1,23 +1,177 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
-import { db, flockTable } from "@workspace/db";
+import { and, eq, asc } from "drizzle-orm";
+import { db, flocksTable } from "@workspace/db";
 import {
   GetFlockResponse,
   UpdateFlockBody,
   UpdateFlockResponse,
 } from "@workspace/api-zod";
+import { requireRole } from "../middlewares/authMiddleware";
 
 const router: IRouter = Router();
 
-router.get("/flock", async (req, res): Promise<void> => {
-  const rows = await db.select().from(flockTable).limit(1);
-  if (rows.length === 0) {
-    res.status(404).json({ error: "No flock configured" });
+/** GET /active-flock — return id + name of the currently active flock */
+router.get("/active-flock", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  if (!flockId) {
+    res.status(404).json({ error: "No active flock" });
     return;
   }
-  res.json(GetFlockResponse.parse(rows[0]));
+  const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
+  if (!flock) {
+    res.status(404).json({ error: "Active flock not found" });
+    return;
+  }
+  res.json({ id: flock.id, name: flock.name, farmId: flock.farmId });
 });
 
+/** POST /active-flock — switch the active flock */
+router.post("/active-flock", async (req, res): Promise<void> => {
+  const { flockId } = req.body as { flockId: number };
+  if (!flockId || typeof flockId !== "number") {
+    res.status(400).json({ error: "flockId is required" });
+    return;
+  }
+
+  const farmId = req.user?.farmId;
+  const filter = farmId
+    ? and(eq(flocksTable.id, flockId), eq(flocksTable.farmId, farmId))
+    : eq(flocksTable.id, flockId);
+
+  const [flock] = await db.select().from(flocksTable).where(filter).limit(1);
+  if (!flock) {
+    res.status(404).json({ error: "Flock not found or not in your farm" });
+    return;
+  }
+
+  req.session.activeFlockId = flock.id;
+  req.activeFlockId = flock.id;
+  res.json({ id: flock.id, name: flock.name });
+});
+
+/** GET /flocks — list all flocks for the current farm */
+router.get("/flocks", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  if (!farmId) {
+    res.status(400).json({ error: "No farm associated with this user" });
+    return;
+  }
+
+  const rows = await db
+    .select()
+    .from(flocksTable)
+    .where(eq(flocksTable.farmId, farmId))
+    .orderBy(asc(flocksTable.id));
+
+  res.json(rows.map((f) => ({
+    id: f.id,
+    name: f.name,
+    numberOfBirds: f.numberOfBirds,
+    startDate: f.startDate,
+    isActive: f.isActive,
+    createdAt: f.createdAt,
+  })));
+});
+
+/** POST /flocks — create a new flock for the current farm */
+router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  if (!farmId) {
+    res.status(400).json({ error: "No farm associated with this user" });
+    return;
+  }
+
+  const body = req.body as {
+    name: string;
+    numberOfBirds?: number;
+    startDate: string;
+    profitMarginPct?: number;
+    avgMarketEggPriceTray?: number;
+    expectedSalePriceSpentHen?: number;
+    endOfCycleWeek?: number;
+  };
+
+  if (!body.name || !body.startDate) {
+    res.status(400).json({ error: "name and startDate are required" });
+    return;
+  }
+
+  const [flock] = await db
+    .insert(flocksTable)
+    .values({
+      farmId,
+      name: body.name,
+      numberOfBirds: body.numberOfBirds ?? 200,
+      startDate: body.startDate,
+      profitMarginPct: body.profitMarginPct ?? 0.3,
+      avgMarketEggPriceTray: body.avgMarketEggPriceTray ?? 12000,
+      expectedSalePriceSpentHen: body.expectedSalePriceSpentHen ?? 12000,
+      endOfCycleWeek: body.endOfCycleWeek ?? 80,
+      isActive: true,
+    })
+    .returning();
+
+  // Auto-switch to the new flock
+  req.session.activeFlockId = flock.id;
+  req.activeFlockId = flock.id;
+
+  res.status(201).json({
+    id: flock.id,
+    name: flock.name,
+    numberOfBirds: flock.numberOfBirds,
+    startDate: flock.startDate,
+    isActive: flock.isActive,
+  });
+});
+
+/** DELETE /flocks/:id — deactivate a flock */
+router.delete("/flocks/:id", requireRole("admin"), async (req, res): Promise<void> => {
+  const flockId = parseInt(req.params.id, 10);
+  const farmId = req.user?.farmId;
+
+  if (!farmId) {
+    res.status(400).json({ error: "No farm associated with this user" });
+    return;
+  }
+
+  const [existing] = await db
+    .select()
+    .from(flocksTable)
+    .where(and(eq(flocksTable.id, flockId), eq(flocksTable.farmId, farmId)))
+    .limit(1);
+
+  if (!existing) {
+    res.status(404).json({ error: "Flock not found" });
+    return;
+  }
+
+  await db.update(flocksTable).set({ isActive: false }).where(eq(flocksTable.id, flockId));
+
+  if (req.session?.activeFlockId === flockId) {
+    req.session.activeFlockId = undefined;
+  }
+
+  res.sendStatus(204);
+});
+
+/** GET /flock — return the active flock config (for Settings page) */
+router.get("/flock", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  if (!flockId) {
+    res.status(404).json({ error: "No active flock configured" });
+    return;
+  }
+
+  const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
+  if (!flock) {
+    res.status(404).json({ error: "Flock not found" });
+    return;
+  }
+
+  res.json(GetFlockResponse.parse(flock));
+});
+
+/** PUT /flock — update the active flock config (for Settings page) */
 router.put("/flock", async (req, res): Promise<void> => {
   const parsed = UpdateFlockBody.safeParse(req.body);
   if (!parsed.success) {
@@ -26,17 +180,23 @@ router.put("/flock", async (req, res): Promise<void> => {
     return;
   }
 
-  const existing = await db.select().from(flockTable).limit(1);
-  if (existing.length === 0) {
-    const [row] = await db.insert(flockTable).values(parsed.data).returning();
-    res.json(UpdateFlockResponse.parse(row));
+  const flockId = req.activeFlockId;
+  if (!flockId) {
+    res.status(400).json({ error: "No active flock" });
     return;
   }
+
   const [row] = await db
-    .update(flockTable)
+    .update(flocksTable)
     .set(parsed.data)
-    .where(eq(flockTable.id, existing[0].id))
+    .where(eq(flocksTable.id, flockId))
     .returning();
+
+  if (!row) {
+    res.status(404).json({ error: "Flock not found" });
+    return;
+  }
+
   res.json(UpdateFlockResponse.parse(row));
 });
 

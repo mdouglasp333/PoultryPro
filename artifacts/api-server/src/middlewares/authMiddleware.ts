@@ -1,19 +1,28 @@
 import { Request, Response, NextFunction } from "express";
-import { db, usersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { db, usersTable, flocksTable } from "@workspace/db";
+import { and, asc, eq } from "drizzle-orm";
 import type { UserRole } from "../lib/auth";
 
 export interface AuthUser {
   id: number;
   username: string;
   role: UserRole;
+  farmId: number | null;
   displayName: string | null;
+}
+
+declare module "express-session" {
+  interface SessionData {
+    userId: number | undefined;
+    activeFlockId: number | undefined;
+  }
 }
 
 declare global {
   namespace Express {
     interface Request {
       user?: AuthUser;
+      activeFlockId?: number;
       session: any;
     }
   }
@@ -33,6 +42,7 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
           id: row.id,
           username: row.username,
           role: row.role as UserRole,
+          farmId: row.farmId ?? null,
           displayName: row.displayName,
         };
       }
@@ -61,4 +71,41 @@ export function requireRole(...roles: UserRole[]) {
     }
     next();
   };
+}
+
+/** Resolves the active flock for the current user's farm.
+ * Sets req.activeFlockId from session or auto-selects the first active flock.
+ * Superadmins have no farm so this is skipped.
+ */
+export async function resolveActiveFlock(req: Request, res: Response, next: NextFunction) {
+  const farmId = req.user?.farmId;
+  if (!farmId) {
+    return next(); // superadmin or unauthenticated
+  }
+
+  // Use session value if already set
+  const sessionFlockId = req.session?.activeFlockId;
+  if (sessionFlockId) {
+    req.activeFlockId = sessionFlockId;
+    return next();
+  }
+
+  // Auto-select the first active flock for this farm
+  try {
+    const [flock] = await db
+      .select()
+      .from(flocksTable)
+      .where(and(eq(flocksTable.farmId, farmId), eq(flocksTable.isActive, true)))
+      .orderBy(asc(flocksTable.id))
+      .limit(1);
+
+    if (flock) {
+      req.session.activeFlockId = flock.id;
+      req.activeFlockId = flock.id;
+    }
+  } catch {
+    // non-fatal — routes will handle missing activeFlockId
+  }
+
+  next();
 }

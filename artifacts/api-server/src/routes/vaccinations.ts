@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, asc } from "drizzle-orm";
-import { db, vaccinationsTable, flockTable } from "@workspace/db";
+import { and, eq, asc } from "drizzle-orm";
+import { db, vaccinationsTable, flocksTable } from "@workspace/db";
 import {
   GetVaccinationScheduleResponse,
   UpdateVaccinationEntryBody,
@@ -75,14 +75,25 @@ function addDays(dateStr: string, days: number): string {
 }
 
 router.get("/vaccination-schedule", async (req, res): Promise<void> => {
-  const flockRows = await db.select().from(flockTable).limit(1);
-  const startDate = flockRows[0]?.startDate ?? new Date().toISOString().split("T")[0];
+  const flockId = req.activeFlockId;
 
-  const dbRows = await db.select().from(vaccinationsTable).orderBy(asc(vaccinationsTable.dayOffset));
+  let startDate = new Date().toISOString().split("T")[0];
+  if (flockId) {
+    const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
+    if (flock) startDate = flock.startDate;
+  }
+
+  const filter = flockId ? eq(vaccinationsTable.flockId, flockId) : undefined;
+  const dbRows = await db
+    .select()
+    .from(vaccinationsTable)
+    .where(filter)
+    .orderBy(asc(vaccinationsTable.dayOffset));
 
   if (dbRows.length === 0) {
     const toInsert = DEFAULT_VACCINATIONS.map((v) => ({
       ...v,
+      flockId: flockId ?? null,
       done: v.dayOffset <= 28,
     }));
     const inserted = await db.insert(vaccinationsTable).values(toInsert).returning();
@@ -120,8 +131,12 @@ router.put("/vaccination-schedule", async (req, res): Promise<void> => {
     return;
   }
 
-  const flockRows = await db.select().from(flockTable).limit(1);
-  const startDate = flockRows[0]?.startDate ?? new Date().toISOString().split("T")[0];
+  const flockId = req.activeFlockId;
+  let startDate = new Date().toISOString().split("T")[0];
+  if (flockId) {
+    const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
+    if (flock) startDate = flock.startDate;
+  }
 
   res.json(
     UpdateVaccinationEntryResponse.parse({

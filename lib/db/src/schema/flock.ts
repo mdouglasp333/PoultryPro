@@ -1,10 +1,12 @@
-import { pgTable, text, serial, integer, real, date } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, real, date, boolean, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { farmsTable } from "./farms";
 
-export const flockTable = pgTable("flock", {
+export const flocksTable = pgTable("flocks", {
   id: serial("id").primaryKey(),
-  farmName: text("farm_name").notNull().default("Stephens Poultry Farm"),
+  farmId: integer("farm_id").notNull().references(() => farmsTable.id),
+  name: text("name").notNull().default("Flock A"),
   numberOfBirds: integer("number_of_birds").notNull().default(204),
   startDate: date("start_date").notNull(),
   profitMarginPct: real("profit_margin_pct").notNull().default(0.3),
@@ -15,8 +17,13 @@ export const flockTable = pgTable("flock", {
   feeders: integer("feeders").default(5),
   drinkers: integer("drinkers").default(3),
   nestBoxes: integer("nest_boxes").default(41),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const insertFlockSchema = createInsertSchema(flockTable).omit({ id: true });
+export const insertFlockSchema = createInsertSchema(flocksTable).omit({ id: true, createdAt: true });
 export type InsertFlock = z.infer<typeof insertFlockSchema>;
-export type Flock = typeof flockTable.$inferSelect;
+export type Flock = typeof flocksTable.$inferSelect;
+
+// Keep legacy export alias so existing backend code compiles during migration
+export { flocksTable as flockTable };

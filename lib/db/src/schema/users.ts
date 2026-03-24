@@ -1,14 +1,16 @@
-import { pgTable, serial, text, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, timestamp, pgEnum, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { farmsTable } from "./farms";
 
-export const userRoleEnum = pgEnum("user_role", ["admin", "manager", "user"]);
+export const userRoleEnum = pgEnum("user_role", ["superadmin", "admin", "manager", "user"]);
 
 export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
   username: text("username").notNull().unique(),
   passwordHash: text("password_hash").notNull(),
-  role: userRoleEnum("role").notNull().default("viewer"),
+  role: userRoleEnum("role").notNull().default("user"),
+  farmId: integer("farm_id").references(() => farmsTable.id),
   displayName: text("display_name"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

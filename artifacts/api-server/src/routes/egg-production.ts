@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, asc } from "drizzle-orm";
-import { db, eggProductionTable, flockTable } from "@workspace/db";
+import { and, eq, asc } from "drizzle-orm";
+import { db, eggProductionTable, flocksTable } from "@workspace/db";
 import {
   GetEggProductionResponse,
   UpdateEggProductionWeekBody,
@@ -9,7 +9,6 @@ import {
 
 const router: IRouter = Router();
 
-// Production % by week — exact values from Stephens Poultry Farm Planner Excel
 const PRODUCTION_PCT_TABLE: Record<number, number> = {
   18: 3, 19: 11, 20: 31.1, 21: 49.2, 22: 66.8, 23: 82.2, 24: 90.3,
   25: 93, 26: 94, 27: 94.8, 28: 95.4, 29: 95.7, 30: 96, 31: 96, 32: 96,
@@ -27,17 +26,26 @@ function getProductionPct(week: number): number {
 }
 
 router.get("/egg-production", async (req, res): Promise<void> => {
-  const flockRows = await db.select().from(flockTable).limit(1);
-  if (flockRows.length === 0) {
+  const flockId = req.activeFlockId;
+  if (!flockId) {
     res.json(GetEggProductionResponse.parse([]));
     return;
   }
 
-  const flock = flockRows[0];
+  const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
+  if (!flock) {
+    res.json(GetEggProductionResponse.parse([]));
+    return;
+  }
+
   const endWeek = flock.endOfCycleWeek || 80;
   const effectiveBirds = flock.numberOfBirds * (1 - 0.005);
 
-  const dbRows = await db.select().from(eggProductionTable).orderBy(asc(eggProductionTable.week));
+  const dbRows = await db
+    .select()
+    .from(eggProductionTable)
+    .where(eq(eggProductionTable.flockId, flockId))
+    .orderBy(asc(eggProductionTable.week));
   const dbMap = new Map(dbRows.map((r) => [r.week, r]));
 
   const weeks = [];
@@ -64,25 +72,30 @@ router.put("/egg-production", async (req, res): Promise<void> => {
     return;
   }
 
-  const flockRows = await db.select().from(flockTable).limit(1);
-  const flock = flockRows[0];
+  const flockId = req.activeFlockId ?? null;
+
+  const [flock] = flockId
+    ? await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1)
+    : [];
   const effectiveBirds = flock ? flock.numberOfBirds * (1 - 0.005) : 200;
   const productionPct = getProductionPct(parsed.data.week) / 100;
   const projectedEggs = productionPct * effectiveBirds * 7;
 
-  const existing = await db
-    .select()
-    .from(eggProductionTable)
-    .where(eq(eggProductionTable.week, parsed.data.week));
+  const filter = flockId
+    ? and(eq(eggProductionTable.week, parsed.data.week), eq(eggProductionTable.flockId, flockId))
+    : eq(eggProductionTable.week, parsed.data.week);
+
+  const existing = await db.select().from(eggProductionTable).where(filter);
 
   if (existing.length > 0) {
     await db
       .update(eggProductionTable)
       .set({ actualEggs: parsed.data.actualEggs })
-      .where(eq(eggProductionTable.week, parsed.data.week));
+      .where(filter);
   } else {
     await db.insert(eggProductionTable).values({
       week: parsed.data.week,
+      flockId,
       productionPct,
       actualEggs: parsed.data.actualEggs ?? 0,
     });

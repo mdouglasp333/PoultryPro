@@ -1,12 +1,13 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
-export type UserRole = "admin" | "manager" | "user";
+export type UserRole = "superadmin" | "admin" | "manager" | "user";
 
 export interface AuthUser {
   id: number;
   username: string;
   role: UserRole;
   displayName: string | null;
+  farmId: number | null;
 }
 
 interface AuthContextValue {
@@ -18,6 +19,7 @@ interface AuthContextValue {
   refetch: () => void;
   canEdit: boolean;
   canAdmin: boolean;
+  isSuperAdmin: boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -72,11 +74,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   };
 
-  const canEdit = user?.role === "admin" || user?.role === "manager";
-  const canAdmin = user?.role === "admin";
+  const isSuperAdmin = user?.role === "superadmin";
+  const canEdit = user?.role === "admin" || user?.role === "manager" || user?.role === "superadmin";
+  const canAdmin = user?.role === "admin" || user?.role === "superadmin";
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, login, logout, refetch: fetchMe, canEdit, canAdmin }}>
+    <AuthContext.Provider value={{ user, isLoading, isAuthenticated: !!user, login, logout, refetch: fetchMe, canEdit, canAdmin, isSuperAdmin }}>
       {children}
     </AuthContext.Provider>
   );
