@@ -126,10 +126,12 @@
 
 /* Polished Table Styling */
 .table-container {
-  @apply rounded-xl border border-border bg-card overflow-hidden shadow-sm shadow-black/5;
+  @apply rounded-xl border border-border bg-card shadow-sm shadow-black/5 overflow-hidden;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .table-container table {
-  @apply w-full text-sm text-left;
+  @apply w-full text-sm text-left min-w-[540px];
 }
 .table-container th {
   @apply bg-muted/50 text-muted-foreground font-semibold px-4 py-3 border-b border-border whitespace-nowrap;

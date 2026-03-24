@@ -63,9 +63,9 @@ export default function Dashboard() {
 
   return (
     <Layout>
-      <div className="mb-8 flex justify-between items-end">
+      <div className="mb-8 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
         <div>
-          <h1 className="text-4xl font-display font-bold text-foreground">Farm Overview</h1>
+          <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground">Farm Overview</h1>
           <p className="text-muted-foreground mt-2">Week {formatNum(data.flockAgeWeeks || 0)} • {data.currentFeedPhase || "N/A"} Phase</p>
         </div>
         <div className="bg-card px-5 py-3 rounded-2xl shadow-md border border-green-200 flex items-center gap-4 relative overflow-hidden"
