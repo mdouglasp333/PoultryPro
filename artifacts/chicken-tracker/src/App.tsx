@@ -7,6 +7,9 @@ import Expenses from "./pages/expenses";
 import FeedFormulationPage from "./pages/feed-formulation";
 import EggProductionPage from "./pages/egg-production";
 import Settings from "./pages/settings";
+import UserManagement from "./pages/user-management";
+import LoginPage from "./pages/login";
+import { AuthProvider, useAuth } from "./lib/auth";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -39,16 +42,37 @@ function Router() {
       <Route path="/feed" component={FeedFormulationPage} />
       <Route path="/production" component={EggProductionPage} />
       <Route path="/settings" component={Settings} />
+      <Route path="/users" component={UserManagement} />
       <Route component={NotFound} />
     </Switch>
   );
+}
+
+function AppContent() {
+  const { isLoading, isAuthenticated } = useAuth();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LoginPage />;
+  }
+
+  return <Router />;
 }
 
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-        <Router />
+        <AuthProvider>
+          <AppContent />
+        </AuthProvider>
       </WouterRouter>
     </QueryClientProvider>
   );

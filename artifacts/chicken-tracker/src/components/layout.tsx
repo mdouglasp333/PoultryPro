@@ -8,16 +8,22 @@ import {
   Egg, 
   Settings,
   Tractor,
-  FileBarChart2
+  FileBarChart2,
+  Users,
+  LogOut,
+  ShieldCheck,
+  Briefcase,
+  Eye
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { useAuth } from "@/lib/auth";
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-const navItems = [
+const baseNavItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/records", label: "Daily Records", icon: BookOpenCheck },
   { href: "/expenses", label: "Expenses", icon: Receipt },
@@ -27,8 +33,21 @@ const navItems = [
   { href: "/settings", label: "Flock Settings", icon: Settings },
 ];
 
+const ROLE_BADGE: Record<string, { label: string; icon: typeof ShieldCheck; color: string }> = {
+  admin: { label: "Admin", icon: ShieldCheck, color: "text-primary bg-primary/10" },
+  manager: { label: "Manager", icon: Briefcase, color: "text-amber-700 bg-amber-50" },
+  viewer: { label: "Viewer", icon: Eye, color: "text-muted-foreground bg-muted" },
+};
+
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
+  const { user, logout, canAdmin } = useAuth();
+
+  const navItems = canAdmin
+    ? [...baseNavItems, { href: "/users", label: "Users", icon: Users }]
+    : baseNavItems;
+
+  const roleBadge = user ? ROLE_BADGE[user.role] : null;
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
@@ -66,20 +85,34 @@ export function Layout({ children }: { children: ReactNode }) {
           })}
         </nav>
         
-        <div className="p-4 border-t border-border">
-          <div className="bg-gradient-to-br from-secondary/50 to-secondary rounded-xl p-4 shadow-sm border border-secondary">
-            <p className="text-xs font-semibold text-secondary-foreground uppercase tracking-wider mb-1">Status</p>
-            <p className="text-sm text-foreground/80 font-medium flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-              All systems nominal
-            </p>
-          </div>
+        {/* User info + logout */}
+        <div className="p-4 border-t border-border space-y-3">
+          {user && roleBadge && (
+            <div className="bg-muted/40 rounded-xl p-3">
+              <div className="flex items-center justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-foreground truncate">{user.displayName || user.username}</p>
+                  <p className="text-xs text-muted-foreground truncate">@{user.username}</p>
+                </div>
+                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold flex-shrink-0 ${roleBadge.color}`}>
+                  <roleBadge.icon className="w-3 h-3" />
+                  {roleBadge.label}
+                </span>
+              </div>
+            </div>
+          )}
+          <button
+            onClick={logout}
+            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign Out
+          </button>
         </div>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
-        {/* Subtle decorative background glow */}
         <div className="absolute top-0 left-0 right-0 h-64 bg-gradient-to-b from-primary/5 to-transparent pointer-events-none -z-10" />
         
         <div className="flex-1 overflow-y-auto p-6 md:p-8 z-0">
