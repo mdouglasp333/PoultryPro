@@ -11,9 +11,10 @@ import { format } from "date-fns";
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
 const CATEGORIES = [
-  "Vaccinations", "Dewormers", "Transport", "Labor", "Utilities", "Water", "Electricity",
-  "Disinfectants", "Vitamins", "Other", "Galdus Layer", "KBC 30/35", "KLC 5",
-  "Maize Broken", "Maize Bran", "Soya Cake", "Sunflower Cake", "Limestone/Shells",
+  "Water", "Vitamins", "Vaccinations", "Utilities", "Transport",
+  "Sunflower Cake", "Soya Cake", "Other", "Maize Broken", "Maize Bran",
+  "Limestone/Shells", "Labor", "KLC 5", "KBC 30/35", "Galdus Layer",
+  "Electricity", "Disinfectants", "Dewormers",
 ];
 
 const expenseSchema = z.object({
@@ -45,7 +46,7 @@ export default function Expenses() {
 
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
-    defaultValues: { date: today, category: CATEGORIES[0], amountUgx: 0, notes: "" },
+    defaultValues: { date: today, category: "", amountUgx: 0, notes: "" },
   });
 
   const watchedCategory = form.watch("category");
@@ -92,7 +93,7 @@ export default function Expenses() {
     userModifiedRef.current = false;
     setAutoSaveStatus("idle");
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-    form.reset({ date: today, category: CATEGORIES[0], amountUgx: 0, notes: "" });
+    form.reset({ date: today, category: "", amountUgx: 0, notes: "" });
   };
 
   const invalidate = () => {
@@ -129,7 +130,7 @@ export default function Expenses() {
         {
           onSuccess: () => {
             invalidate();
-            form.reset({ date: today, category: CATEGORIES[0], amountUgx: 0, notes: "" });
+            form.reset({ date: today, category: "", amountUgx: 0, notes: "" });
             setSaved("created");
             setTimeout(() => setSaved(null), 2500);
           },
@@ -222,8 +223,12 @@ export default function Expenses() {
                     {...form.register("category")}
                     className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
                   >
+                    <option value="" disabled>— Select category —</option>
                     {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
+                  {form.formState.errors.category && (
+                    <p className="text-destructive text-xs mt-1">{form.formState.errors.category.message}</p>
+                  )}
                 </div>
               </div>
             </div>
