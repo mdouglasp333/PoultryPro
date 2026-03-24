@@ -11,10 +11,10 @@ import { format } from "date-fns";
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
 const CATEGORIES = [
-  "Water", "Vitamins", "Vaccinations", "Utilities", "Transport",
-  "Sunflower Cake", "Soya Cake", "Other", "Maize Broken", "Maize Bran",
-  "Limestone/Shells", "Labor", "KLC 5", "KBC 30/35", "Galdus Layer",
-  "Electricity", "Disinfectants", "Dewormers",
+  "Dewormers", "Disinfectants", "Electricity", "Galdus Layer",
+  "KBC 30/35", "KLC 5", "Labor", "Limestone/Shells", "Maize Bran",
+  "Maize Broken", "Other", "Soya Cake", "Sunflower Cake", "Transport",
+  "Utilities", "Vaccinations", "Vitamins", "Water",
 ];
 
 const expenseSchema = z.object({
