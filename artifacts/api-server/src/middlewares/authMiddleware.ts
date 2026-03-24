@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { db, usersTable, flocksTable } from "@workspace/db";
 import { and, asc, eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { UserRole } from "../lib/auth";
 
 export interface AuthUser {
@@ -28,27 +29,52 @@ declare global {
   }
 }
 
-export function authMiddleware(req: Request, _res: Response, next: NextFunction) {
-  const userId = req.session?.userId;
-  if (!userId) return next();
+async function loadUserFromId(userId: number, req: Request): Promise<boolean> {
+  const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+  if (row) {
+    req.user = {
+      id: row.id,
+      username: row.username,
+      role: row.role as UserRole,
+      farmId: row.farmId ?? null,
+      displayName: row.displayName,
+    };
+    return true;
+  }
+  return false;
+}
 
-  db.select()
-    .from(usersTable)
-    .where(eq(usersTable.id, userId))
-    .limit(1)
-    .then(([row]) => {
-      if (row) {
-        req.user = {
-          id: row.id,
-          username: row.username,
-          role: row.role as UserRole,
-          farmId: row.farmId ?? null,
-          displayName: row.displayName,
-        };
-      }
-      next();
-    })
-    .catch(() => next());
+export function authMiddleware(req: Request, _res: Response, next: NextFunction) {
+  // Check session first
+  const userId = req.session?.userId;
+  if (userId) {
+    loadUserFromId(userId, req).then(() => next()).catch(() => next());
+    return;
+  }
+
+  // Check for Bearer token (mobile clients)
+  const authHeader = req.headers["authorization"];
+  if (authHeader?.startsWith("Bearer ")) {
+    const token = authHeader.slice(7);
+    db.execute(sql`SELECT sess FROM session WHERE sid = ${token} AND expire > NOW() LIMIT 1`)
+      .then(async (result) => {
+        const row = (result.rows as Array<{ sess: unknown }>)[0];
+        if (row?.sess) {
+          const sessionData = typeof row.sess === "string" ? JSON.parse(row.sess) : row.sess as Record<string, unknown>;
+          const mobileUserId = sessionData.userId as number | undefined;
+          const activeFlockId = sessionData.activeFlockId as number | undefined;
+          if (mobileUserId) {
+            await loadUserFromId(mobileUserId, req);
+            if (activeFlockId) req.activeFlockId = activeFlockId;
+          }
+        }
+        next();
+      })
+      .catch(() => next());
+    return;
+  }
+
+  next();
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {

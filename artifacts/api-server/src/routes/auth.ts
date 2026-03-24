@@ -27,12 +27,19 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   }
 
   req.session.userId = user.id;
-  res.json({
-    id: user.id,
-    username: user.username,
-    role: user.role,
-    displayName: user.displayName,
-    farmId: user.farmId ?? null,
+  req.session.save((err) => {
+    if (err) {
+      res.status(500).json({ error: "Session error" });
+      return;
+    }
+    res.json({
+      id: user.id,
+      username: user.username,
+      role: user.role,
+      displayName: user.displayName,
+      farmId: user.farmId ?? null,
+      token: req.session.id,
+    });
   });
 });
 
