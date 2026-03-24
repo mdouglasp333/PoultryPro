@@ -9,7 +9,7 @@ import {
   LineChart, Line, Legend, Area, AreaChart
 } from "recharts";
 import { 
-  TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle
+  TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -188,6 +188,54 @@ export default function Dashboard() {
           <CalendarDays className="text-primary w-6 h-6" />
           <h3 className="font-display font-bold text-lg">Vaccination Calendar</h3>
         </div>
+
+        {/* Reminder banner */}
+        {vaccines && (() => {
+          const today = new Date(); today.setHours(0,0,0,0);
+          const missed = vaccines.filter(v => !v.done && v.dueDate && new Date(v.dueDate) < today);
+          const soon = vaccines.filter(v => {
+            if (v.done || !v.dueDate) return false;
+            const due = new Date(v.dueDate); due.setHours(0,0,0,0);
+            const diff = Math.ceil((due.getTime() - today.getTime()) / 86400000);
+            return diff >= 0 && diff <= 7;
+          });
+          if (missed.length === 0 && soon.length === 0) return null;
+          return (
+            <div className="px-6 py-4 flex flex-col gap-2">
+              {missed.length > 0 && (
+                <div className="flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                  <BellOff className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-sm font-semibold text-red-700">
+                      {missed.length} missed vaccination{missed.length > 1 ? 's' : ''}
+                    </p>
+                    <p className="text-xs text-red-600 mt-0.5">
+                      {missed.map(v => v.vaccine).join(' · ')}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {soon.length > 0 && (
+                <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                  <BellRing className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
+                  <div>
+                    <p className="text-sm font-semibold text-amber-700">
+                      {soon.length} vaccination{soon.length > 1 ? 's' : ''} due within 7 days
+                    </p>
+                    <p className="text-xs text-amber-600 mt-0.5">
+                      {soon.map(v => {
+                        const due = new Date(v.dueDate!); due.setHours(0,0,0,0);
+                        const diff = Math.ceil((due.getTime() - today.getTime()) / 86400000);
+                        return `${v.vaccine} (${diff === 0 ? 'today' : `in ${diff}d`})`;
+                      }).join(' · ')}
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -196,33 +244,65 @@ export default function Dashboard() {
                 <th className="px-6 py-3 text-left font-medium">Due Date</th>
                 <th className="px-6 py-3 text-left font-medium">Vaccine</th>
                 <th className="px-6 py-3 text-left font-medium">Method</th>
-                <th className="px-6 py-3 text-center font-medium">Status</th>
+                <th className="px-6 py-3 text-center font-medium">Alert</th>
+                <th className="px-6 py-3 text-center font-medium">Done</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50">
-              {vaccines?.map((v) => (
-                <tr key={v.id} className="hover:bg-muted/10 transition-colors">
-                  <td className="px-6 py-4 font-medium">{v.ageLabel}</td>
-                  <td className="px-6 py-4">{v.dueDate ? format(new Date(v.dueDate), 'MMM dd, yyyy') : '-'}</td>
-                  <td className="px-6 py-4 max-w-xs truncate" title={v.vaccine}>{v.vaccine}</td>
-                  <td className="px-6 py-4 text-muted-foreground">{v.method}</td>
-                  <td className="px-6 py-4 text-center">
-                    <button 
-                      onClick={() => handleToggleVaccine(v.id, v.done)}
-                      className="inline-flex items-center justify-center p-1 rounded-full transition-transform active:scale-95"
-                    >
+              {vaccines?.map((v) => {
+                const today = new Date(); today.setHours(0,0,0,0);
+                const due = v.dueDate ? new Date(v.dueDate) : null;
+                if (due) due.setHours(0,0,0,0);
+                const daysUntil = due ? Math.ceil((due.getTime() - today.getTime()) / 86400000) : null;
+                const isMissed = !v.done && daysUntil !== null && daysUntil < 0;
+                const isDueSoon = !v.done && daysUntil !== null && daysUntil >= 0 && daysUntil <= 7;
+                const rowClass = isMissed
+                  ? "bg-red-50/60 hover:bg-red-50 transition-colors"
+                  : isDueSoon
+                  ? "bg-amber-50/60 hover:bg-amber-50 transition-colors"
+                  : "hover:bg-muted/10 transition-colors";
+                return (
+                  <tr key={v.id} className={rowClass}>
+                    <td className="px-6 py-4 font-medium">{v.ageLabel}</td>
+                    <td className="px-6 py-4">
+                      {v.dueDate ? format(new Date(v.dueDate), 'MMM dd, yyyy') : '-'}
+                    </td>
+                    <td className="px-6 py-4 max-w-xs truncate" title={v.vaccine}>{v.vaccine}</td>
+                    <td className="px-6 py-4 text-muted-foreground">{v.method}</td>
+                    <td className="px-6 py-4 text-center">
                       {v.done ? (
-                        <CheckCircle2 className="w-6 h-6 text-green-500" />
+                        <span className="text-xs text-green-600 font-medium">✓ Done</span>
+                      ) : isMissed ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full">
+                          <BellOff className="w-3 h-3" /> MISSED
+                        </span>
+                      ) : isDueSoon ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                          <BellRing className="w-3 h-3" />
+                          {daysUntil === 0 ? 'TODAY' : `IN ${daysUntil}D`}
+                        </span>
                       ) : (
-                        <Circle className="w-6 h-6 text-muted-foreground/40 hover:text-primary" />
+                        <span className="text-xs text-muted-foreground">—</span>
                       )}
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      <button 
+                        onClick={() => handleToggleVaccine(v.id, v.done)}
+                        className="inline-flex items-center justify-center p-1 rounded-full transition-transform active:scale-95"
+                      >
+                        {v.done ? (
+                          <CheckCircle2 className="w-6 h-6 text-green-500" />
+                        ) : (
+                          <Circle className="w-6 h-6 text-muted-foreground/40 hover:text-primary" />
+                        )}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
               {!vaccines?.length && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">No schedule found. Check flock settings.</td>
+                  <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">No schedule found. Check flock settings.</td>
                 </tr>
               )}
             </tbody>
@@ -234,16 +314,28 @@ export default function Dashboard() {
 }
 
 function MetricCard({ title, value, icon: Icon, trend, subtitle }: any) {
+  const valueColor =
+    trend === "positive"
+      ? "text-green-600"
+      : trend === "negative"
+      ? "text-destructive"
+      : "text-foreground";
+  const iconBg =
+    trend === "positive"
+      ? "bg-green-100 text-green-600"
+      : trend === "negative"
+      ? "bg-destructive/10 text-destructive"
+      : "bg-primary/10 text-primary";
   return (
     <div className="bg-card rounded-2xl p-6 border border-border shadow-sm shadow-black/5 hover:shadow-md transition-shadow">
       <div className="flex justify-between items-start mb-4">
-        <div className="p-3 bg-primary/10 text-primary rounded-xl">
+        <div className={`p-3 rounded-xl ${iconBg}`}>
           <Icon className="w-6 h-6" />
         </div>
       </div>
       <div>
         <h4 className="text-muted-foreground text-sm font-medium">{title}</h4>
-        <p className="text-2xl font-bold font-display text-foreground mt-1">{value}</p>
+        <p className={`text-2xl font-bold font-display mt-1 ${valueColor}`}>{value}</p>
         {subtitle && <p className="text-xs text-muted-foreground mt-2">{subtitle}</p>}
       </div>
     </div>
