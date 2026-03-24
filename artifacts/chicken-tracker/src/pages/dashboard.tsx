@@ -108,47 +108,52 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {/* Pricing Strategy Card */}
         <div className="bg-gradient-to-br from-primary to-primary/80 rounded-2xl p-6 text-primary-foreground shadow-lg shadow-primary/20 flex flex-col gap-4">
-          <h3 className="text-primary-foreground/80 font-medium uppercase tracking-wider text-sm">Pricing Strategy</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-primary-foreground/80 font-medium uppercase tracking-wider text-sm">Pricing Strategy</h3>
+            <span className="text-primary-foreground/60 text-[10px] bg-primary-foreground/10 px-2 py-0.5 rounded-full font-medium">Full Cycle Projection</span>
+          </div>
 
-          {/* Suggested vs Market */}
+          {/* Suggested price — the main guidance number */}
           <div>
-            <p className="text-primary-foreground/70 text-xs mb-1">Auto-Suggested Price / Tray</p>
-            <p className="text-3xl font-display font-bold leading-none">{formatUGX(data.suggestedPricePerTray)}</p>
-            <p className="text-primary-foreground/60 text-xs mt-1">
-              Based on actual costs + {formatNum((data.profitMarginPct ?? 0.3) * 100)}% margin
+            <p className="text-primary-foreground/70 text-xs mb-1">
+              Sell at minimum — {formatNum((data.profitMarginPct ?? 0.3) * 100)}% margin included
             </p>
+            <p className="text-4xl font-display font-bold leading-none">{formatUGX(data.suggestedPricePerTray)}</p>
+            <p className="text-primary-foreground/60 text-xs mt-1">per tray (30 eggs)</p>
           </div>
 
           <div className="border-t border-primary-foreground/20 pt-3 grid grid-cols-2 gap-3">
             <div>
               <p className="text-primary-foreground/70 text-xs">Break-even / Tray</p>
-              <p className="font-bold text-sm">{formatUGX(data.breakEvenPricePerTray)}</p>
+              <p className="font-bold">{formatUGX(data.breakEvenPricePerTray)}</p>
+              <p className="text-primary-foreground/50 text-[10px]">minimum to not lose money</p>
             </div>
             <div>
-              <p className="text-primary-foreground/70 text-xs">Cost / Egg</p>
-              <p className="font-bold text-sm">{formatUGX(data.costPerEgg)}</p>
+              <p className="text-primary-foreground/70 text-xs">Projected Cost / Egg</p>
+              <p className="font-bold">{formatUGX(data.costPerEgg)}</p>
+              <p className="text-primary-foreground/50 text-[10px]">across full 80-week cycle</p>
             </div>
           </div>
 
           {/* Market comparison */}
           <div className="bg-primary-foreground/10 rounded-xl p-3 border border-primary-foreground/20">
-            <div className="flex justify-between items-center mb-1">
-              <p className="text-primary-foreground/80 text-xs font-medium uppercase tracking-wide">Market Price</p>
-              <p className="font-bold text-sm">{formatUGX(data.marketPricePerTray)}</p>
+            <div className="flex justify-between items-center">
+              <p className="text-primary-foreground/80 text-xs font-medium uppercase tracking-wide">Market Price / Tray</p>
+              <p className="font-bold">{formatUGX(data.marketPricePerTray)}</p>
             </div>
-            <div className="flex items-center gap-2 mt-1">
+            <div className="flex items-center gap-1.5 mt-2">
               {(data.marketVsSuggestedDiff ?? 0) > 0 ? (
                 <>
-                  <span className="text-green-300 text-lg font-bold">↑</span>
+                  <span className="text-green-300 font-bold">↑</span>
                   <span className="text-green-200 text-xs font-semibold">
-                    {formatUGX(data.marketVsSuggestedDiff)} above your suggested price — strong margin
+                    {formatUGX(data.marketVsSuggestedDiff)} above your minimum — strong margin
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-red-300 text-lg font-bold">↓</span>
+                  <span className="text-red-300 font-bold">↓</span>
                   <span className="text-red-200 text-xs font-semibold">
-                    {formatUGX(Math.abs(data.marketVsSuggestedDiff ?? 0))} below your suggested price — review costs
+                    {formatUGX(Math.abs(data.marketVsSuggestedDiff ?? 0))} below minimum — review costs
                   </span>
                 </>
               )}

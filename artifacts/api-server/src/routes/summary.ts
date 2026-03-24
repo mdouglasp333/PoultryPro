@@ -158,19 +158,64 @@ router.get("/summary", async (_req, res): Promise<void> => {
   const totalExpenses = totalFeedCost + totalOtherExpenses;
   const netProfit = totalRevenue - totalExpenses;
 
-  // Egg stats
-  const totalProjectedEggs = eggRows.reduce((sum, r) => {
-    const pct = getProductionPct(r.week) / 100;
-    const birds = currentLiveBirds;
-    return sum + pct * birds * 7;
-  }, 0);
+  // Egg stats — actual
   const totalActualEggs = dailyRows.reduce((sum, r) => sum + (r.eggsCollected ?? 0), 0);
 
-  const costPerEgg = totalActualEggs > 0 ? totalExpenses / totalActualEggs : 0;
+  // Full-cycle projected eggs (all 80 weeks) — used for forward-looking pricing
+  const endWeek = flock?.endOfCycleWeek ?? 80;
+  let fullCycleProjectedEggs = 0;
+  for (let w = 1; w <= endWeek; w++) {
+    fullCycleProjectedEggs += (getProductionPct(w) / 100) * currentLiveBirds * 7;
+  }
+
+  // Full-cycle projected feed cost (all 80 weeks) — using feed rate per phase × cost/kg
+  let fullCycleProjectedFeedCost = 0;
+  if (ingredientRows.length > 0 && flock) {
+    const phaseMixSizes2: Record<string, number> = {
+      preStarter: 0, starter: 0, grower: 0, developer: 0, preLayer: 0, prePeak: 0, layer1: 0, layer2: 0
+    };
+    const phaseMixCosts2: Record<string, number> = {
+      preStarter: 0, starter: 0, grower: 0, developer: 0, preLayer: 0, prePeak: 0, layer1: 0, layer2: 0
+    };
+    const phaseColumnsLocal = ["preStarter", "starter", "grower", "developer", "preLayer", "prePeak", "layer1", "layer2"] as const;
+    for (const ing of ingredientRows) {
+      for (const phase of phaseColumnsLocal) {
+        const qty = (ing[phase] as number) ?? 0;
+        phaseMixSizes2[phase] += qty;
+        phaseMixCosts2[phase] += qty * ing.pricePerKgUgx;
+      }
+    }
+    const phaseKeyMap2: Record<string, string> = {
+      "prestarter": "preStarter", "starter": "starter", "grower": "grower",
+      "developer": "developer", "prelayer": "preLayer", "prepeak": "prePeak",
+      "layer1": "layer1", "layer2": "layer2",
+    };
+    for (let w = 1; w <= endWeek; w++) {
+      const ageWeeks = w; // week number = age in weeks
+      const feedPerBirdDay = getFeedPerBirdKg(ageWeeks);
+      const weekFeed = feedPerBirdDay * currentLiveBirds * 7;
+      const phase = getFeedPhase(ageWeeks);
+      const phaseKey = phaseKeyMap2[phase.toLowerCase().replace(/\s/g, "")] ?? "starter";
+      const mixSize = phaseMixSizes2[phaseKey] ?? 0;
+      const mixCost = phaseMixCosts2[phaseKey] ?? 0;
+      const costPerKg = mixSize > 0 ? mixCost / mixSize : 0;
+      fullCycleProjectedFeedCost += weekFeed * costPerKg;
+    }
+  }
+
+  // Forward-looking pricing — based on projected full-cycle costs + current other expenses
   const profitMarginPct = flock?.profitMarginPct ?? 0.3;
+  const projectedTotalCost = fullCycleProjectedFeedCost + totalOtherExpenses;
+  const projectedCostPerEgg = fullCycleProjectedEggs > 0 ? projectedTotalCost / fullCycleProjectedEggs : 0;
+  const projectedBreakEvenPerTray = projectedCostPerEgg * 30;
+  const projectedSuggestedPricePerTray = projectedBreakEvenPerTray * (1 + profitMarginPct);
+
+  // Actual-based pricing (once eggs are being sold)
+  const totalProjectedEggs = fullCycleProjectedEggs; // keep for existing KPI card
+  const costPerEgg = totalActualEggs > 0 ? totalExpenses / totalActualEggs : projectedCostPerEgg;
   const suggestedPricePerEgg = costPerEgg * (1 + profitMarginPct);
-  const suggestedPricePerTray = suggestedPricePerEgg * 30;
-  const breakEvenPricePerTray = costPerEgg * 30;
+  const suggestedPricePerTray = projectedSuggestedPricePerTray; // always use projected for guidance
+  const breakEvenPricePerTray = projectedBreakEvenPerTray;
 
   const marketPricePerTray = flock?.avgMarketEggPriceTray ?? 12000;
   const marketVsSuggestedDiff = marketPricePerTray - suggestedPricePerTray;
