@@ -1,18 +1,18 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   useGetDailyRecords,
   useCreateDailyRecord,
   useGetFeedFormulation,
   useGetSummary,
+  useGetFlock,
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Save, ChevronLeft, ChevronRight, Flame } from "lucide-react";
+import { Save, ChevronLeft, ChevronRight, Flame, Zap } from "lucide-react";
 import { format, addDays, subDays, parseISO } from "date-fns";
-import { useState } from "react";
 
 const recordSchema = z.object({
   date: z.string().min(1, "Date is required"),
@@ -69,10 +69,15 @@ export default function DailyRecords() {
   const { data: records } = useGetDailyRecords();
   const { data: formulation } = useGetFeedFormulation();
   const { data: summary } = useGetSummary();
+  const { data: flock } = useGetFlock();
   const createMutation = useCreateDailyRecord();
   const queryClient = useQueryClient();
 
-  // Calculate feed cost per kg for a given date
+  // Pricing from flock settings
+  const pricePerEgg = (flock?.avgMarketEggPriceTray ?? 12000) / 30;
+  const pricePerBird = flock?.expectedSalePriceSpentHen ?? 12000;
+
+  // Calculate feed cost for a given date and kg
   const calcFeedCost = (date: string, feedKg: number): number => {
     if (!formulation?.ingredients || !summary?.flockAgeWeeks) return 0;
     const todayMs = new Date().getTime();
@@ -117,9 +122,29 @@ export default function DailyRecords() {
     }
   }, [selectedDate, existing?.id]);
 
+  // Auto-calculate egg revenue when eggs sold changes
+  const eggsSoldVal = form.watch("eggsSold");
+  const birdsCulledVal = form.watch("birdsCulledSold");
+  const feedKgWatched = form.watch("feedConsumedKg");
+
+  useEffect(() => {
+    const sold = Number(eggsSoldVal) || 0;
+    if (sold > 0) {
+      form.setValue("eggRevenueUgx", Math.round(sold * pricePerEgg), { shouldDirty: true });
+    }
+  }, [eggsSoldVal, pricePerEgg]);
+
+  useEffect(() => {
+    const culled = Number(birdsCulledVal) || 0;
+    if (culled > 0) {
+      form.setValue("cullRevenueUgx", Math.round(culled * pricePerBird), { shouldDirty: true });
+    }
+  }, [birdsCulledVal, pricePerBird]);
+
+  const estimatedFeedCost = calcFeedCost(selectedDate, Number(feedKgWatched) || 0);
+
   const goToPrev = () => {
-    const prev = subDays(parseISO(selectedDate), 1).toISOString().split("T")[0];
-    setSelectedDate(prev);
+    setSelectedDate(subDays(parseISO(selectedDate), 1).toISOString().split("T")[0]);
   };
 
   const goToNext = () => {
@@ -128,8 +153,6 @@ export default function DailyRecords() {
   };
 
   const [saved, setSaved] = useState(false);
-  const feedKgWatched = form.watch("feedConsumedKg");
-  const estimatedFeedCost = calcFeedCost(selectedDate, Number(feedKgWatched) || 0);
 
   const onSubmit = (data: RecordFormValues) => {
     createMutation.mutate(
@@ -159,24 +182,16 @@ export default function DailyRecords() {
       <div className="max-w-2xl mx-auto">
         {/* Date navigator */}
         <div className="flex items-center justify-between mb-6 bg-card border border-border rounded-2xl px-4 py-3 shadow-sm">
-          <button
-            onClick={goToPrev}
-            className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-          >
+          <button onClick={goToPrev} className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground">
             <ChevronLeft className="w-5 h-5" />
           </button>
-
           <div className="flex items-center gap-3">
             <div className="text-center">
               <p className="font-display font-bold text-lg text-foreground">{displayDate}</p>
-              {isToday && (
-                <span className="text-xs font-medium bg-primary/10 text-primary px-2 py-0.5 rounded-full">Today</span>
-              )}
-              {existing && (
-                <span className="text-xs font-medium bg-green-500/10 text-green-600 px-2 py-0.5 rounded-full ml-1">
-                  Record exists
-                </span>
-              )}
+              <div className="flex gap-1 justify-center mt-0.5">
+                {isToday && <span className="text-xs font-medium bg-primary/10 text-primary px-2 py-0.5 rounded-full">Today</span>}
+                {existing && <span className="text-xs font-medium bg-green-500/10 text-green-600 px-2 py-0.5 rounded-full">Record exists</span>}
+              </div>
             </div>
             <input
               type="date"
@@ -186,30 +201,20 @@ export default function DailyRecords() {
               className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
           </div>
-
-          <button
-            onClick={goToNext}
-            disabled={isToday || isFuture}
-            className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed"
-          >
+          <button onClick={goToNext} disabled={isToday || isFuture} className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed">
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Form */}
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
 
           {/* Feed */}
           <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-            <h2 className="font-display font-semibold text-foreground mb-4 text-sm uppercase tracking-wider text-muted-foreground">
-              Feed
-            </h2>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Feed</h2>
             <div>
               <label className="block text-sm font-medium mb-2">Feed Consumed (kg)</label>
               <input
-                type="number"
-                step="0.1"
-                min="0"
+                type="number" step="0.1" min="0"
                 {...form.register("feedConsumedKg")}
                 className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
               />
@@ -217,9 +222,8 @@ export default function DailyRecords() {
                 <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
                   <Flame className="w-4 h-4 text-amber-500 flex-shrink-0" />
                   <p className="text-sm text-amber-800">
-                    Estimated feed cost:{" "}
-                    <span className="font-semibold">UGX {Math.round(estimatedFeedCost).toLocaleString()}</span>
-                    {" "}(auto-calculated from ingredient prices)
+                    Estimated feed cost: <span className="font-semibold">UGX {Math.round(estimatedFeedCost).toLocaleString()}</span>
+                    <span className="text-amber-600"> (auto from ingredient prices)</span>
                   </p>
                 </div>
               )}
@@ -228,15 +232,17 @@ export default function DailyRecords() {
 
           {/* Eggs */}
           <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-            <h2 className="font-display font-semibold text-muted-foreground mb-4 text-sm uppercase tracking-wider">
-              Egg Collection & Sales
-            </h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Egg Collection & Sales</h2>
+              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
+                Price: UGX {Math.round(pricePerEgg).toLocaleString()}/egg · UGX {(flock?.avgMarketEggPriceTray ?? 12000).toLocaleString()}/tray
+              </span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium mb-2">Eggs Collected</label>
                 <input
-                  type="number"
-                  min="0"
+                  type="number" min="0"
                   {...form.register("eggsCollected")}
                   className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
@@ -244,35 +250,43 @@ export default function DailyRecords() {
               <div>
                 <label className="block text-sm font-medium mb-2">Eggs Sold</label>
                 <input
-                  type="number"
-                  min="0"
+                  type="number" min="0"
                   {...form.register("eggsSold")}
                   className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-2">Revenue (UGX)</label>
+                <label className="block text-sm font-medium mb-2 flex items-center gap-1">
+                  Revenue (UGX)
+                  <span title="Auto-calculated from egg price">
+                    <Zap className="w-3.5 h-3.5 text-primary inline" />
+                  </span>
+                </label>
                 <input
-                  type="number"
-                  min="0"
+                  type="number" min="0"
                   {...form.register("eggRevenueUgx")}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
+                  className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
                 />
+                {Number(eggsSoldVal) > 0 && (
+                  <p className="text-xs text-primary mt-1">Auto: {Number(eggsSoldVal)} × UGX {Math.round(pricePerEgg).toLocaleString()}</p>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Mortality */}
+          {/* Mortality & Culling */}
           <div className="bg-card border border-destructive/20 rounded-2xl p-6 shadow-sm">
-            <h2 className="font-display font-semibold text-destructive/70 mb-4 text-sm uppercase tracking-wider">
-              Mortality & Culling
-            </h2>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-destructive/70">Mortality & Culling</h2>
+              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
+                Cull price: UGX {pricePerBird.toLocaleString()}/bird
+              </span>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium mb-2 text-destructive">Dead Birds Today</label>
                 <input
-                  type="number"
-                  min="0"
+                  type="number" min="0"
                   {...form.register("deadBirdsToday")}
                   className="w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"
                 />
@@ -280,43 +294,43 @@ export default function DailyRecords() {
               <div>
                 <label className="block text-sm font-medium mb-2">Birds Culled/Sold</label>
                 <input
-                  type="number"
-                  min="0"
+                  type="number" min="0"
                   {...form.register("birdsCulledSold")}
                   className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-2">Cull Revenue (UGX)</label>
+                <label className="block text-sm font-medium mb-2 flex items-center gap-1">
+                  Cull Revenue (UGX)
+                  <span title="Auto-calculated from spent hen price">
+                    <Zap className="w-3.5 h-3.5 text-primary inline" />
+                  </span>
+                </label>
                 <input
-                  type="number"
-                  min="0"
+                  type="number" min="0"
                   {...form.register("cullRevenueUgx")}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
+                  className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
                 />
+                {Number(birdsCulledVal) > 0 && (
+                  <p className="text-xs text-primary mt-1">Auto: {Number(birdsCulledVal)} × UGX {pricePerBird.toLocaleString()}</p>
+                )}
               </div>
             </div>
           </div>
 
           {/* Notes */}
           <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-            <h2 className="font-display font-semibold text-muted-foreground mb-4 text-sm uppercase tracking-wider">
-              Notes
-            </h2>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Notes</h2>
             <textarea
               {...form.register("notes")}
               placeholder="Observations, health issues, weather, etc."
-              className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background min-h-[100px] resize-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background min-h-[90px] resize-none"
             />
           </div>
 
           {/* Save */}
           <div className="flex items-center justify-end gap-3 pt-2">
-            {saved && (
-              <span className="text-sm text-green-600 font-medium animate-fade-in">
-                ✓ Record saved successfully
-              </span>
-            )}
+            {saved && <span className="text-sm text-green-600 font-medium">✓ Record saved successfully</span>}
             <button
               type="submit"
               disabled={createMutation.isPending}
