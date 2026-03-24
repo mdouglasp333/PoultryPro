@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   useGetDailyRecords,
   useDeleteDailyRecord,
+  useUpdateDailyRecord,
   useGetExpenses,
   useDeleteExpense,
   useGetEggProduction,
@@ -17,6 +18,10 @@ import {
   Wallet,
   Egg,
   BarChart3,
+  Pencil,
+  Lock,
+  Save,
+  X,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import {
@@ -207,6 +212,79 @@ function DailyTab({
   feedCostForRecord: (date: string, kg: number) => number;
   deleteRecord: (id: number) => void;
 }) {
+  const todayStr = new Date().toISOString().split("T")[0];
+  const updateRecord = useUpdateDailyRecord();
+  const queryClient = useQueryClient();
+
+  // Inline edit state — only today's record is editable
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState<Record<string, number | string>>({});
+  const [savingId, setSavingId] = useState<number | null>(null);
+  const [savedId, setSavedId] = useState<number | null>(null);
+
+  const startEdit = (row: any) => {
+    setEditingId(row.id);
+    setEditDraft({
+      feedConsumedKg: row.feedConsumedKg ?? 0,
+      eggsCollected: row.eggsCollected ?? 0,
+      eggsSold: row.eggsSold ?? 0,
+      eggRevenueUgx: row.eggRevenueUgx ?? 0,
+      birdsCulledSold: row.birdsCulledSold ?? 0,
+      cullRevenueUgx: row.cullRevenueUgx ?? 0,
+      deadBirdsToday: row.deadBirdsToday ?? 0,
+      notes: row.notes ?? "",
+    });
+  };
+
+  const cancelEdit = () => { setEditingId(null); setEditDraft({}); };
+
+  const saveEdit = (row: any) => {
+    setSavingId(row.id);
+    updateRecord.mutate(
+      {
+        id: row.id,
+        data: {
+          date: row.date,
+          feedConsumedKg: Number(editDraft.feedConsumedKg),
+          eggsCollected: Number(editDraft.eggsCollected),
+          eggsSold: Number(editDraft.eggsSold),
+          eggRevenueUgx: Number(editDraft.eggRevenueUgx),
+          birdsCulledSold: Number(editDraft.birdsCulledSold),
+          cullRevenueUgx: Number(editDraft.cullRevenueUgx),
+          deadBirdsToday: Number(editDraft.deadBirdsToday),
+          notes: String(editDraft.notes),
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: ["/api/daily-records"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+          setEditingId(null);
+          setEditDraft({});
+          setSavingId(null);
+          setSavedId(row.id);
+          setTimeout(() => setSavedId(null), 2000);
+        },
+        onError: () => setSavingId(null),
+      }
+    );
+  };
+
+  const n = (v: number | string) => Number(editDraft[v as string] ?? 0);
+  const set = (key: string) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    setEditDraft((d) => ({ ...d, [key]: e.target.value }));
+
+  const inlineInput = (key: string, step = "1") => (
+    <input
+      type="number"
+      step={step}
+      min="0"
+      value={editDraft[key] as number}
+      onChange={set(key)}
+      className="w-full px-2 py-1 text-sm rounded-lg border border-primary/40 bg-primary/5 focus:outline-none focus:ring-1 focus:ring-primary tabular-nums font-medium"
+    />
+  );
+
   const totalFeed = records.reduce((s, r) => s + (r.feedConsumedKg ?? 0), 0);
   const totalEggs = records.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
   const totalRevenue = records.reduce((s, r) => s + (r.eggRevenueUgx ?? 0) + (r.cullRevenueUgx ?? 0), 0);
@@ -230,6 +308,18 @@ function DailyTab({
         ))}
       </div>
 
+      {/* Legend */}
+      <div className="flex items-center gap-4 mb-3 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          <span className="w-2.5 h-2.5 rounded-full bg-primary/20 border border-primary/40 inline-block" />
+          Today — editable
+        </span>
+        <span className="flex items-center gap-1.5">
+          <Lock className="w-3 h-3" />
+          Past days — locked
+        </span>
+      </div>
+
       <div className="table-container">
         {records.length === 0 ? (
           <div className="p-10 text-center text-muted-foreground">No daily records yet.</div>
@@ -244,13 +334,84 @@ function DailyTab({
             </thead>
             <tbody className="divide-y divide-border">
               {records.map((row) => {
-                const fc = feedCostForRecord(row.date, row.feedConsumedKg ?? 0);
+                const isToday = row.date === todayStr;
+                const isEditing = editingId === row.id;
+                const isSaving = savingId === row.id;
+                const wasSaved = savedId === row.id;
+                const fc = feedCostForRecord(
+                  row.date,
+                  isEditing ? Number(editDraft.feedConsumedKg) : (row.feedConsumedKg ?? 0)
+                );
+
+                if (isEditing) {
+                  return (
+                    <tr key={row.id} className="bg-primary/5 border-l-4 border-primary">
+                      <td className="px-3 py-2 font-semibold whitespace-nowrap text-primary">
+                        <div className="flex flex-col">
+                          <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5" />{format(parseISO(row.date), "dd MMM yyyy")}</span>
+                          <span className="text-[10px] font-bold uppercase tracking-wide text-primary/70 mt-0.5">Editing</span>
+                        </div>
+                      </td>
+                      <td className="px-2 py-2 w-20">{inlineInput("feedConsumedKg", "0.1")}</td>
+                      <td className="px-3 py-2 tabular-nums text-amber-700 font-medium text-xs">
+                        {fc > 0 ? ugx(Math.round(fc)) : "—"}
+                      </td>
+                      <td className="px-2 py-2 w-20">{inlineInput("eggsCollected")}</td>
+                      <td className="px-2 py-2 w-20">{inlineInput("eggsSold")}</td>
+                      <td className="px-2 py-2 w-24">{inlineInput("eggRevenueUgx")}</td>
+                      <td className="px-2 py-2 w-20">{inlineInput("birdsCulledSold")}</td>
+                      <td className="px-2 py-2 w-24">{inlineInput("cullRevenueUgx")}</td>
+                      <td className="px-2 py-2 w-20">{inlineInput("deadBirdsToday")}</td>
+                      <td className="px-2 py-2">
+                        <input
+                          type="text"
+                          value={editDraft.notes as string}
+                          onChange={(e) => setEditDraft((d) => ({ ...d, notes: e.target.value }))}
+                          className="w-full px-2 py-1 text-sm rounded-lg border border-primary/40 bg-primary/5 focus:outline-none focus:ring-1 focus:ring-primary"
+                          placeholder="Notes..."
+                        />
+                      </td>
+                      <td className="px-2 py-2">
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => saveEdit(row)}
+                            disabled={isSaving}
+                            className="p-1.5 bg-primary text-primary-foreground rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
+                            title="Save changes"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={cancelEdit}
+                            className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors"
+                            title="Cancel"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                }
+
                 return (
-                  <tr key={row.id} className="hover:bg-muted/30 transition-colors">
+                  <tr
+                    key={row.id}
+                    className={`transition-colors ${
+                      isToday
+                        ? "bg-primary/5 hover:bg-primary/10 border-l-4 border-primary/30"
+                        : "hover:bg-muted/30 border-l-4 border-transparent"
+                    }`}
+                  >
                     <td className="px-3 py-3 font-medium whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
-                        {format(parseISO(row.date), "dd MMM yyyy")}
+                      <div className="flex flex-col">
+                        <div className="flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-muted-foreground" />
+                          {format(parseISO(row.date), "dd MMM yyyy")}
+                        </div>
+                        {isToday && (
+                          <span className="text-[10px] font-bold text-primary uppercase tracking-wide mt-0.5">Today</span>
+                        )}
                       </div>
                     </td>
                     <td className="px-3 py-3 tabular-nums">{row.feedConsumedKg ?? 0}</td>
@@ -260,7 +421,9 @@ function DailyTab({
                     <td className="px-3 py-3 tabular-nums">{row.eggsCollected ?? 0}</td>
                     <td className="px-3 py-3 tabular-nums">{row.eggsSold ?? 0}</td>
                     <td className="px-3 py-3 tabular-nums text-primary font-medium">
-                      {(row.eggRevenueUgx ?? 0) > 0 ? ugx(row.eggRevenueUgx) : "—"}
+                      {wasSaved
+                        ? <span className="text-green-600 text-xs font-bold">✓ Saved</span>
+                        : (row.eggRevenueUgx ?? 0) > 0 ? ugx(row.eggRevenueUgx) : "—"}
                     </td>
                     <td className="px-3 py-3 tabular-nums">{row.birdsCulledSold ?? 0}</td>
                     <td className="px-3 py-3 tabular-nums text-primary font-medium">
@@ -273,11 +436,32 @@ function DailyTab({
                         </span>
                       ) : "—"}
                     </td>
-                    <td className="px-3 py-3 text-muted-foreground max-w-[140px] truncate">{row.notes || "—"}</td>
+                    <td className="px-3 py-3 text-muted-foreground max-w-[120px] truncate">{row.notes || "—"}</td>
                     <td className="px-3 py-3">
-                      <button onClick={() => deleteRecord(row.id)} className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        {isToday ? (
+                          <>
+                            <button
+                              onClick={() => startEdit(row)}
+                              className="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors"
+                              title="Edit today's record"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() => deleteRecord(row.id)}
+                              className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
+                              title="Delete"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        ) : (
+                          <span title="Record locked — past day">
+                            <Lock className="w-3.5 h-3.5 text-slate-300" />
+                          </span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
