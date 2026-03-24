@@ -48,7 +48,7 @@ export function Layout({ children }: { children: ReactNode }) {
             const isActive = location === item.href;
             return (
               <Link key={item.href} href={item.href} className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group relative",
+                "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group relative hover:scale-[1.03] active:scale-[0.98]",
                 isActive 
                   ? "bg-primary/10 text-primary font-medium shadow-sm" 
                   : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
