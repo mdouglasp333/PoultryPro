@@ -7,6 +7,7 @@ import { Layout } from "@/components/layout";
 import { useQueryClient } from "@tanstack/react-query";
 import { Egg, TrendingUp, TrendingDown, Target } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { Redirect } from "wouter";
 import {
   ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   Legend, ResponsiveContainer, ReferenceLine,
@@ -19,6 +20,8 @@ export default function EggProductionPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const isUser = user?.role === "user";
+
+  if (isUser) return <Redirect to="/" />;
 
   const handleUpdate = (week: number, value: string) => {
     const actualEggs = value === "" ? 0 : parseInt(value, 10);

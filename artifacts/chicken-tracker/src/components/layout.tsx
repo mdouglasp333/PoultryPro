@@ -158,7 +158,13 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const isUser = user?.role === "user";
   const visibleBaseItems = isUser
-    ? baseNavItems.filter(item => item.href !== "/report" && item.href !== "/settings" && item.href !== "/expenses")
+    ? baseNavItems.filter(item =>
+        item.href !== "/report" &&
+        item.href !== "/settings" &&
+        item.href !== "/expenses" &&
+        item.href !== "/production" &&
+        item.href !== "/feed"
+      )
     : baseNavItems;
 
   let navItems = [...visibleBaseItems];

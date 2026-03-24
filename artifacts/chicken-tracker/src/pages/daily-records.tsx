@@ -13,6 +13,7 @@ import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { Save, ChevronLeft, ChevronRight, Flame, Zap, History, CheckCircle, Loader2, AlertCircle } from "lucide-react";
 import { format, addDays, subDays, parseISO } from "date-fns";
+import { useAuth } from "@/lib/auth";
 
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
@@ -69,6 +70,9 @@ const PHASE_KEYS: Record<string, string> = {
 export default function DailyRecords() {
   const today = new Date().toISOString().split("T")[0];
   const [selectedDate, setSelectedDate] = useState(today);
+
+  const { user } = useAuth();
+  const isUser = user?.role === "user";
 
   const { data: records } = useGetDailyRecords();
   const { data: formulation } = useGetFeedFormulation();
@@ -310,35 +314,39 @@ export default function DailyRecords() {
           className="space-y-5"
         >
 
-          {/* Feed */}
-          <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Feed</h2>
-            <div>
-              <label className="block text-sm font-medium mb-2">Feed Consumed (kg)</label>
-              <input
-                type="number" step="0.1" min="0"
-                {...form.register("feedConsumedKg")}
-                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
-              />
-              {estimatedFeedCost > 0 && (
-                <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
-                  <Flame className="w-4 h-4 text-amber-500 flex-shrink-0" />
-                  <p className="text-sm text-amber-800">
-                    Feed cost: <span className="font-semibold">UGX {Math.round(estimatedFeedCost).toLocaleString()}</span>
-                    {isPastDate && effectiveFeedCostPerKg !== null
-                      ? <span className="text-amber-600"> (UGX {Math.round(effectiveFeedCostPerKg).toLocaleString()}/kg — locked to this date's prices)</span>
-                      : <span className="text-amber-600"> (auto from ingredient prices)</span>
-                    }
-                  </p>
-                </div>
-              )}
+          {/* Feed — hidden for user role */}
+          {!isUser && (
+            <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Feed</h2>
+              <div>
+                <label className="block text-sm font-medium mb-2">Feed Consumed (kg)</label>
+                <input
+                  type="number" step="0.1" min="0"
+                  {...form.register("feedConsumedKg")}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
+                />
+                {estimatedFeedCost > 0 && (
+                  <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
+                    <Flame className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                    <p className="text-sm text-amber-800">
+                      Feed cost: <span className="font-semibold">UGX {Math.round(estimatedFeedCost).toLocaleString()}</span>
+                      {isPastDate && effectiveFeedCostPerKg !== null
+                        ? <span className="text-amber-600"> (UGX {Math.round(effectiveFeedCostPerKg).toLocaleString()}/kg — locked to this date's prices)</span>
+                        : <span className="text-amber-600"> (auto from ingredient prices)</span>
+                      }
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Eggs */}
           <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Egg Collection & Sales</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                {isUser ? "Egg Sales" : "Egg Collection & Sales"}
+              </h2>
               <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
                 {isPastDate && usingHistoricalPrices && effectivePricePerEgg !== currentPricePerEgg
                   ? <span className="text-amber-600 font-medium">Historical: UGX {Math.round(effectivePricePerEgg).toLocaleString()}/egg</span>
@@ -346,15 +354,17 @@ export default function DailyRecords() {
                 }
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-2">Eggs Collected</label>
-                <input
-                  type="number" min="0"
-                  {...form.register("eggsCollected")}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
-                />
-              </div>
+            <div className={`grid grid-cols-1 gap-4 ${isUser ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+              {!isUser && (
+                <div>
+                  <label className="block text-sm font-medium mb-2">Eggs Collected</label>
+                  <input
+                    type="number" min="0"
+                    {...form.register("eggsCollected")}
+                    className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
+                  />
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium mb-2">Eggs Sold</label>
                 <input
@@ -385,7 +395,9 @@ export default function DailyRecords() {
           {/* Mortality & Culling */}
           <div className="bg-card border border-destructive/20 rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-destructive/70">Mortality & Culling</h2>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-destructive/70">
+                {isUser ? "Birds Culled / Sold" : "Mortality & Culling"}
+              </h2>
               <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
                 {isPastDate && usingHistoricalPrices && effectivePricePerBird !== currentPricePerBird
                   ? <span className="text-amber-600 font-medium">Historical: UGX {Math.round(effectivePricePerBird).toLocaleString()}/bird</span>
@@ -393,15 +405,17 @@ export default function DailyRecords() {
                 }
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-medium mb-2 text-destructive">Dead Birds Today</label>
-                <input
-                  type="number" min="0"
-                  {...form.register("deadBirdsToday")}
-                  className="w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"
-                />
-              </div>
+            <div className={`grid grid-cols-1 gap-4 ${isUser ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+              {!isUser && (
+                <div>
+                  <label className="block text-sm font-medium mb-2 text-destructive">Dead Birds Today</label>
+                  <input
+                    type="number" min="0"
+                    {...form.register("deadBirdsToday")}
+                    className="w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"
+                  />
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium mb-2">Birds Culled/Sold</label>
                 <input
