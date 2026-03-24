@@ -6,6 +6,7 @@ import {
   ScrollView,
   RefreshControl,
   Platform,
+  Image,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -88,7 +89,11 @@ export default function DashboardScreen() {
           <Text style={styles.name}>{user?.displayName ?? user?.username}</Text>
         </View>
         <View style={styles.farmBadge}>
-          <Feather name="feather" size={16} color={Colors.primary} />
+          <Image
+            source={require("@/assets/images/chicken-icon.png")}
+            style={styles.chickenIconBadge}
+            resizeMode="cover"
+          />
         </View>
       </View>
 
@@ -217,6 +222,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.successLight,
     alignItems: "center",
     justifyContent: "center",
+    overflow: "hidden",
+  },
+  chickenIconBadge: {
+    width: 44,
+    height: 44,
   },
   sectionTitle: {
     fontSize: 13,

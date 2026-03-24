@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   ScrollView,
   Alert,
+  Image,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -62,7 +63,11 @@ export default function LoginScreen() {
       >
         <View style={styles.header}>
           <View style={styles.iconContainer}>
-            <Feather name="feather" size={40} color="#FFFFFF" />
+            <Image
+              source={require("@/assets/images/chicken-icon.png")}
+              style={styles.chickenIconLogin}
+              resizeMode="cover"
+            />
           </View>
           <Text style={styles.farmName}>STEPHENS POULTRY FARM</Text>
           <Text style={styles.subtitle}>Farm Management System</Text>
@@ -165,6 +170,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 6,
+    overflow: "hidden",
+  },
+  chickenIconLogin: {
+    width: 80,
+    height: 80,
   },
   farmName: {
     fontSize: 20,
