@@ -502,21 +502,21 @@ function FinancialTab({
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([month, data]) => ({
       month: format(parseISO(month + "-01"), "MMM yyyy"),
-      feedCost: Math.round(data.feedCost),
-      otherExpenses: Math.round(data.otherExpenses),
+      feedCostRef: Math.round(data.feedCost),
+      expenses: Math.round(data.otherExpenses),
       revenue: Math.round(data.revenue),
-      profit: Math.round(data.revenue - data.feedCost - data.otherExpenses),
+      profit: Math.round(data.revenue - data.otherExpenses),
     }));
 
   const kpis = [
     { label: "Total Revenue", value: formatUGX(s.totalRevenue), color: "text-green-600" },
-    { label: "Feed Cost", value: formatUGX(s.totalFeedCost), color: "text-amber-600" },
-    { label: "Other Expenses", value: formatUGX(s.totalOtherExpenses), color: "text-orange-600" },
     { label: "Total Expenses", value: formatUGX(s.totalExpenses), color: "text-destructive" },
     { label: "Net Profit / Loss", value: formatUGX(s.netProfit), color: s.netProfit >= 0 ? "text-green-600" : "text-destructive" },
+    { label: "Feed Cost (ref)", value: formatUGX(s.totalFeedCost), color: "text-amber-600" },
     { label: "Cost per Egg", value: formatUGX(s.costPerEgg), color: "text-foreground" },
     { label: "Break-even / Tray", value: formatUGX(s.breakEvenPricePerTray), color: "text-foreground" },
     { label: "Suggested / Tray", value: formatUGX(s.suggestedPricePerTray), color: "text-primary" },
+    { label: "Market / Tray", value: formatUGX(s.marketPricePerTray ?? 12000), color: "text-foreground" },
   ];
 
   return (
@@ -549,8 +549,7 @@ function FinancialTab({
                   contentStyle={{ borderRadius: "8px", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.1)" }}
                 />
                 <Legend />
-                <Bar dataKey="feedCost" name="Feed Cost" stackId="exp" fill="hsl(var(--accent))" radius={[0, 0, 0, 0]} />
-                <Bar dataKey="otherExpenses" name="Other Expenses" stackId="exp" fill="hsl(var(--destructive)/0.6)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="expenses" name="Expenses" fill="hsl(var(--destructive)/0.7)" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="revenue" name="Revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -566,16 +565,15 @@ function FinancialTab({
         <table className="w-full text-sm">
           <tbody className="divide-y divide-border">
             <tr className="hover:bg-muted/20">
-              <td className="px-5 py-3 font-medium">Feed Cost (calculated)</td>
-              <td className="px-5 py-3 text-right font-semibold text-amber-700">{formatUGX(s.totalFeedCost)}</td>
+              <td className="px-5 py-3 font-medium">Total Expenses</td>
+              <td className="px-5 py-3 text-right font-semibold text-destructive">{formatUGX(s.totalExpenses)}</td>
             </tr>
-            <tr className="hover:bg-muted/20">
-              <td className="px-5 py-3 font-medium">Other Expenses</td>
-              <td className="px-5 py-3 text-right font-semibold">{formatUGX(s.totalOtherExpenses)}</td>
-            </tr>
-            <tr className="bg-muted/30 font-bold">
-              <td className="px-5 py-3">Total Expenses</td>
-              <td className="px-5 py-3 text-right text-destructive">{formatUGX(s.totalExpenses)}</td>
+            <tr className="hover:bg-muted/20 bg-amber-50/50">
+              <td className="px-5 py-3 text-muted-foreground">
+                <span className="font-medium text-amber-700">↳ Feed Cost (reference)</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">Calculated from feed formulation — ingredients are already captured in expenses above</span>
+              </td>
+              <td className="px-5 py-3 text-right font-semibold text-amber-600">{formatUGX(s.totalFeedCost)}</td>
             </tr>
             <tr className="hover:bg-muted/20">
               <td className="px-5 py-3 font-medium">Egg Revenue</td>

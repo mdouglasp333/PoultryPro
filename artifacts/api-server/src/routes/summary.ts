@@ -155,7 +155,9 @@ router.get("/summary", async (_req, res): Promise<void> => {
   const totalCullRevenue = dailyRows.reduce((sum, r) => sum + (r.cullRevenueUgx ?? 0), 0);
   const totalRevenue = totalEggRevenue + totalCullRevenue;
 
-  const totalExpenses = totalFeedCost + totalOtherExpenses;
+  // Total expenses = actual cash spent (other expenses only).
+  // Feed cost is kept separately as a reference metric — ingredients are already captured in other expenses.
+  const totalExpenses = totalOtherExpenses;
   const netProfit = totalRevenue - totalExpenses;
 
   // Egg stats — actual

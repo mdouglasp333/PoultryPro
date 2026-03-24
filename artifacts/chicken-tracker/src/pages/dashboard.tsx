@@ -88,7 +88,7 @@ export default function Dashboard() {
           title="Total Expenses" 
           value={formatUGX(data.totalExpenses)} 
           icon={Wallet} 
-          subtitle={`Feed: ${formatUGX(data.totalFeedCost)}`}
+          subtitle={`Feed cost (ref): ${formatUGX(data.totalFeedCost)}`}
         />
         <MetricCard 
           title="Total Eggs" 
