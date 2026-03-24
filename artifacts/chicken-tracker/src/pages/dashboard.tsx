@@ -108,50 +108,48 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* KPI Grid */}
-      <div className={`grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 ${isUser ? "lg:grid-cols-2" : "lg:grid-cols-5"}`}>
-        {!isUser && (
-          <>
-            <MetricCard
-              title="Total Revenue"
-              value={formatUGX(data.totalRevenue)}
-              icon={CircleDollarSign}
-              trend="positive"
-              subtitle={`Eggs: ${formatUGX(data.totalEggRevenue)} · Cull: ${formatUGX(data.totalCullRevenue)} · Manure: ${formatUGX(data.totalPooRevenue ?? 0)}`}
-            />
-            <MetricCard 
-              title="Net Profit" 
-              value={formatUGX(data.netProfit)} 
-              icon={TrendingUp} 
-              trend={data.netProfit >= 0 ? "positive" : "negative"}
-              subtitle={
-                (data.totalActualEggs ?? 0) > 0
-                  ? `${formatUGX(Math.round(data.netProfit / data.totalActualEggs))} / egg · Total balance`
-                  : "Total balance to date"
-              }
-            />
-            <MetricCard 
-              title="Total Expenses" 
-              value={formatUGX(data.totalExpenses)} 
-              icon={Wallet} 
-              subtitle={`Feed cost (ref): ${formatUGX(data.totalFeedCost)}`}
-            />
-          </>
-        )}
-        <MetricCard 
-          title="Total Eggs" 
-          value={formatNum(data.totalActualEggs)} 
-          icon={Egg} 
-          subtitle={`Projected: ${formatNum(data.totalProjectedEggs)}`}
-        />
-        <MetricCard 
-          title="Mortality Rate" 
-          value={`${formatNum((data.mortalityRate || 0) * 100)}%`} 
-          icon={AlertTriangle} 
-          trend={(data.mortalityRate || 0) > 0.05 ? "negative" : "neutral"}
-          subtitle="Target < 5%"
-        />
-      </div>
+      {/* KPI Grid — hidden entirely for user role */}
+      {!isUser && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+          <MetricCard
+            title="Total Revenue"
+            value={formatUGX(data.totalRevenue)}
+            icon={CircleDollarSign}
+            trend="positive"
+            subtitle={`Eggs: ${formatUGX(data.totalEggRevenue)} · Cull: ${formatUGX(data.totalCullRevenue)} · Manure: ${formatUGX(data.totalPooRevenue ?? 0)}`}
+          />
+          <MetricCard 
+            title="Net Profit" 
+            value={formatUGX(data.netProfit)} 
+            icon={TrendingUp} 
+            trend={data.netProfit >= 0 ? "positive" : "negative"}
+            subtitle={
+              (data.totalActualEggs ?? 0) > 0
+                ? `${formatUGX(Math.round(data.netProfit / data.totalActualEggs))} / egg · Total balance`
+                : "Total balance to date"
+            }
+          />
+          <MetricCard 
+            title="Total Expenses" 
+            value={formatUGX(data.totalExpenses)} 
+            icon={Wallet} 
+            subtitle={`Feed cost (ref): ${formatUGX(data.totalFeedCost)}`}
+          />
+          <MetricCard 
+            title="Total Eggs" 
+            value={formatNum(data.totalActualEggs)} 
+            icon={Egg} 
+            subtitle={`Projected: ${formatNum(data.totalProjectedEggs)}`}
+          />
+          <MetricCard 
+            title="Mortality Rate" 
+            value={`${formatNum((data.mortalityRate || 0) * 100)}%`} 
+            icon={AlertTriangle} 
+            trend={(data.mortalityRate || 0) > 0.05 ? "negative" : "neutral"}
+            subtitle="Target < 5%"
+          />
+        </div>
+      )}
 
       {/* Today at a Glance */}
       {(() => {
