@@ -55,6 +55,15 @@ export default function Dashboard() {
   const formatUGX = (val: number) => new Intl.NumberFormat('en-UG', { style: 'currency', currency: 'UGX', maximumFractionDigits: 0 }).format(val || 0);
   const formatNum = (val: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(val || 0);
 
+  const _totalWeeks = data.flockAgeWeeks || 0;
+  const _ageWks = Math.floor(_totalWeeks);
+  const _ageDays = Math.round((_totalWeeks - _ageWks) * 7);
+  const ageWeeks = _ageDays === 7 ? _ageWks + 1 : _ageWks;
+  const ageDays  = _ageDays === 7 ? 0 : _ageDays;
+  const ageLabel = ageDays === 0
+    ? `Week ${ageWeeks}`
+    : `Week ${ageWeeks}, Day ${ageDays}`;
+
   const financialData = [
     { name: 'Revenue', value: data.totalRevenue, fill: 'hsl(var(--primary))' },
     { name: 'Expenses', value: data.totalExpenses, fill: 'hsl(var(--accent))' },
@@ -66,7 +75,7 @@ export default function Dashboard() {
       <div className="mb-8 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
         <div>
           <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground">Farm Overview</h1>
-          <p className="text-muted-foreground mt-2">Week {formatNum(data.flockAgeWeeks || 0)} • {data.currentFeedPhase || "N/A"} Phase</p>
+          <p className="text-muted-foreground mt-2">{ageLabel} • {data.currentFeedPhase || "N/A"} Phase</p>
         </div>
         <div className="bg-card px-5 py-3 rounded-2xl shadow-md border border-green-200 flex items-center gap-4 relative overflow-hidden"
           style={{ boxShadow: '0 0 0 1px #bbf7d0, 0 4px 20px rgba(34,197,94,0.12)' }}>
