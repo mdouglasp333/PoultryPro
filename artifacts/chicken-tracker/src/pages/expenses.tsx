@@ -1,12 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useCreateExpense, useGetExpenses, useUpdateExpense, useDeleteExpense } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Save, Pencil, Trash2, X, CirclePlus } from "lucide-react";
+import { Save, Pencil, Trash2, X, CirclePlus, CheckCircle, Loader2, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
+
+type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
 const CATEGORIES = [
   "Vaccinations", "Transport", "Labor", "Utilities", "Water", "Electricity",
@@ -35,6 +37,9 @@ export default function Expenses() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saved, setSaved] = useState<"created" | "updated" | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
+  const userModifiedRef = useRef(false);
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const today = new Date().toISOString().split("T")[0];
 
@@ -45,6 +50,7 @@ export default function Expenses() {
 
   const watchedCategory = form.watch("category");
   const amount = form.watch("amountUgx");
+  const allWatchedValues = form.watch();
 
   // Filter previous records to the same category
   const similarRecords = (allExpenses ?? [])
@@ -53,8 +59,25 @@ export default function Expenses() {
 
   const isEditing = editingId !== null;
 
+  // Auto-save debounce — only fires in edit mode when user has changed something
+  useEffect(() => {
+    if (!isEditing || !userModifiedRef.current) return;
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    setAutoSaveStatus("pending");
+    autoSaveTimerRef.current = setTimeout(() => {
+      form.handleSubmit(onSubmit)();
+    }, 2000);
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(allWatchedValues), isEditing]);
+
   const loadForEdit = (expense: { id: number; date: string; category: string; amountUgx: number; notes?: string | null }) => {
     setEditingId(expense.id);
+    userModifiedRef.current = false;
+    setAutoSaveStatus("idle");
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     form.reset({
       date: expense.date,
       category: expense.category,
@@ -66,6 +89,9 @@ export default function Expenses() {
 
   const cancelEdit = () => {
     setEditingId(null);
+    userModifiedRef.current = false;
+    setAutoSaveStatus("idle");
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     form.reset({ date: today, category: CATEGORIES[0], amountUgx: 0, notes: "" });
   };
 
@@ -74,17 +100,26 @@ export default function Expenses() {
     queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
   };
 
-  const onSubmit = (data: ExpenseFormValues) => {
+  function onSubmit(data: ExpenseFormValues) {
     if (isEditing) {
+      setAutoSaveStatus("saving");
       updateMutation.mutate(
         { id: editingId!, data },
         {
           onSuccess: () => {
             invalidate();
-            setEditingId(null);
-            form.reset({ date: today, category: CATEGORIES[0], amountUgx: 0, notes: "" });
+            // Stay in edit mode — just show auto-saved and let user cancel when done
+            setAutoSaveStatus("saved");
+            userModifiedRef.current = false;
             setSaved("updated");
-            setTimeout(() => setSaved(null), 2500);
+            setTimeout(() => {
+              setSaved(null);
+              setAutoSaveStatus("idle");
+            }, 3000);
+          },
+          onError: () => {
+            setAutoSaveStatus("error");
+            setTimeout(() => setAutoSaveStatus("idle"), 4000);
           },
         }
       );
@@ -101,7 +136,7 @@ export default function Expenses() {
         }
       );
     }
-  };
+  }
 
   const handleDelete = (id: number) => {
     if (deleteConfirm === id) {
@@ -149,7 +184,11 @@ export default function Expenses() {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
         {/* ── Form (left) ── */}
         <div className="lg:col-span-2">
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            onChange={() => { userModifiedRef.current = true; }}
+            className="space-y-5"
+          >
 
             {/* Edit banner */}
             {isEditing && (
@@ -220,23 +259,47 @@ export default function Expenses() {
             </div>
 
             {/* Submit */}
-            <div className="flex items-center justify-end gap-3 pt-1">
-              {saved && (
-                <span className="text-sm text-green-600 font-medium">
-                  ✓ Expense {saved === "updated" ? "updated" : "recorded"} successfully
-                </span>
-              )}
+            <div className="flex items-center justify-between pt-1 gap-3">
+              {/* Auto-save status (edit mode only) */}
+              <div className="flex items-center gap-2 text-sm min-w-0">
+                {isEditing && autoSaveStatus === "pending" && (
+                  <span className="text-muted-foreground flex items-center gap-1.5 whitespace-nowrap">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin flex-shrink-0" /> Saving in 2s…
+                  </span>
+                )}
+                {isEditing && autoSaveStatus === "saving" && (
+                  <span className="text-muted-foreground flex items-center gap-1.5 whitespace-nowrap">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin flex-shrink-0" /> Saving…
+                  </span>
+                )}
+                {isEditing && autoSaveStatus === "saved" && (
+                  <span className="text-green-600 flex items-center gap-1.5 font-medium whitespace-nowrap">
+                    <CheckCircle className="w-3.5 h-3.5 flex-shrink-0" /> Auto-saved
+                  </span>
+                )}
+                {isEditing && autoSaveStatus === "error" && (
+                  <span className="text-destructive flex items-center gap-1.5 font-medium whitespace-nowrap">
+                    <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" /> Save failed
+                  </span>
+                )}
+                {!isEditing && saved === "created" && (
+                  <span className="text-sm text-green-600 font-medium whitespace-nowrap">
+                    ✓ Expense recorded
+                  </span>
+                )}
+              </div>
+
               <button
                 type="submit"
                 disabled={isPending}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl font-medium shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:translate-y-0 ${
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-medium shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:translate-y-0 text-sm flex-shrink-0 ${
                   isEditing
                     ? "bg-amber-500 hover:bg-amber-600 text-white"
                     : "bg-primary text-primary-foreground"
                 }`}
               >
                 {isEditing ? <Pencil className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-                {isPending ? "Saving..." : isEditing ? "Save Changes" : "Record Expense"}
+                {isPending ? "Saving…" : isEditing ? "Save Now" : "Record Expense"}
               </button>
             </div>
           </form>

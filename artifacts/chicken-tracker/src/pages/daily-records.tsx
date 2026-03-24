@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useGetDailyRecords,
   useCreateDailyRecord,
@@ -11,8 +11,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Save, ChevronLeft, ChevronRight, Flame, Zap, History } from "lucide-react";
+import { Save, ChevronLeft, ChevronRight, Flame, Zap, History, CheckCircle, Loader2, AlertCircle } from "lucide-react";
 import { format, addDays, subDays, parseISO } from "date-fns";
+
+type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
 const recordSchema = z.object({
   date: z.string().min(1, "Date is required"),
@@ -153,6 +155,10 @@ export default function DailyRecords() {
     } else {
       form.reset(emptyValues(selectedDate));
     }
+    // Reset user-modified flag when switching records
+    userModifiedRef.current = false;
+    setAutoSaveStatus("idle");
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
   }, [selectedDate, existing?.id]);
 
   const eggsSoldVal = form.watch("eggsSold");
@@ -171,6 +177,21 @@ export default function DailyRecords() {
     form.setValue("cullRevenueUgx", Math.round(culled * effectivePricePerBird), { shouldDirty: true });
   }, [birdsCulledVal, effectivePricePerBird]);
 
+  // Auto-save: debounce 2s after any user-driven change
+  const allWatchedValues = form.watch();
+  useEffect(() => {
+    if (!userModifiedRef.current) return;
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    setAutoSaveStatus("pending");
+    autoSaveTimerRef.current = setTimeout(() => {
+      form.handleSubmit(onSubmit)();
+    }, 2000);
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(allWatchedValues)]);
+
   // For past records: use snapshot cost/kg (prices locked to that date) × current form kg value.
   // For today: recompute live from current ingredient prices.
   const feedKgNum = Number(feedKgWatched) || 0;
@@ -188,12 +209,16 @@ export default function DailyRecords() {
   };
 
   const [saved, setSaved] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
+  const userModifiedRef = useRef(false);
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isToday = selectedDate === today;
   const isFuture = selectedDate > today;
   const displayDate = format(parseISO(selectedDate), "EEEE, MMMM d, yyyy");
 
   const onSubmit = (data: RecordFormValues) => {
+    setAutoSaveStatus("saving");
     createMutation.mutate(
       { data },
       {
@@ -201,7 +226,16 @@ export default function DailyRecords() {
           queryClient.invalidateQueries({ queryKey: ["/api/daily-records"] });
           queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
           setSaved(true);
-          setTimeout(() => setSaved(false), 2500);
+          setAutoSaveStatus("saved");
+          userModifiedRef.current = false;
+          setTimeout(() => {
+            setSaved(false);
+            setAutoSaveStatus("idle");
+          }, 3000);
+        },
+        onError: () => {
+          setAutoSaveStatus("error");
+          setTimeout(() => setAutoSaveStatus("idle"), 4000);
         },
       }
     );
@@ -267,7 +301,11 @@ export default function DailyRecords() {
           </div>
         )}
 
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+        <form
+          onSubmit={form.handleSubmit(onSubmit)}
+          onChange={() => { userModifiedRef.current = true; }}
+          className="space-y-5"
+        >
 
           {/* Feed */}
           <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
@@ -399,15 +437,44 @@ export default function DailyRecords() {
           </div>
 
           {/* Save */}
-          <div className="flex items-center justify-end gap-3 pt-2">
-            {saved && <span className="text-sm text-green-600 font-medium">✓ Record saved successfully</span>}
+          <div className="flex items-center justify-between pt-2">
+            {/* Auto-save status */}
+            <div className="flex items-center gap-2 text-sm">
+              {autoSaveStatus === "pending" && (
+                <span className="text-muted-foreground flex items-center gap-1.5">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving in 2s…
+                </span>
+              )}
+              {autoSaveStatus === "saving" && (
+                <span className="text-muted-foreground flex items-center gap-1.5">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Saving…
+                </span>
+              )}
+              {autoSaveStatus === "saved" && (
+                <span className="text-green-600 flex items-center gap-1.5 font-medium">
+                  <CheckCircle className="w-3.5 h-3.5" /> Auto-saved
+                </span>
+              )}
+              {autoSaveStatus === "error" && (
+                <span className="text-destructive flex items-center gap-1.5 font-medium">
+                  <AlertCircle className="w-3.5 h-3.5" /> Save failed — try again
+                </span>
+              )}
+              {autoSaveStatus === "idle" && saved && (
+                <span className="text-green-600 flex items-center gap-1.5 font-medium">
+                  <CheckCircle className="w-3.5 h-3.5" /> Saved
+                </span>
+              )}
+            </div>
+
+            {/* Manual save button (fallback) */}
             <button
               type="submit"
               disabled={createMutation.isPending}
-              className="flex items-center gap-2 px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:translate-y-0"
+              className="flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:translate-y-0 text-sm"
             >
               <Save className="w-4 h-4" />
-              {createMutation.isPending ? "Saving..." : existing ? "Update Record" : "Save Record"}
+              {createMutation.isPending ? "Saving…" : existing ? "Save Now" : "Save Record"}
             </button>
           </div>
         </form>
