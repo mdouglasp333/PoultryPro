@@ -9,17 +9,21 @@ import {
 
 const router: IRouter = Router();
 
-// Production % by week for layers (weeks 1-80)
-// Based on standard commercial layer production curves
+// Production % by week — exact values from Stephens Poultry Farm Planner Excel
+const PRODUCTION_PCT_TABLE: Record<number, number> = {
+  18: 3, 19: 11, 20: 31.1, 21: 49.2, 22: 66.8, 23: 82.2, 24: 90.3,
+  25: 93, 26: 94, 27: 94.8, 28: 95.4, 29: 95.7, 30: 96, 31: 96, 32: 96,
+  33: 95.9, 34: 95.8, 35: 95.6, 36: 95.5, 37: 95.2, 38: 95, 39: 94.8,
+  40: 94.6, 41: 94.5, 42: 94.3, 43: 94, 44: 93.8, 45: 93.6, 46: 93.3,
+  47: 93, 48: 92.5, 49: 92.2, 50: 91.9, 51: 91.6, 52: 91.3, 53: 91,
+  54: 90.7, 55: 90.4, 56: 90, 57: 89.6, 58: 89.2, 59: 88.8, 60: 88,
+  61: 87.6, 62: 87.1, 63: 86.7, 64: 86.2, 65: 85.8, 66: 85.3, 67: 84.8,
+  68: 84.4, 69: 83.9, 70: 83.4, 71: 82.9, 72: 82.4, 73: 81.9, 74: 81.5,
+  75: 81, 76: 80.5, 77: 80, 78: 79.5, 79: 79.1, 80: 78.6,
+};
+
 function getProductionPct(week: number): number {
-  if (week < 20) return 0;
-  if (week <= 22) return (week - 19) * 20; // ramp up 20-60%
-  if (week <= 26) return 60 + (week - 22) * 5; // 60-80%
-  if (week <= 30) return 80 + (week - 26) * 2.5; // 80-90%
-  if (week <= 40) return 90; // peak
-  if (week <= 60) return 90 - (week - 40) * 0.5; // gradual decline
-  if (week <= 80) return 80 - (week - 60) * 0.5;
-  return 70;
+  return PRODUCTION_PCT_TABLE[week] ?? 0;
 }
 
 router.get("/egg-production", async (req, res): Promise<void> => {
