@@ -122,11 +122,8 @@ export default function Dashboard() {
           74:1935,75:1935,76:1940,77:1940,78:1940,79:1940,80:1940,
         };
         const weeks = data.flockAgeWeeks || 0;
-        const wFloor = Math.floor(weeks);
-        const wCeil = Math.min(wFloor + 1, 80);
-        const g0 = weightByWeek[wFloor] ?? weightByWeek[80];
-        const g1 = weightByWeek[wCeil] ?? g0;
-        const birdWeight = Math.round(g0 + (weeks - wFloor) * (g1 - g0));
+        const wKey = Math.min(Math.round(weeks), 80);
+        const birdWeight = weightByWeek[wKey] ?? weightByWeek[80];
 
         const glanceStats = [
           {
@@ -149,7 +146,7 @@ export default function Dashboard() {
           },
           {
             icon: Scale,
-            label: `Bird Weight — Week ${Math.floor(weeks)}`,
+            label: `Bird Weight — Week ${wKey}`,
             value: birdWeight >= 1000 ? `${(birdWeight / 1000).toFixed(2)} kg` : `${birdWeight} g`,
             sub: "Standard layer target",
             color: "text-green-600",
