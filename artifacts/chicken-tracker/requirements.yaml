@@ -1,0 +1,21 @@
+packages:
+  "recharts": "For rendering data visualizations on the dashboard"
+  "date-fns": "For formatting and parsing dates cleanly"
+  "react-hook-form": "For robust form state management"
+  "@hookform/resolvers": "For integrating Zod validation with react-hook-form"
+  "framer-motion": "For page transitions and micro-interactions"
+  "clsx": "Utility for constructing className strings"
+  "tailwind-merge": "Utility for merging tailwind classes without style conflicts"
+
+images:
+  - path: "artifacts/chicken-tracker/public/images/farm-hero.png"
+    description: "A beautiful, warm, softly lit illustration of a modern, clean poultry farm at sunrise, earthy greens and amber tones, minimal vector style"
+    aspect_ratio: "16:9"
+  - path: "artifacts/chicken-tracker/public/images/chicken-avatar.png"
+    description: "A cute, modern geometric icon of a chicken head in warm terracotta and amber colors, transparent background"
+    aspect_ratio: "1:1"
+
+notes:
+  - Expecting React Query hooks to be exportable from "@workspace/api-client-react"
+  - Assuming UI components from shadcn are available in "@/components/ui/*"
+  - Dates from API are string formats "YYYY-MM-DD", formatting them safely

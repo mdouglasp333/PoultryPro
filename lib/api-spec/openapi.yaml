@@ -1,22 +1,32 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Stephens Poultry Farm Planner API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: flock
+    description: Flock configuration
+  - name: daily-records
+    description: Daily tracking records
+  - name: expenses
+    description: Other expenses
+  - name: feed-formulation
+    description: Feed ingredients and formulation
+  - name: egg-production
+    description: Egg production tracking
+  - name: summary
+    description: Summary statistics
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +34,284 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /flock:
+    get:
+      operationId: getFlock
+      tags: [flock]
+      summary: Get flock configuration
+      responses:
+        "200":
+          description: Flock config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Flock"
+    put:
+      operationId: updateFlock
+      tags: [flock]
+      summary: Update flock configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FlockInput"
+      responses:
+        "200":
+          description: Updated flock config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Flock"
+
+  /daily-records:
+    get:
+      operationId: getDailyRecords
+      tags: [daily-records]
+      summary: Get all daily records
+      responses:
+        "200":
+          description: List of daily records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DailyRecord"
+    post:
+      operationId: createDailyRecord
+      tags: [daily-records]
+      summary: Create or update a daily record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DailyRecordInput"
+      responses:
+        "200":
+          description: Saved daily record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyRecord"
+
+  /daily-records/{id}:
+    put:
+      operationId: updateDailyRecord
+      tags: [daily-records]
+      summary: Update a daily record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DailyRecordInput"
+      responses:
+        "200":
+          description: Updated daily record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyRecord"
+    delete:
+      operationId: deleteDailyRecord
+      tags: [daily-records]
+      summary: Delete a daily record
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /expenses:
+    get:
+      operationId: getExpenses
+      tags: [expenses]
+      summary: Get all other expenses
+      responses:
+        "200":
+          description: List of expenses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Expense"
+    post:
+      operationId: createExpense
+      tags: [expenses]
+      summary: Create expense entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpenseInput"
+      responses:
+        "200":
+          description: Created expense
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expense"
+
+  /expenses/{id}:
+    put:
+      operationId: updateExpense
+      tags: [expenses]
+      summary: Update expense
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpenseInput"
+      responses:
+        "200":
+          description: Updated expense
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Expense"
+    delete:
+      operationId: deleteExpense
+      tags: [expenses]
+      summary: Delete expense
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /feed-formulation:
+    get:
+      operationId: getFeedFormulation
+      tags: [feed-formulation]
+      summary: Get feed ingredients
+      responses:
+        "200":
+          description: Feed formulation data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedFormulation"
+    put:
+      operationId: updateFeedFormulation
+      tags: [feed-formulation]
+      summary: Update feed ingredients and formulas
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeedFormulationInput"
+      responses:
+        "200":
+          description: Updated feed formulation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedFormulation"
+
+  /egg-production:
+    get:
+      operationId: getEggProduction
+      tags: [egg-production]
+      summary: Get weekly egg production data
+      responses:
+        "200":
+          description: Egg production data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EggProductionWeek"
+    put:
+      operationId: updateEggProductionWeek
+      tags: [egg-production]
+      summary: Update actual egg production for a week
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EggProductionWeekInput"
+      responses:
+        "200":
+          description: Updated egg production week
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EggProductionWeek"
+
+  /summary:
+    get:
+      operationId: getSummary
+      tags: [summary]
+      summary: Get financial summary
+      responses:
+        "200":
+          description: Summary statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Summary"
+
+  /vaccination-schedule:
+    get:
+      operationId: getVaccinationSchedule
+      tags: [flock]
+      summary: Get vaccination schedule
+      responses:
+        "200":
+          description: Vaccination schedule
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VaccinationEntry"
+    put:
+      operationId: updateVaccinationEntry
+      tags: [flock]
+      summary: Update vaccination done status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VaccinationUpdateInput"
+      responses:
+        "200":
+          description: Updated vaccination entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VaccinationEntry"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +322,331 @@ components:
       required:
         - status
 
+    Flock:
+      type: object
+      properties:
+        id:
+          type: integer
+        farmName:
+          type: string
+        numberOfBirds:
+          type: integer
+        startDate:
+          type: string
+          format: date
+        profitMarginPct:
+          type: number
+        avgMarketEggPriceTray:
+          type: number
+        expectedSalePriceSpentHen:
+          type: number
+        endOfCycleWeek:
+          type: integer
+        floorSpaceSqm:
+          type: number
+        feeders:
+          type: integer
+        drinkers:
+          type: integer
+        nestBoxes:
+          type: integer
+      required:
+        - id
+        - farmName
+        - numberOfBirds
+        - startDate
+        - profitMarginPct
+        - avgMarketEggPriceTray
+        - expectedSalePriceSpentHen
+        - endOfCycleWeek
+
+    FlockInput:
+      type: object
+      properties:
+        farmName:
+          type: string
+        numberOfBirds:
+          type: integer
+        startDate:
+          type: string
+          format: date
+        profitMarginPct:
+          type: number
+        avgMarketEggPriceTray:
+          type: number
+        expectedSalePriceSpentHen:
+          type: number
+        endOfCycleWeek:
+          type: integer
+        floorSpaceSqm:
+          type: number
+        feeders:
+          type: integer
+        drinkers:
+          type: integer
+        nestBoxes:
+          type: integer
+      required:
+        - farmName
+        - numberOfBirds
+        - startDate
+        - profitMarginPct
+        - avgMarketEggPriceTray
+        - expectedSalePriceSpentHen
+        - endOfCycleWeek
+
+    DailyRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+          format: date
+        feedConsumedKg:
+          type: number
+        eggsCollected:
+          type: number
+        eggsSold:
+          type: number
+        eggRevenueUgx:
+          type: number
+        birdsCulledSold:
+          type: number
+        cullRevenueUgx:
+          type: number
+        deadBirdsToday:
+          type: number
+        notes:
+          type: string
+      required:
+        - id
+        - date
+
+    DailyRecordInput:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        feedConsumedKg:
+          type: number
+        eggsCollected:
+          type: number
+        eggsSold:
+          type: number
+        eggRevenueUgx:
+          type: number
+        birdsCulledSold:
+          type: number
+        cullRevenueUgx:
+          type: number
+        deadBirdsToday:
+          type: number
+        notes:
+          type: string
+      required:
+        - date
+
+    Expense:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+          format: date
+        category:
+          type: string
+        amountUgx:
+          type: number
+        notes:
+          type: string
+      required:
+        - id
+        - date
+        - category
+        - amountUgx
+
+    ExpenseInput:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        category:
+          type: string
+        amountUgx:
+          type: number
+        notes:
+          type: string
+      required:
+        - date
+        - category
+        - amountUgx
+
+    FeedIngredient:
+      type: object
+      properties:
+        name:
+          type: string
+        pricePerKgUgx:
+          type: number
+        preStarter:
+          type: number
+        starter:
+          type: number
+        grower:
+          type: number
+        developer:
+          type: number
+        preLayer:
+          type: number
+        prePeak:
+          type: number
+        layer1:
+          type: number
+        layer2:
+          type: number
+      required:
+        - name
+        - pricePerKgUgx
+
+    FeedFormulation:
+      type: object
+      properties:
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedIngredient"
+      required:
+        - ingredients
+
+    FeedFormulationInput:
+      type: object
+      properties:
+        ingredients:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedIngredient"
+      required:
+        - ingredients
+
+    EggProductionWeek:
+      type: object
+      properties:
+        week:
+          type: integer
+        productionPct:
+          type: number
+        projectedEggs:
+          type: number
+        actualEggs:
+          type: number
+      required:
+        - week
+        - productionPct
+        - projectedEggs
+
+    EggProductionWeekInput:
+      type: object
+      properties:
+        week:
+          type: integer
+        actualEggs:
+          type: number
+      required:
+        - week
+        - actualEggs
+
+    Summary:
+      type: object
+      properties:
+        totalFeedCost:
+          type: number
+        totalOtherExpenses:
+          type: number
+        totalExpenses:
+          type: number
+        totalProjectedEggs:
+          type: number
+        totalActualEggs:
+          type: number
+        totalEggRevenue:
+          type: number
+        totalCullRevenue:
+          type: number
+        totalRevenue:
+          type: number
+        netProfit:
+          type: number
+        costPerEgg:
+          type: number
+        suggestedPricePerEgg:
+          type: number
+        suggestedPricePerTray:
+          type: number
+        breakEvenPricePerTray:
+          type: number
+        mortalityRate:
+          type: number
+        currentLiveBirds:
+          type: number
+        flockAgeWeeks:
+          type: number
+        currentFeedPhase:
+          type: string
+        dailyFeedRequirementKg:
+          type: number
+        projectedEggsPerDay:
+          type: number
+      required:
+        - totalFeedCost
+        - totalOtherExpenses
+        - totalExpenses
+        - totalProjectedEggs
+        - totalActualEggs
+        - totalEggRevenue
+        - totalCullRevenue
+        - totalRevenue
+        - netProfit
+
+    VaccinationEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        dayOffset:
+          type: integer
+        ageLabel:
+          type: string
+        vaccine:
+          type: string
+        method:
+          type: string
+        dueDate:
+          type: string
+          format: date
+        done:
+          type: boolean
+        notes:
+          type: string
+      required:
+        - id
+        - dayOffset
+        - ageLabel
+        - vaccine
+        - method
+        - dueDate
+        - done
+
+    VaccinationUpdateInput:
+      type: object
+      properties:
+        id:
+          type: integer
+        done:
+          type: boolean
+      required:
+        - id
+        - done

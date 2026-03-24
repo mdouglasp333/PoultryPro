@@ -1,0 +1,219 @@
+import { 
+  useGetSummary, 
+  useGetVaccinationSchedule,
+  useUpdateVaccinationEntry
+} from "@workspace/api-client-react";
+import { Layout } from "@/components/layout";
+import { 
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  LineChart, Line, Legend, Area, AreaChart
+} from "recharts";
+import { 
+  TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle
+} from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+
+export default function Dashboard() {
+  const { data: summary, isLoading: loadingSummary } = useGetSummary();
+  const { data: vaccines, isLoading: loadingVaccines } = useGetVaccinationSchedule();
+  const updateVaccine = useUpdateVaccinationEntry();
+  const queryClient = useQueryClient();
+
+  const handleToggleVaccine = (id: number, currentStatus: boolean) => {
+    updateVaccine.mutate(
+      { data: { id, done: !currentStatus } },
+      { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/vaccination-schedule"] }) }
+    );
+  };
+
+  if (loadingSummary || loadingVaccines) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+        </div>
+      </Layout>
+    );
+  }
+
+  // Fallback data if API returns empty
+  const data = summary || {
+    totalFeedCost: 0, totalOtherExpenses: 0, totalExpenses: 0,
+    totalProjectedEggs: 0, totalActualEggs: 0, totalEggRevenue: 0,
+    totalCullRevenue: 0, totalRevenue: 0, netProfit: 0,
+    costPerEgg: 0, suggestedPricePerEgg: 0, suggestedPricePerTray: 0,
+    breakEvenPricePerTray: 0, mortalityRate: 0, currentLiveBirds: 0,
+    flockAgeWeeks: 0, currentFeedPhase: "Pre Starter", dailyFeedRequirementKg: 0,
+    projectedEggsPerDay: 0
+  };
+
+  const formatUGX = (val: number) => new Intl.NumberFormat('en-UG', { style: 'currency', currency: 'UGX', maximumFractionDigits: 0 }).format(val || 0);
+  const formatNum = (val: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(val || 0);
+
+  const financialData = [
+    { name: 'Revenue', value: data.totalRevenue, fill: 'hsl(var(--primary))' },
+    { name: 'Expenses', value: data.totalExpenses, fill: 'hsl(var(--accent))' },
+    { name: 'Profit', value: data.netProfit, fill: data.netProfit >= 0 ? 'hsl(var(--primary))' : 'hsl(var(--destructive))' },
+  ];
+
+  return (
+    <Layout>
+      <div className="mb-8 flex justify-between items-end">
+        <div>
+          <h1 className="text-4xl font-display font-bold text-foreground">Farm Overview</h1>
+          <p className="text-muted-foreground mt-2">Week {formatNum(data.flockAgeWeeks || 0)} • {data.currentFeedPhase || "N/A"} Phase</p>
+        </div>
+        <div className="bg-card px-4 py-2 rounded-xl shadow-sm border border-border flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+            <Bird className="text-primary w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground font-medium uppercase">Live Birds</p>
+            <p className="text-xl font-bold text-foreground leading-none">{formatNum(data.currentLiveBirds || 0)}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* KPI Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <MetricCard 
+          title="Net Profit" 
+          value={formatUGX(data.netProfit)} 
+          icon={TrendingUp} 
+          trend={data.netProfit >= 0 ? "positive" : "negative"}
+          subtitle="Total balance to date"
+        />
+        <MetricCard 
+          title="Total Expenses" 
+          value={formatUGX(data.totalExpenses)} 
+          icon={Wallet} 
+          subtitle={`Feed: ${formatUGX(data.totalFeedCost)}`}
+        />
+        <MetricCard 
+          title="Total Eggs" 
+          value={formatNum(data.totalActualEggs)} 
+          icon={Egg} 
+          subtitle={`Projected: ${formatNum(data.totalProjectedEggs)}`}
+        />
+        <MetricCard 
+          title="Mortality Rate" 
+          value={`${formatNum((data.mortalityRate || 0) * 100)}%`} 
+          icon={AlertTriangle} 
+          trend={(data.mortalityRate || 0) > 0.05 ? "negative" : "neutral"}
+          subtitle="Target < 5%"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        {/* Pricing Insight Card */}
+        <div className="bg-gradient-to-br from-primary to-primary/80 rounded-2xl p-6 text-primary-foreground shadow-lg shadow-primary/20 flex flex-col justify-between">
+          <div>
+            <h3 className="text-primary-foreground/80 font-medium uppercase tracking-wider text-sm mb-4">Pricing Strategy</h3>
+            <div className="space-y-4">
+              <div>
+                <p className="text-primary-foreground/70 text-sm">Suggested Price / Tray</p>
+                <p className="text-3xl font-display font-bold">{formatUGX(data.suggestedPricePerTray)}</p>
+              </div>
+              <div className="pt-4 border-t border-primary-foreground/20 flex justify-between">
+                <div>
+                  <p className="text-primary-foreground/70 text-xs">Break-even / Tray</p>
+                  <p className="font-semibold">{formatUGX(data.breakEvenPricePerTray)}</p>
+                </div>
+                <div>
+                  <p className="text-primary-foreground/70 text-xs">Cost / Egg</p>
+                  <p className="font-semibold">{formatUGX(data.costPerEgg)}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Financial Chart */}
+        <div className="bg-card rounded-2xl p-6 border border-border shadow-sm lg:col-span-2">
+          <h3 className="font-display font-bold text-lg mb-6">Financial Overview</h3>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={financialData}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: 'hsl(var(--muted-foreground))'}} />
+                <YAxis axisLine={false} tickLine={false} tick={{fill: 'hsl(var(--muted-foreground))'}} tickFormatter={(val) => `UGX ${val/1000}k`} />
+                <Tooltip 
+                  cursor={{fill: 'hsl(var(--muted)/0.5)'}}
+                  contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)'}}
+                  formatter={(val: number) => formatUGX(val)}
+                />
+                <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={60} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Vaccination Schedule */}
+      <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+        <div className="p-6 border-b border-border bg-muted/20 flex items-center gap-3">
+          <CalendarDays className="text-primary w-6 h-6" />
+          <h3 className="font-display font-bold text-lg">Vaccination Calendar</h3>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-muted/40 text-muted-foreground">
+                <th className="px-6 py-3 text-left font-medium">Age Label</th>
+                <th className="px-6 py-3 text-left font-medium">Due Date</th>
+                <th className="px-6 py-3 text-left font-medium">Vaccine</th>
+                <th className="px-6 py-3 text-left font-medium">Method</th>
+                <th className="px-6 py-3 text-center font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/50">
+              {vaccines?.map((v) => (
+                <tr key={v.id} className="hover:bg-muted/10 transition-colors">
+                  <td className="px-6 py-4 font-medium">{v.ageLabel}</td>
+                  <td className="px-6 py-4">{v.dueDate ? format(new Date(v.dueDate), 'MMM dd, yyyy') : '-'}</td>
+                  <td className="px-6 py-4 max-w-xs truncate" title={v.vaccine}>{v.vaccine}</td>
+                  <td className="px-6 py-4 text-muted-foreground">{v.method}</td>
+                  <td className="px-6 py-4 text-center">
+                    <button 
+                      onClick={() => handleToggleVaccine(v.id, v.done)}
+                      className="inline-flex items-center justify-center p-1 rounded-full transition-transform active:scale-95"
+                    >
+                      {v.done ? (
+                        <CheckCircle2 className="w-6 h-6 text-green-500" />
+                      ) : (
+                        <Circle className="w-6 h-6 text-muted-foreground/40 hover:text-primary" />
+                      )}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {!vaccines?.length && (
+                <tr>
+                  <td colSpan={5} className="px-6 py-8 text-center text-muted-foreground">No schedule found. Check flock settings.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Layout>
+  );
+}
+
+function MetricCard({ title, value, icon: Icon, trend, subtitle }: any) {
+  return (
+    <div className="bg-card rounded-2xl p-6 border border-border shadow-sm shadow-black/5 hover:shadow-md transition-shadow">
+      <div className="flex justify-between items-start mb-4">
+        <div className="p-3 bg-primary/10 text-primary rounded-xl">
+          <Icon className="w-6 h-6" />
+        </div>
+      </div>
+      <div>
+        <h4 className="text-muted-foreground text-sm font-medium">{title}</h4>
+        <p className="text-2xl font-bold font-display text-foreground mt-1">{value}</p>
+        {subtitle && <p className="text-xs text-muted-foreground mt-2">{subtitle}</p>}
+      </div>
+    </div>
+  );
+}

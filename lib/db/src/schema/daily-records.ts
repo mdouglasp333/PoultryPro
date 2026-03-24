@@ -1,0 +1,22 @@
+import { pgTable, serial, date, real, text, timestamp } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+
+export const dailyRecordsTable = pgTable("daily_records", {
+  id: serial("id").primaryKey(),
+  date: date("date").notNull().unique(),
+  feedConsumedKg: real("feed_consumed_kg").default(0),
+  eggsCollected: real("eggs_collected").default(0),
+  eggsSold: real("eggs_sold").default(0),
+  eggRevenueUgx: real("egg_revenue_ugx").default(0),
+  birdsCulledSold: real("birds_culled_sold").default(0),
+  cullRevenueUgx: real("cull_revenue_ugx").default(0),
+  deadBirdsToday: real("dead_birds_today").default(0),
+  notes: text("notes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+export const insertDailyRecordSchema = createInsertSchema(dailyRecordsTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertDailyRecord = z.infer<typeof insertDailyRecordSchema>;
+export type DailyRecord = typeof dailyRecordsTable.$inferSelect;
