@@ -10,7 +10,7 @@ import {
 } from "recharts";
 import { 
   TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
-  Wheat, Scale
+  Wheat, Scale, CircleDollarSign
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -106,7 +106,14 @@ export default function Dashboard() {
       </div>
 
       {/* KPI Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+        <MetricCard
+          title="Total Revenue"
+          value={formatUGX(data.totalRevenue)}
+          icon={CircleDollarSign}
+          trend="positive"
+          subtitle={`Eggs: ${formatUGX(data.totalEggRevenue)} · Cull: ${formatUGX(data.totalCullRevenue)}`}
+        />
         <MetricCard 
           title="Net Profit" 
           value={formatUGX(data.netProfit)} 
