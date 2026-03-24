@@ -5,19 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
     <title>Stephens Poultry Farm Planner</title>
 
-    <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
-
-    <!-- iOS / Android home screen icon -->
     <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="512x512" href="/icons/icon-512.png" />
-
-    <!-- PWA manifest -->
     <link rel="manifest" href="/site.webmanifest" />
-
-    <!-- Browser chrome colour -->
     <meta name="theme-color" content="#3d6b50" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,8 +19,293 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+      /* ── Splash screen ─────────────────────────────────────────── */
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(160deg, #fffbf0 0%, #fff8e1 50%, #fdf3d0 100%);
+        transition: opacity 0.55s ease, transform 0.55s ease;
+      }
+      #splash.hide {
+        opacity: 0;
+        transform: scale(1.03);
+        pointer-events: none;
+      }
+      #splash-scene {
+        width: min(580px, 96vw);
+        height: auto;
+        filter: drop-shadow(0 8px 32px rgba(61,107,80,0.10));
+      }
+      #splash-label {
+        margin-top: 24px;
+        text-align: center;
+        font-family: Georgia, 'Times New Roman', serif;
+        letter-spacing: 0.12em;
+      }
+      #splash-label h1 {
+        margin: 0;
+        font-size: clamp(15px, 4vw, 22px);
+        font-weight: 700;
+        color: #2d4a39;
+        text-transform: uppercase;
+      }
+      #splash-label p {
+        margin: 4px 0 0;
+        font-size: clamp(11px, 2.5vw, 14px);
+        color: #6b7c6e;
+        font-family: Inter, sans-serif;
+        letter-spacing: 0.06em;
+      }
+      /* Loading dots */
+      #splash-dots {
+        display: flex;
+        gap: 8px;
+        margin-top: 22px;
+        justify-content: center;
+      }
+      #splash-dots span {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #3d6b50;
+        opacity: 0.25;
+        animation: dotPulse 1.4s ease-in-out infinite;
+      }
+      #splash-dots span:nth-child(2) { animation-delay: 0.2s; }
+      #splash-dots span:nth-child(3) { animation-delay: 0.4s; }
+      @keyframes dotPulse {
+        0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); }
+        40%            { opacity: 1;    transform: scale(1.15); }
+      }
+      /* Gentle entrance animation for the scene */
+      @keyframes sceneRise {
+        from { opacity: 0; transform: translateY(18px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+      #splash-scene { animation: sceneRise 0.7s ease both; }
+      #splash-label  { animation: sceneRise 0.7s 0.15s ease both; }
+      #splash-dots   { animation: sceneRise 0.7s 0.28s ease both; }
+    </style>
   </head>
   <body>
+
+    <!-- ── Splash screen ─────────────────────────────────────────── -->
+    <div id="splash">
+      <svg id="splash-scene" viewBox="0 0 580 340" xmlns="http://www.w3.org/2000/svg">
+
+        <!-- Ground shadow strip -->
+        <ellipse cx="290" cy="326" rx="260" ry="14" fill="#d4c9a0" opacity="0.45"/>
+
+        <!-- ═══════════════════════════════════════════════════════ -->
+        <!-- YELLOW CHICK  (left ~x110)                              -->
+        <!-- ═══════════════════════════════════════════════════════ -->
+
+        <!-- Shadow -->
+        <ellipse cx="108" cy="318" rx="52" ry="9" fill="#c8b870" opacity="0.35"/>
+
+        <!-- Body -->
+        <ellipse cx="108" cy="258" rx="54" ry="50" fill="#FDD835"/>
+        <!-- Fluffy highlights on body -->
+        <circle cx="88"  cy="248" r="18" fill="#FFE57F" opacity="0.55"/>
+        <circle cx="118" cy="268" r="14" fill="#FFE57F" opacity="0.45"/>
+        <circle cx="95"  cy="275" r="12" fill="#FFE57F" opacity="0.40"/>
+
+        <!-- Head -->
+        <circle cx="118" cy="214" r="40" fill="#FDD835"/>
+        <!-- Head fluff highlights -->
+        <circle cx="104" cy="205" r="14" fill="#FFE57F" opacity="0.5"/>
+        <circle cx="122" cy="200" r="10" fill="#FFE57F" opacity="0.4"/>
+
+        <!-- Head tuft -->
+        <path d="M104,180 Q100,160 108,152 Q112,162 106,180Z" fill="#FDD835"/>
+        <path d="M116,175 Q114,154 122,148 Q125,159 118,175Z" fill="#FFCA28"/>
+        <path d="M127,178 Q128,158 135,154 Q136,165 129,178Z" fill="#FDD835"/>
+
+        <!-- Wing (left) -->
+        <path d="M62,255 Q40,278 56,308 Q80,285 105,272Z" fill="#FFCA28" opacity="0.8"/>
+
+        <!-- Beak -->
+        <path d="M148,216 L168,210 L168,222Z" fill="#FF8F00"/>
+
+        <!-- Eye -->
+        <circle cx="136" cy="208" r="8"   fill="#1a1a1a"/>
+        <circle cx="139" cy="205" r="3.5" fill="white"/>
+        <circle cx="140" cy="205" r="1.2" fill="#1a1a1a"/>
+
+        <!-- Feet -->
+        <line x1="90"  y1="306" x2="76"  y2="320" stroke="#FF8F00" stroke-width="5" stroke-linecap="round"/>
+        <line x1="76"  y1="320" x2="62"  y2="325" stroke="#FF8F00" stroke-width="4" stroke-linecap="round"/>
+        <line x1="76"  y1="320" x2="72"  y2="332" stroke="#FF8F00" stroke-width="4" stroke-linecap="round"/>
+        <line x1="76"  y1="320" x2="88"  y2="328" stroke="#FF8F00" stroke-width="4" stroke-linecap="round"/>
+        <line x1="126" y1="306" x2="140" y2="320" stroke="#FF8F00" stroke-width="5" stroke-linecap="round"/>
+        <line x1="140" y1="320" x2="154" y2="325" stroke="#FF8F00" stroke-width="4" stroke-linecap="round"/>
+        <line x1="140" y1="320" x2="144" y2="332" stroke="#FF8F00" stroke-width="4" stroke-linecap="round"/>
+        <line x1="140" y1="320" x2="128" y2="328" stroke="#FF8F00" stroke-width="4" stroke-linecap="round"/>
+
+
+        <!-- ═══════════════════════════════════════════════════════ -->
+        <!-- LAYER HEN  (centre ~x290)                               -->
+        <!-- ═══════════════════════════════════════════════════════ -->
+
+        <!-- Shadow -->
+        <ellipse cx="292" cy="320" rx="105" ry="12" fill="#c8b870" opacity="0.35"/>
+
+        <!-- Tail feathers (behind body) -->
+        <path d="M388,220 Q424,172 418,242" stroke="#A07848" stroke-width="14" stroke-linecap="round" fill="none"/>
+        <path d="M394,232 Q434,180 430,255" stroke="#B08858" stroke-width="12" stroke-linecap="round" fill="none"/>
+        <path d="M380,240 Q412,192 406,262" stroke="#A07848" stroke-width="11" stroke-linecap="round" fill="none"/>
+
+        <!-- Body -->
+        <ellipse cx="292" cy="250" rx="115" ry="100" fill="#C4855A"/>
+        <!-- Belly highlight -->
+        <ellipse cx="272" cy="265" rx="72" ry="78" fill="#D9A078"/>
+
+        <!-- Wing -->
+        <path d="M188,255 Q162,290 180,330 Q218,300 255,278Z" fill="#A07040"/>
+
+        <!-- Neck -->
+        <ellipse cx="308" cy="182" rx="36" ry="48" fill="#CC8E62"/>
+
+        <!-- Head -->
+        <circle cx="320" cy="138" r="68" fill="#CC8E62"/>
+
+        <!-- Comb -->
+        <path d="M294,82
+                 C300,46 312,58 318,36
+                 C323,20 332,44 338,30
+                 C344,14 354,42 358,60
+                 C362,74 346,84 320,82
+                 C302,82 292,86 294,82Z"
+              fill="#DC2626"/>
+
+        <!-- Wattle -->
+        <ellipse cx="308" cy="192" rx="13" ry="17" fill="#DC2626"/>
+
+        <!-- Beak -->
+        <path d="M334,152 L370,160 L334,170Z" fill="#F59E0B"/>
+
+        <!-- Eye -->
+        <circle cx="344" cy="128" r="18"  fill="#1a1a1a"/>
+        <circle cx="350" cy="122" r="7"   fill="white"/>
+        <circle cx="351" cy="123" r="2.5" fill="#1a1a1a"/>
+        <!-- Iris ring -->
+        <circle cx="344" cy="128" r="18" fill="none" stroke="#4a3000" stroke-width="2" opacity="0.4"/>
+
+        <!-- Feet -->
+        <line x1="258" y1="346" x2="244" y2="328" stroke="#F59E0B" stroke-width="9" stroke-linecap="round"/>
+        <line x1="244" y1="328" x2="222" y2="336" stroke="#F59E0B" stroke-width="7" stroke-linecap="round"/>
+        <line x1="244" y1="328" x2="238" y2="348" stroke="#F59E0B" stroke-width="7" stroke-linecap="round"/>
+        <line x1="244" y1="328" x2="262" y2="340" stroke="#F59E0B" stroke-width="7" stroke-linecap="round"/>
+        <line x1="326" y1="346" x2="340" y2="328" stroke="#F59E0B" stroke-width="9" stroke-linecap="round"/>
+        <line x1="340" y1="328" x2="362" y2="336" stroke="#F59E0B" stroke-width="7" stroke-linecap="round"/>
+        <line x1="340" y1="328" x2="346" y2="348" stroke="#F59E0B" stroke-width="7" stroke-linecap="round"/>
+        <line x1="340" y1="328" x2="322" y2="340" stroke="#F59E0B" stroke-width="7" stroke-linecap="round"/>
+
+
+        <!-- ═══════════════════════════════════════════════════════ -->
+        <!-- CRACKED EGG WITH YOLK  (right ~x485)                   -->
+        <!-- ═══════════════════════════════════════════════════════ -->
+
+        <!-- Shadow under egg -->
+        <ellipse cx="486" cy="320" rx="62" ry="10" fill="#c8b870" opacity="0.35"/>
+
+        <!-- Yolk pool / albumen spread -->
+        <ellipse cx="486" cy="312" rx="60" ry="16" fill="#FFF176" opacity="0.7"/>
+
+        <!-- Yolk (bright golden circle) -->
+        <circle cx="486" cy="296" r="38" fill="#FFCC00"/>
+        <circle cx="486" cy="296" r="34" fill="#FFD600"/>
+        <!-- Yolk highlight -->
+        <ellipse cx="474" cy="284" rx="11" ry="7" fill="#FFE57F" opacity="0.75"/>
+        <!-- Yolk subtle shadow edge -->
+        <circle cx="486" cy="296" r="38" fill="none" stroke="#F9A825" stroke-width="3" opacity="0.4"/>
+
+        <!-- LEFT shell half -->
+        <path d="M448,300
+                 Q426,268 432,228
+                 Q440,182 462,168
+                 Q476,160 482,178
+                 L478,222
+                 Q468,240 462,262
+                 Z"
+              fill="white"/>
+        <!-- Left shell inner membrane tint -->
+        <path d="M453,296
+                 Q434,266 440,230
+                 Q447,190 466,178
+                 Q474,172 478,186
+                 L474,224
+                 Q465,244 459,264
+                 Z"
+              fill="#F5EDD8" opacity="0.6"/>
+        <!-- Left shell outline -->
+        <path d="M448,300
+                 Q426,268 432,228
+                 Q440,182 462,168
+                 Q476,160 482,178
+                 L478,222
+                 Q468,240 462,262
+                 Z"
+              fill="none" stroke="#E0D8C0" stroke-width="2"/>
+
+        <!-- RIGHT shell half -->
+        <path d="M524,300
+                 Q546,264 540,222
+                 Q530,174 508,162
+                 Q494,154 490,172
+                 L492,220
+                 Q502,242 510,268
+                 Z"
+              fill="white"/>
+        <!-- Right shell inner membrane tint -->
+        <path d="M519,296
+                 Q538,262 533,224
+                 Q524,182 504,172
+                 Q493,165 490,180
+                 L492,220
+                 Q501,240 508,264
+                 Z"
+              fill="#F5EDD8" opacity="0.6"/>
+        <!-- Right shell outline -->
+        <path d="M524,300
+                 Q546,264 540,222
+                 Q530,174 508,162
+                 Q494,154 490,172
+                 L492,220
+                 Q502,242 510,268
+                 Z"
+              fill="none" stroke="#E0D8C0" stroke-width="2"/>
+
+        <!-- Jagged crack line on left shell top -->
+        <path d="M462,168 L468,180 L460,192 L472,200 L466,215 L478,222"
+              fill="none" stroke="#C8BEA0" stroke-width="2.5" stroke-linejoin="round"/>
+        <!-- Jagged crack on right shell top -->
+        <path d="M508,162 L502,176 L512,188 L500,200 L510,214 L492,220"
+              fill="none" stroke="#C8BEA0" stroke-width="2.5" stroke-linejoin="round"/>
+
+        <!-- Small egg shell chip flicks -->
+        <path d="M458,172 L450,162 L462,158Z" fill="white" stroke="#E0D8C0" stroke-width="1"/>
+        <path d="M514,166 L522,156 L510,154Z" fill="white" stroke="#E0D8C0" stroke-width="1"/>
+
+      </svg>
+
+      <div id="splash-label">
+        <h1>Stephens Poultry Farm</h1>
+        <p>Farm Management System</p>
+      </div>
+      <div id="splash-dots">
+        <span></span><span></span><span></span>
+      </div>
+    </div>
+    <!-- ── / Splash screen ───────────────────────────────────────── -->
+
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
