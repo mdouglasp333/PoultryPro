@@ -8,7 +8,7 @@
 
 export interface DailyRecord {
   id: number;
-  date: Date;
+  date: string;
   feedConsumedKg?: number;
   eggsCollected?: number;
   eggsSold?: number;

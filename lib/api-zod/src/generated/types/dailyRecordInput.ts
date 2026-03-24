@@ -7,7 +7,7 @@
  */
 
 export interface DailyRecordInput {
-  date: Date;
+  date: string;
   feedConsumedKg?: number;
   eggsCollected?: number;
   eggsSold?: number;

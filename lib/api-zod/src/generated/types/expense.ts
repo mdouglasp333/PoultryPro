@@ -8,7 +8,7 @@
 
 export interface Expense {
   id: number;
-  date: Date;
+  date: string;
   category: string;
   amountUgx: number;
   notes?: string;

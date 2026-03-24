@@ -7,7 +7,7 @@
  */
 
 export interface ExpenseInput {
-  date: Date;
+  date: string;
   category: string;
   amountUgx: number;
   notes?: string;

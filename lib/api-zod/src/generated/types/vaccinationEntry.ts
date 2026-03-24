@@ -12,7 +12,7 @@ export interface VaccinationEntry {
   ageLabel: string;
   vaccine: string;
   method: string;
-  dueDate: Date;
+  dueDate: string;
   done: boolean;
   notes?: string;
 }

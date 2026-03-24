@@ -333,7 +333,7 @@ components:
           type: integer
         startDate:
           type: string
-          format: date
+
         profitMarginPct:
           type: number
         avgMarketEggPriceTray:
@@ -369,7 +369,7 @@ components:
           type: integer
         startDate:
           type: string
-          format: date
+
         profitMarginPct:
           type: number
         avgMarketEggPriceTray:
@@ -402,7 +402,7 @@ components:
           type: integer
         date:
           type: string
-          format: date
+
         feedConsumedKg:
           type: number
         eggsCollected:
@@ -428,7 +428,7 @@ components:
       properties:
         date:
           type: string
-          format: date
+
         feedConsumedKg:
           type: number
         eggsCollected:
@@ -455,7 +455,7 @@ components:
           type: integer
         date:
           type: string
-          format: date
+
         category:
           type: string
         amountUgx:
@@ -473,7 +473,7 @@ components:
       properties:
         date:
           type: string
-          format: date
+
         category:
           type: string
         amountUgx:
@@ -626,7 +626,7 @@ components:
           type: string
         dueDate:
           type: string
-          format: date
+
         done:
           type: boolean
         notes:

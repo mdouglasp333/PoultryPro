@@ -21,7 +21,7 @@ export const GetFlockResponse = zod.object({
   id: zod.number(),
   farmName: zod.string(),
   numberOfBirds: zod.number(),
-  startDate: zod.date(),
+  startDate: zod.string(),
   profitMarginPct: zod.number(),
   avgMarketEggPriceTray: zod.number(),
   expectedSalePriceSpentHen: zod.number(),
@@ -38,7 +38,7 @@ export const GetFlockResponse = zod.object({
 export const UpdateFlockBody = zod.object({
   farmName: zod.string(),
   numberOfBirds: zod.number(),
-  startDate: zod.date(),
+  startDate: zod.string(),
   profitMarginPct: zod.number(),
   avgMarketEggPriceTray: zod.number(),
   expectedSalePriceSpentHen: zod.number(),
@@ -53,7 +53,7 @@ export const UpdateFlockResponse = zod.object({
   id: zod.number(),
   farmName: zod.string(),
   numberOfBirds: zod.number(),
-  startDate: zod.date(),
+  startDate: zod.string(),
   profitMarginPct: zod.number(),
   avgMarketEggPriceTray: zod.number(),
   expectedSalePriceSpentHen: zod.number(),
@@ -69,7 +69,7 @@ export const UpdateFlockResponse = zod.object({
  */
 export const GetDailyRecordsResponseItem = zod.object({
   id: zod.number(),
-  date: zod.date(),
+  date: zod.string(),
   feedConsumedKg: zod.number().optional(),
   eggsCollected: zod.number().optional(),
   eggsSold: zod.number().optional(),
@@ -85,7 +85,7 @@ export const GetDailyRecordsResponse = zod.array(GetDailyRecordsResponseItem);
  * @summary Create or update a daily record
  */
 export const CreateDailyRecordBody = zod.object({
-  date: zod.date(),
+  date: zod.string(),
   feedConsumedKg: zod.number().optional(),
   eggsCollected: zod.number().optional(),
   eggsSold: zod.number().optional(),
@@ -98,7 +98,7 @@ export const CreateDailyRecordBody = zod.object({
 
 export const CreateDailyRecordResponse = zod.object({
   id: zod.number(),
-  date: zod.date(),
+  date: zod.string(),
   feedConsumedKg: zod.number().optional(),
   eggsCollected: zod.number().optional(),
   eggsSold: zod.number().optional(),
@@ -117,7 +117,7 @@ export const UpdateDailyRecordParams = zod.object({
 });
 
 export const UpdateDailyRecordBody = zod.object({
-  date: zod.date(),
+  date: zod.string(),
   feedConsumedKg: zod.number().optional(),
   eggsCollected: zod.number().optional(),
   eggsSold: zod.number().optional(),
@@ -130,7 +130,7 @@ export const UpdateDailyRecordBody = zod.object({
 
 export const UpdateDailyRecordResponse = zod.object({
   id: zod.number(),
-  date: zod.date(),
+  date: zod.string(),
   feedConsumedKg: zod.number().optional(),
   eggsCollected: zod.number().optional(),
   eggsSold: zod.number().optional(),
@@ -153,7 +153,7 @@ export const DeleteDailyRecordParams = zod.object({
  */
 export const GetExpensesResponseItem = zod.object({
   id: zod.number(),
-  date: zod.date(),
+  date: zod.string(),
   category: zod.string(),
   amountUgx: zod.number(),
   notes: zod.string().optional(),
@@ -164,7 +164,7 @@ export const GetExpensesResponse = zod.array(GetExpensesResponseItem);
  * @summary Create expense entry
  */
 export const CreateExpenseBody = zod.object({
-  date: zod.date(),
+  date: zod.string(),
   category: zod.string(),
   amountUgx: zod.number(),
   notes: zod.string().optional(),
@@ -172,7 +172,7 @@ export const CreateExpenseBody = zod.object({
 
 export const CreateExpenseResponse = zod.object({
   id: zod.number(),
-  date: zod.date(),
+  date: zod.string(),
   category: zod.string(),
   amountUgx: zod.number(),
   notes: zod.string().optional(),
@@ -186,7 +186,7 @@ export const UpdateExpenseParams = zod.object({
 });
 
 export const UpdateExpenseBody = zod.object({
-  date: zod.date(),
+  date: zod.string(),
   category: zod.string(),
   amountUgx: zod.number(),
   notes: zod.string().optional(),
@@ -194,7 +194,7 @@ export const UpdateExpenseBody = zod.object({
 
 export const UpdateExpenseResponse = zod.object({
   id: zod.number(),
-  date: zod.date(),
+  date: zod.string(),
   category: zod.string(),
   amountUgx: zod.number(),
   notes: zod.string().optional(),
@@ -324,7 +324,7 @@ export const GetVaccinationScheduleResponseItem = zod.object({
   ageLabel: zod.string(),
   vaccine: zod.string(),
   method: zod.string(),
-  dueDate: zod.date(),
+  dueDate: zod.string(),
   done: zod.boolean(),
   notes: zod.string().optional(),
 });
@@ -346,7 +346,7 @@ export const UpdateVaccinationEntryResponse = zod.object({
   ageLabel: zod.string(),
   vaccine: zod.string(),
   method: zod.string(),
-  dueDate: zod.date(),
+  dueDate: zod.string(),
   done: zod.boolean(),
   notes: zod.string().optional(),
 });

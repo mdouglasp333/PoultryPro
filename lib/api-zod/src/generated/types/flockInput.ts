@@ -9,7 +9,7 @@
 export interface FlockInput {
   farmName: string;
   numberOfBirds: number;
-  startDate: Date;
+  startDate: string;
   profitMarginPct: number;
   avgMarketEggPriceTray: number;
   expectedSalePriceSpentHen: number;
