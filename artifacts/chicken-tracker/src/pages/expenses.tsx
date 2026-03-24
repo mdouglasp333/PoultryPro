@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Save, Pencil, Trash2, X, CirclePlus, CheckCircle, Loader2, AlertCircle } from "lucide-react";
 import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
+import { useOffline } from "@/lib/offline-context";
 
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
@@ -37,6 +38,7 @@ export default function Expenses() {
   const { data: allExpenses } = useGetExpenses();
   const { user } = useAuth();
   const isUser = user?.role === "user";
+  const { isOnline, queueMutation } = useOffline();
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saved, setSaved] = useState<"created" | "updated" | null>(null);
@@ -105,21 +107,36 @@ export default function Expenses() {
   };
 
   function onSubmit(data: ExpenseFormValues) {
+    setAutoSaveStatus("saving");
+
+    const handleQueuedCreate = async () => {
+      await queueMutation({
+        method: "POST",
+        url: "/api/expenses",
+        body: { data },
+        label: `Expense — ${data.category} (${format(new Date(data.date), "MMM d, yyyy")})`,
+      });
+      form.reset({ date: today, category: "", amountUgx: 0, notes: "" });
+      setSaved("created");
+      setAutoSaveStatus("saved");
+      setTimeout(() => { setSaved(null); setAutoSaveStatus("idle"); }, 3000);
+    };
+
     if (isEditing) {
-      setAutoSaveStatus("saving");
+      if (!isOnline) {
+        setAutoSaveStatus("error");
+        setTimeout(() => setAutoSaveStatus("idle"), 3000);
+        return;
+      }
       updateMutation.mutate(
         { id: editingId!, data },
         {
           onSuccess: () => {
             invalidate();
-            // Stay in edit mode — just show auto-saved and let user cancel when done
             setAutoSaveStatus("saved");
             userModifiedRef.current = false;
             setSaved("updated");
-            setTimeout(() => {
-              setSaved(null);
-              setAutoSaveStatus("idle");
-            }, 3000);
+            setTimeout(() => { setSaved(null); setAutoSaveStatus("idle"); }, 3000);
           },
           onError: () => {
             setAutoSaveStatus("error");
@@ -128,6 +145,10 @@ export default function Expenses() {
         }
       );
     } else {
+      if (!isOnline) {
+        handleQueuedCreate();
+        return;
+      }
       createMutation.mutate(
         { data },
         {
@@ -135,7 +156,16 @@ export default function Expenses() {
             invalidate();
             form.reset({ date: today, category: "", amountUgx: 0, notes: "" });
             setSaved("created");
-            setTimeout(() => setSaved(null), 2500);
+            setAutoSaveStatus("saved");
+            setTimeout(() => { setSaved(null); setAutoSaveStatus("idle"); }, 2500);
+          },
+          onError: () => {
+            if (!navigator.onLine) {
+              handleQueuedCreate();
+            } else {
+              setAutoSaveStatus("error");
+              setTimeout(() => setAutoSaveStatus("idle"), 4000);
+            }
           },
         }
       );

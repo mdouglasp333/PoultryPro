@@ -21,11 +21,15 @@ import {
   ChevronDown,
   Layers,
   Building2,
+  WifiOff,
+  RefreshCw,
+  CloudUpload,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useAuth } from "@/lib/auth";
 import { useFlock } from "@/lib/flock-context";
+import { useOffline } from "@/lib/offline-context";
 
 const chickenIcon = `${import.meta.env.BASE_URL}images/chicken-icon.png`;
 
@@ -115,6 +119,7 @@ function FlockSwitcher() {
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user, logout, canAdmin, isSuperAdmin } = useAuth();
+  const { isOnline, pendingCount, isSyncing, lastSyncedAt, syncNow } = useOffline();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [pwModalOpen, setPwModalOpen] = useState(false);
@@ -347,6 +352,44 @@ export function Layout({ children }: { children: ReactNode }) {
         {/* Page content */}
         <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
           <div className="absolute top-0 left-0 right-0 h-64 bg-gradient-to-b from-primary/5 to-transparent pointer-events-none -z-10" />
+
+          {/* ── Offline / sync status banner ── */}
+          {!isOnline && (
+            <div className="flex items-center gap-3 px-4 py-2.5 bg-amber-50 border-b border-amber-200 text-amber-800 text-sm flex-shrink-0 z-10">
+              <WifiOff className="w-4 h-4 flex-shrink-0 text-amber-600" />
+              <span className="flex-1">
+                <strong>You're offline.</strong>{" "}
+                {pendingCount > 0
+                  ? `${pendingCount} entry${pendingCount > 1 ? " entries" : ""} queued — will sync automatically when reconnected.`
+                  : "New entries will be saved locally and synced when you reconnect."}
+              </span>
+            </div>
+          )}
+          {isOnline && isSyncing && (
+            <div className="flex items-center gap-3 px-4 py-2.5 bg-blue-50 border-b border-blue-200 text-blue-800 text-sm flex-shrink-0 z-10">
+              <RefreshCw className="w-4 h-4 flex-shrink-0 text-blue-600 animate-spin" />
+              <span>Syncing {pendingCount} offline entry{pendingCount !== 1 ? "s" : ""}…</span>
+            </div>
+          )}
+          {isOnline && !isSyncing && pendingCount > 0 && (
+            <div className="flex items-center gap-3 px-4 py-2.5 bg-orange-50 border-b border-orange-200 text-orange-800 text-sm flex-shrink-0 z-10">
+              <CloudUpload className="w-4 h-4 flex-shrink-0 text-orange-600" />
+              <span className="flex-1">{pendingCount} entry{pendingCount !== 1 ? "s" : ""} waiting to sync.</span>
+              <button
+                onClick={syncNow}
+                className="text-xs font-semibold px-3 py-1 bg-orange-200 hover:bg-orange-300 rounded-full transition-colors"
+              >
+                Sync now
+              </button>
+            </div>
+          )}
+          {isOnline && !isSyncing && pendingCount === 0 && lastSyncedAt && (
+            <div className="flex items-center gap-3 px-4 py-2 bg-green-50 border-b border-green-200 text-green-700 text-xs flex-shrink-0 z-10">
+              <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-green-600" />
+              <span>All entries synced — {lastSyncedAt.toLocaleTimeString()}</span>
+            </div>
+          )}
+
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 z-0">
             <div className="max-w-6xl mx-auto">
               {children}

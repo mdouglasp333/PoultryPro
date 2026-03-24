@@ -11,9 +11,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Save, ChevronLeft, ChevronRight, Flame, Zap, History, CheckCircle, Loader2, AlertCircle } from "lucide-react";
+import { Save, ChevronLeft, ChevronRight, Flame, Zap, History, CheckCircle, Loader2, AlertCircle, WifiOff } from "lucide-react";
 import { format, addDays, subDays, parseISO } from "date-fns";
 import { useAuth } from "@/lib/auth";
+import { useOffline } from "@/lib/offline-context";
 
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
@@ -80,6 +81,7 @@ export default function DailyRecords() {
   const { data: flock } = useGetFlock();
   const createMutation = useCreateDailyRecord();
   const queryClient = useQueryClient();
+  const { isOnline, queueMutation } = useOffline();
 
   // Current prices from flock settings
   const currentPricePerEgg = (flock?.avgMarketEggPriceTray ?? 12000) / 30;
@@ -226,6 +228,25 @@ export default function DailyRecords() {
 
   const onSubmit = (data: RecordFormValues) => {
     setAutoSaveStatus("saving");
+
+    const handleQueued = async () => {
+      await queueMutation({
+        method: "POST",
+        url: "/api/daily-records",
+        body: { data },
+        label: `Daily Record — ${format(parseISO(data.date), "MMM d, yyyy")}`,
+      });
+      setSaved(true);
+      setAutoSaveStatus("saved");
+      userModifiedRef.current = false;
+      setTimeout(() => { setSaved(false); setAutoSaveStatus("idle"); }, 4000);
+    };
+
+    if (!isOnline) {
+      handleQueued();
+      return;
+    }
+
     createMutation.mutate(
       { data },
       {
@@ -241,8 +262,12 @@ export default function DailyRecords() {
           }, 3000);
         },
         onError: () => {
-          setAutoSaveStatus("error");
-          setTimeout(() => setAutoSaveStatus("idle"), 4000);
+          if (!navigator.onLine) {
+            handleQueued();
+          } else {
+            setAutoSaveStatus("error");
+            setTimeout(() => setAutoSaveStatus("idle"), 4000);
+          }
         },
       }
     );

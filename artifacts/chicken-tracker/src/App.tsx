@@ -1,5 +1,5 @@
 import { Switch, Route, Router as WouterRouter } from "wouter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import Dashboard from "./pages/dashboard";
 import DailyRecords from "./pages/daily-records";
 import Report from "./pages/report";
@@ -13,6 +13,7 @@ import FarmsPage from "./pages/farms";
 import LoginPage from "./pages/login";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { FlockProvider } from "./lib/flock-context";
+import { OfflineProvider } from "./lib/offline-context";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -55,6 +56,7 @@ function Router() {
 
 function AppContent() {
   const { isLoading, isAuthenticated } = useAuth();
+  const qc = useQueryClient();
 
   if (isLoading) {
     return (
@@ -69,9 +71,19 @@ function AppContent() {
   }
 
   return (
-    <FlockProvider>
-      <Router />
-    </FlockProvider>
+    <OfflineProvider
+      onSyncComplete={(synced) => {
+        /* Refresh all cached data after syncing queued mutations */
+        qc.invalidateQueries({ queryKey: ["/api/daily-records"] });
+        qc.invalidateQueries({ queryKey: ["/api/expenses"] });
+        qc.invalidateQueries({ queryKey: ["/api/summary"] });
+        console.log(`[Offline] Synced ${synced} queued mutation(s)`);
+      }}
+    >
+      <FlockProvider>
+        <Router />
+      </FlockProvider>
+    </OfflineProvider>
   );
 }
 
