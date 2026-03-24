@@ -45,7 +45,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
   const isUser = user?.role === "user";
   const visibleBaseItems = isUser
-    ? baseNavItems.filter(item => item.href !== "/report" && item.href !== "/settings")
+    ? baseNavItems.filter(item => item.href !== "/report" && item.href !== "/settings" && item.href !== "/expenses")
     : baseNavItems;
   const navItems = canAdmin
     ? [...visibleBaseItems, { href: "/users", label: "Users", icon: Users }]

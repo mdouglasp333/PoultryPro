@@ -18,11 +18,14 @@ router.use(authRouter);
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
 
-// 'user' role can only mutate daily-records; block writes to everything else
+// 'user' role can only access daily-records (read+write); block everything else for writes,
+// and block expenses entirely (read + write)
 protectedRouter.use((req, res, next) => {
-  const isWrite = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
+  if (req.user?.role !== "user") return next();
   const isDailyRecord = req.path.startsWith("/daily-records");
-  if (isWrite && !isDailyRecord && req.user?.role === "user") {
+  const isExpenses = req.path.startsWith("/expenses");
+  const isWrite = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
+  if (isExpenses || (isWrite && !isDailyRecord)) {
     res.status(403).json({ error: "Insufficient permissions" });
     return;
   }
