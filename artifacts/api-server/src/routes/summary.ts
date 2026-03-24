@@ -91,17 +91,15 @@ router.get("/summary", async (_req, res): Promise<void> => {
     "preStarter", "starter", "grower", "developer", "preLayer", "prePeak", "layer1", "layer2"
   ];
 
-  // Calculate total feed cost from daily records (feed consumed * avg cost per kg)
-  // Simplified: compute based on phase breakdown
-  let totalFeedCost = 0;
+  // Feed cost: use stored (locked) feedCostUgx per record — snapshotted at the time of data entry.
+  // Falls back to dynamic computation using current prices only for records missing the snapshot.
+  const phaseMixSizes: Record<string, number> = {
+    preStarter: 0, starter: 0, grower: 0, developer: 0, preLayer: 0, prePeak: 0, layer1: 0, layer2: 0
+  };
+  const phaseMixCosts: Record<string, number> = {
+    preStarter: 0, starter: 0, grower: 0, developer: 0, preLayer: 0, prePeak: 0, layer1: 0, layer2: 0
+  };
   if (ingredientRows.length > 0) {
-    const phaseMixSizes: Record<string, number> = {
-      preStarter: 0, starter: 0, grower: 0, developer: 0, preLayer: 0, prePeak: 0, layer1: 0, layer2: 0
-    };
-    const phaseMixCosts: Record<string, number> = {
-      preStarter: 0, starter: 0, grower: 0, developer: 0, preLayer: 0, prePeak: 0, layer1: 0, layer2: 0
-    };
-
     for (const ing of ingredientRows) {
       for (const phase of phaseColumns) {
         const qty = (ing[phase] as number) ?? 0;
@@ -109,36 +107,26 @@ router.get("/summary", async (_req, res): Promise<void> => {
         phaseMixCosts[phase as string] += qty * ing.pricePerKgUgx;
       }
     }
+  }
 
-    // For each daily record, estimate feed cost by phase
-    for (const record of dailyRows) {
-      if (!record.feedConsumedKg || !flock) continue;
+  const phaseKeyMap: Record<string, string> = {
+    "prestarter": "preStarter", "starter": "starter", "grower": "grower",
+    "developer": "developer", "prelayer": "preLayer", "prepeak": "prePeak",
+    "layer1": "layer1", "layer2": "layer2",
+  };
+
+  let totalFeedCost = 0;
+  for (const record of dailyRows) {
+    if (!record.feedConsumedKg) continue;
+    if (record.feedCostUgx != null) {
+      // Use the locked snapshot value
+      totalFeedCost += record.feedCostUgx;
+    } else if (flock && ingredientRows.length > 0) {
+      // Fallback: compute dynamically (for legacy records before locking was introduced)
       const recordDate = new Date(record.date);
       const startDate = new Date(flock.startDate);
-      const dayOffset = Math.max(0, Math.floor((recordDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
-      const weekOffset = dayOffset / 7;
-      const phase = getFeedPhase(weekOffset);
-
-      const phaseKey = phase.replace(" ", "").toLowerCase()
-        .replace("prestarter", "preStarter")
-        .replace("starter", "starter")
-        .replace("grower", "grower")
-        .replace("developer", "developer")
-        .replace("prelayer", "preLayer")
-        .replace("prepeak", "prePeak")
-        .replace("layer1", "layer1")
-        .replace("layer2", "layer2");
-
-      const phaseKeyMap: Record<string, string> = {
-        "prestarter": "preStarter",
-        "starter": "starter",
-        "grower": "grower",
-        "developer": "developer",
-        "prelayer": "preLayer",
-        "prepeak": "prePeak",
-        "layer1": "layer1",
-        "layer2": "layer2",
-      };
+      const dayOffset = Math.max(0, Math.floor((recordDate.getTime() - startDate.getTime()) / 86400000));
+      const phase = getFeedPhase(dayOffset / 7);
       const normalizedPhase = phaseKeyMap[phase.toLowerCase().replace(/\s/g, "")] ?? "starter";
       const mixSize = phaseMixSizes[normalizedPhase] ?? 0;
       const mixCost = phaseMixCosts[normalizedPhase] ?? 0;

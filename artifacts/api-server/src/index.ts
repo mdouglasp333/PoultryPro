@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { backfillFeedCosts } from "./routes/daily-records";
 
 const rawPort = process.env["PORT"];
 
@@ -22,4 +23,8 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+
+  backfillFeedCosts().catch((e) =>
+    logger.warn({ err: e }, "Feed cost backfill failed (non-fatal)")
+  );
 });

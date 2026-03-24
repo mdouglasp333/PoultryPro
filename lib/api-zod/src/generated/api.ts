@@ -77,6 +77,7 @@ export const GetDailyRecordsResponseItem = zod.object({
   birdsCulledSold: zod.number().optional(),
   cullRevenueUgx: zod.number().optional(),
   deadBirdsToday: zod.number().optional(),
+  feedCostUgx: zod.number().nullable().optional(),
   notes: zod.string().nullable().optional(),
 });
 export const GetDailyRecordsResponse = zod.array(GetDailyRecordsResponseItem);
@@ -106,7 +107,8 @@ export const CreateDailyRecordResponse = zod.object({
   birdsCulledSold: zod.number().optional(),
   cullRevenueUgx: zod.number().optional(),
   deadBirdsToday: zod.number().optional(),
-  notes: zod.string().optional(),
+  feedCostUgx: zod.number().nullable().optional(),
+  notes: zod.string().nullable().optional(),
 });
 
 /**
@@ -138,7 +140,8 @@ export const UpdateDailyRecordResponse = zod.object({
   birdsCulledSold: zod.number().optional(),
   cullRevenueUgx: zod.number().optional(),
   deadBirdsToday: zod.number().optional(),
-  notes: zod.string().optional(),
+  feedCostUgx: zod.number().nullable().optional(),
+  notes: zod.string().nullable().optional(),
 });
 
 /**

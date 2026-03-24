@@ -12,6 +12,7 @@ export const dailyRecordsTable = pgTable("daily_records", {
   birdsCulledSold: real("birds_culled_sold").default(0),
   cullRevenueUgx: real("cull_revenue_ugx").default(0),
   deadBirdsToday: real("dead_birds_today").default(0),
+  feedCostUgx: real("feed_cost_ugx"),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
