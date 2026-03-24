@@ -109,21 +109,29 @@ export default function DailyRecords() {
 
   useEffect(() => {
     if (existing) {
+      const culled = existing.birdsCulledSold ?? 0;
+      const sold = existing.eggsSold ?? 0;
+      const isEditableRecord = existing.date === today;
       form.reset({
         date: existing.date,
         feedConsumedKg: existing.feedConsumedKg ?? 0,
         eggsCollected: existing.eggsCollected ?? 0,
-        eggsSold: existing.eggsSold ?? 0,
-        eggRevenueUgx: existing.eggRevenueUgx ?? 0,
-        birdsCulledSold: existing.birdsCulledSold ?? 0,
-        cullRevenueUgx: existing.cullRevenueUgx ?? 0,
+        eggsSold: sold,
+        // Recompute revenue from quantities so the field always matches reality
+        eggRevenueUgx: isEditableRecord
+          ? Math.round(sold * pricePerEgg)
+          : (existing.eggRevenueUgx ?? 0),
+        birdsCulledSold: culled,
+        cullRevenueUgx: isEditableRecord
+          ? Math.round(culled * pricePerBird)
+          : (existing.cullRevenueUgx ?? 0),
         deadBirdsToday: existing.deadBirdsToday ?? 0,
         notes: existing.notes ?? "",
       });
     } else {
       form.reset(emptyValues(selectedDate));
     }
-  }, [selectedDate, existing?.id]);
+  }, [selectedDate, existing?.id, pricePerEgg, pricePerBird]);
 
   const eggsSoldVal = form.watch("eggsSold");
   const birdsCulledVal = form.watch("birdsCulledSold");
@@ -132,18 +140,14 @@ export default function DailyRecords() {
   useEffect(() => {
     if (!isLocked) {
       const sold = Number(eggsSoldVal) || 0;
-      if (sold > 0) {
-        form.setValue("eggRevenueUgx", Math.round(sold * pricePerEgg), { shouldDirty: true });
-      }
+      form.setValue("eggRevenueUgx", Math.round(sold * pricePerEgg), { shouldDirty: true });
     }
   }, [eggsSoldVal, pricePerEgg]);
 
   useEffect(() => {
     if (!isLocked) {
       const culled = Number(birdsCulledVal) || 0;
-      if (culled > 0) {
-        form.setValue("cullRevenueUgx", Math.round(culled * pricePerBird), { shouldDirty: true });
-      }
+      form.setValue("cullRevenueUgx", Math.round(culled * pricePerBird), { shouldDirty: true });
     }
   }, [birdsCulledVal, pricePerBird]);
 
