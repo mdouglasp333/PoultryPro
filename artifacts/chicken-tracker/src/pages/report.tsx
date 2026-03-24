@@ -422,14 +422,6 @@ function DailyTab({
               );
             })}
           </div>
-          {/* Stage total row */}
-          <div className="mt-3 pt-3 border-t border-border flex items-center justify-between text-sm">
-            <span className="font-semibold text-muted-foreground">Grand Total</span>
-            <div className="flex items-center gap-6">
-              <span className="font-bold text-foreground">{totalFeed.toFixed(1)} kg</span>
-              <span className="font-bold text-foreground">{ugx(Math.round(totalFeedCost))}</span>
-            </div>
-          </div>
         </div>
       )}
 
