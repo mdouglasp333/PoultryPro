@@ -156,7 +156,7 @@ export const GetExpensesResponseItem = zod.object({
   date: zod.string(),
   category: zod.string(),
   amountUgx: zod.number(),
-  notes: zod.string().optional(),
+  notes: zod.string().nullable().optional(),
 });
 export const GetExpensesResponse = zod.array(GetExpensesResponseItem);
 
@@ -175,7 +175,7 @@ export const CreateExpenseResponse = zod.object({
   date: zod.string(),
   category: zod.string(),
   amountUgx: zod.number(),
-  notes: zod.string().optional(),
+  notes: zod.string().nullable().optional(),
 });
 
 /**
@@ -197,7 +197,7 @@ export const UpdateExpenseResponse = zod.object({
   date: zod.string(),
   category: zod.string(),
   amountUgx: zod.number(),
-  notes: zod.string().optional(),
+  notes: zod.string().nullable().optional(),
 });
 
 /**
