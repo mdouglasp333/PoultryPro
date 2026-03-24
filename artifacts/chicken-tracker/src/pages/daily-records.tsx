@@ -314,81 +314,83 @@ export default function DailyRecords() {
           className="space-y-5"
         >
 
-          {/* Feed — hidden for user role */}
-          {!isUser && (
-            <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Feed</h2>
-              <div>
-                <label className="block text-sm font-medium mb-2">Feed Consumed (kg)</label>
-                <input
-                  type="number" step="0.1" min="0"
-                  {...form.register("feedConsumedKg")}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
-                />
-                {estimatedFeedCost > 0 && (
-                  <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
-                    <Flame className="w-4 h-4 text-amber-500 flex-shrink-0" />
-                    <p className="text-sm text-amber-800">
-                      Feed cost: <span className="font-semibold">UGX {Math.round(estimatedFeedCost).toLocaleString()}</span>
-                      {isPastDate && effectiveFeedCostPerKg !== null
-                        ? <span className="text-amber-600"> (UGX {Math.round(effectiveFeedCostPerKg).toLocaleString()}/kg — locked to this date's prices)</span>
-                        : <span className="text-amber-600"> (auto from ingredient prices)</span>
-                      }
-                    </p>
-                  </div>
-                )}
-              </div>
+          {/* Feed */}
+          <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Feed</h2>
+            <div>
+              <label className="block text-sm font-medium mb-2">Feed Consumed (kg)</label>
+              <input
+                type="number" step="0.1" min="0"
+                {...form.register("feedConsumedKg")}
+                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
+              />
+              {estimatedFeedCost > 0 && (
+                <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
+                  <Flame className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                  <p className="text-sm text-amber-800">
+                    Feed cost: <span className="font-semibold">UGX {Math.round(estimatedFeedCost).toLocaleString()}</span>
+                    {isPastDate && effectiveFeedCostPerKg !== null
+                      ? <span className="text-amber-600"> (UGX {Math.round(effectiveFeedCostPerKg).toLocaleString()}/kg — locked to this date's prices)</span>
+                      : <span className="text-amber-600"> (auto from ingredient prices)</span>
+                    }
+                  </p>
+                </div>
+              )}
             </div>
-          )}
+          </div>
 
           {/* Eggs */}
           <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                {isUser ? "Egg Sales" : "Egg Collection & Sales"}
+                {isUser ? "Egg Collection" : "Egg Collection & Sales"}
               </h2>
-              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
-                {isPastDate && usingHistoricalPrices && effectivePricePerEgg !== currentPricePerEgg
-                  ? <span className="text-amber-600 font-medium">Historical: UGX {Math.round(effectivePricePerEgg).toLocaleString()}/egg</span>
-                  : <>Price: UGX {Math.round(currentPricePerEgg).toLocaleString()}/egg · UGX {(flock?.avgMarketEggPriceTray ?? 12000).toLocaleString()}/tray</>
-                }
-              </span>
-            </div>
-            <div className={`grid grid-cols-1 gap-4 ${isUser ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
               {!isUser && (
-                <div>
-                  <label className="block text-sm font-medium mb-2">Eggs Collected</label>
-                  <input
-                    type="number" min="0"
-                    {...form.register("eggsCollected")}
-                    className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
-                  />
-                </div>
+                <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
+                  {isPastDate && usingHistoricalPrices && effectivePricePerEgg !== currentPricePerEgg
+                    ? <span className="text-amber-600 font-medium">Historical: UGX {Math.round(effectivePricePerEgg).toLocaleString()}/egg</span>
+                    : <>Price: UGX {Math.round(currentPricePerEgg).toLocaleString()}/egg · UGX {(flock?.avgMarketEggPriceTray ?? 12000).toLocaleString()}/tray</>
+                  }
+                </span>
               )}
+            </div>
+            <div className={`grid grid-cols-1 gap-4 ${isUser ? "sm:grid-cols-1" : "sm:grid-cols-3"}`}>
               <div>
-                <label className="block text-sm font-medium mb-2">Eggs Sold</label>
+                <label className="block text-sm font-medium mb-2">Eggs Collected</label>
                 <input
                   type="number" min="0"
-                  {...form.register("eggsSold")}
+                  {...form.register("eggsCollected")}
                   className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium mb-2 flex items-center gap-1">
-                  Revenue (UGX)
-                  <Zap className="w-3.5 h-3.5 text-primary inline" />
-                </label>
-                <input
-                  type="number" min="0"
-                  {...form.register("eggRevenueUgx")}
-                  className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
-                />
-                {Number(eggsSoldVal) > 0 && (
-                  <p className="text-xs text-primary mt-1">
-                    Auto: {Number(eggsSoldVal)} × UGX {Math.round(effectivePricePerEgg).toLocaleString()}
-                  </p>
-                )}
-              </div>
+              {!isUser && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Eggs Sold</label>
+                    <input
+                      type="number" min="0"
+                      {...form.register("eggsSold")}
+                      className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 flex items-center gap-1">
+                      Revenue (UGX)
+                      <Zap className="w-3.5 h-3.5 text-primary inline" />
+                    </label>
+                    <input
+                      type="number" min="0"
+                      {...form.register("eggRevenueUgx")}
+                      className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
+                    />
+                    {Number(eggsSoldVal) > 0 && (
+                      <p className="text-xs text-primary mt-1">
+                        Auto: {Number(eggsSoldVal)} × UGX {Math.round(effectivePricePerEgg).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
@@ -396,69 +398,75 @@ export default function DailyRecords() {
           <div className="bg-card border border-destructive/20 rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-destructive/70">
-                {isUser ? "Birds Culled / Sold" : "Mortality & Culling"}
+                {isUser ? "Mortality" : "Mortality & Culling"}
               </h2>
-              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
-                {isPastDate && usingHistoricalPrices && effectivePricePerBird !== currentPricePerBird
-                  ? <span className="text-amber-600 font-medium">Historical: UGX {Math.round(effectivePricePerBird).toLocaleString()}/bird</span>
-                  : <>Cull price: UGX {currentPricePerBird.toLocaleString()}/bird</>
-                }
-              </span>
-            </div>
-            <div className={`grid grid-cols-1 gap-4 ${isUser ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
               {!isUser && (
-                <div>
-                  <label className="block text-sm font-medium mb-2 text-destructive">Dead Birds Today</label>
-                  <input
-                    type="number" min="0"
-                    {...form.register("deadBirdsToday")}
-                    className="w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"
-                  />
-                </div>
+                <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
+                  {isPastDate && usingHistoricalPrices && effectivePricePerBird !== currentPricePerBird
+                    ? <span className="text-amber-600 font-medium">Historical: UGX {Math.round(effectivePricePerBird).toLocaleString()}/bird</span>
+                    : <>Cull price: UGX {currentPricePerBird.toLocaleString()}/bird</>
+                  }
+                </span>
               )}
+            </div>
+            <div className={`grid grid-cols-1 gap-4 ${isUser ? "sm:grid-cols-1" : "sm:grid-cols-3"}`}>
               <div>
-                <label className="block text-sm font-medium mb-2">Birds Culled/Sold</label>
+                <label className="block text-sm font-medium mb-2 text-destructive">Dead Birds Today</label>
                 <input
                   type="number" min="0"
-                  {...form.register("birdsCulledSold")}
-                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
+                  {...form.register("deadBirdsToday")}
+                  className="w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium mb-2 flex items-center gap-1">
-                  Cull Revenue (UGX)
-                  <Zap className="w-3.5 h-3.5 text-primary inline" />
-                </label>
-                <input
-                  type="number" min="0"
-                  {...form.register("cullRevenueUgx")}
-                  className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
-                />
-                {Number(birdsCulledVal) > 0 && (
-                  <p className="text-xs text-primary mt-1">
-                    Auto: {Number(birdsCulledVal)} × UGX {Math.round(effectivePricePerBird).toLocaleString()}
-                  </p>
-                )}
-              </div>
+              {!isUser && (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Birds Culled/Sold</label>
+                    <input
+                      type="number" min="0"
+                      {...form.register("birdsCulledSold")}
+                      className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 flex items-center gap-1">
+                      Cull Revenue (UGX)
+                      <Zap className="w-3.5 h-3.5 text-primary inline" />
+                    </label>
+                    <input
+                      type="number" min="0"
+                      {...form.register("cullRevenueUgx")}
+                      className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
+                    />
+                    {Number(birdsCulledVal) > 0 && (
+                      <p className="text-xs text-primary mt-1">
+                        Auto: {Number(birdsCulledVal)} × UGX {Math.round(effectivePricePerBird).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
-          {/* Manure Revenue */}
-          <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Manure (Chicken Poo)</h2>
-            <div>
-              <label className="block text-sm font-medium mb-2 flex items-center gap-1">
-                Manure Revenue (UGX)
-              </label>
-              <input
-                type="number" min="0"
-                {...form.register("pooRevenueUgx")}
-                className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
-                placeholder="0"
-              />
-              <p className="text-xs text-muted-foreground mt-1">Enter amount received from manure sales today</p>
+          {/* Manure Revenue — hidden for user role */}
+          {!isUser && (
+            <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Manure (Chicken Poo)</h2>
+              <div>
+                <label className="block text-sm font-medium mb-2 flex items-center gap-1">
+                  Manure Revenue (UGX)
+                </label>
+                <input
+                  type="number" min="0"
+                  {...form.register("pooRevenueUgx")}
+                  className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
+                  placeholder="0"
+                />
+                <p className="text-xs text-muted-foreground mt-1">Enter amount received from manure sales today</p>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Notes */}
           <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
