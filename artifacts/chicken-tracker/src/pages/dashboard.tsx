@@ -119,7 +119,11 @@ export default function Dashboard() {
           value={formatUGX(data.netProfit)} 
           icon={TrendingUp} 
           trend={data.netProfit >= 0 ? "positive" : "negative"}
-          subtitle="Total balance to date"
+          subtitle={
+            (data.totalActualEggs ?? 0) > 0
+              ? `${formatUGX(Math.round(data.netProfit / data.totalActualEggs))} / egg · Total balance`
+              : "Total balance to date"
+          }
         />
         <MetricCard 
           title="Total Expenses" 
