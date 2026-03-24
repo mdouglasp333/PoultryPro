@@ -624,12 +624,12 @@ function ExpensesTab({
           {categoryData.length === 0 ? (
             <p className="text-muted-foreground text-sm">No data yet.</p>
           ) : (
-            <div className="h-40">
+            <div style={{ height: Math.max(160, categoryData.length * 36) }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={categoryData} layout="vertical" barSize={10}>
+                <BarChart data={categoryData} layout="vertical" barSize={14} margin={{ top: 0, right: 8, bottom: 0, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="hsl(var(--border))" />
                   <XAxis type="number" axisLine={false} tickLine={false} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
-                  <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "hsl(var(--foreground))", fontSize: 11 }} width={100} />
+                  <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "hsl(var(--foreground))", fontSize: 11 }} width={120} />
                   <Tooltip formatter={(v: number) => ugx(v)} contentStyle={{ borderRadius: "8px", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.1)" }} />
                   <Bar dataKey="value" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
                 </BarChart>

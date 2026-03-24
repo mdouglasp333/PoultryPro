@@ -11,7 +11,7 @@ import { format } from "date-fns";
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
 const CATEGORIES = [
-  "Vaccinations", "Transport", "Labor", "Utilities", "Water", "Electricity",
+  "Vaccinations", "Dewormers", "Transport", "Labor", "Utilities", "Water", "Electricity",
   "Disinfectants", "Vitamins", "Other", "Galdus Layer", "KBC 30/35", "KLC 5",
   "Maize Broken", "Maize Bran", "Soya Cake", "Sunflower Cake", "Limestone/Shells",
 ];
