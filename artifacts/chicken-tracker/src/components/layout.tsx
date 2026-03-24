@@ -7,7 +7,6 @@ import {
   TestTube, 
   Egg, 
   Settings,
-  Tractor,
   FileBarChart2,
   Users,
   LogOut,
@@ -23,6 +22,8 @@ import {
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useAuth } from "@/lib/auth";
+
+const chickenIcon = `${import.meta.env.BASE_URL}images/chicken-icon.png`;
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -118,8 +119,8 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="h-16 flex items-center px-6 border-b border-border gap-3 flex-shrink-0">
-        <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center shadow-inner shadow-black/20">
-          <Tractor className="w-5 h-5 text-primary-foreground" />
+        <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 overflow-hidden flex-shrink-0 shadow-sm">
+          <img src={chickenIcon} alt="Layer hen" className="w-full h-full object-cover object-top" />
         </div>
         <span className="font-display font-bold text-base text-foreground tracking-tight leading-tight">
           STEPHENS<br />POULTRY FARM
@@ -227,8 +228,8 @@ export function Layout({ children }: { children: ReactNode }) {
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 flex-1 min-w-0">
-            <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center flex-shrink-0">
-              <Tractor className="w-3.5 h-3.5 text-primary-foreground" />
+            <div className="w-7 h-7 rounded-md bg-primary/10 border border-primary/20 overflow-hidden flex-shrink-0">
+              <img src={chickenIcon} alt="Layer hen" className="w-full h-full object-cover object-top" />
             </div>
             <span className="font-display font-bold text-sm text-foreground tracking-tight truncate">
               STEPHENS POULTRY FARM

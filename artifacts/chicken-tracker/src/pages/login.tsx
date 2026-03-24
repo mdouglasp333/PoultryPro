@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { Bird, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
+const chickenIcon = `${import.meta.env.BASE_URL}images/chicken-icon.png`;
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -28,8 +29,8 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         {/* Logo / Header */}
         <div className="text-center mb-8">
-          <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/30">
-            <Bird className="w-9 h-9 text-primary-foreground" />
+          <div className="w-20 h-20 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/20 overflow-hidden">
+            <img src={chickenIcon} alt="Layer hen" className="w-full h-full object-cover object-top" />
           </div>
           <h1 className="text-2xl font-display font-bold text-foreground">STEPHENS POULTRY FARM</h1>
           <p className="text-muted-foreground text-sm mt-1">Farm Management System</p>
