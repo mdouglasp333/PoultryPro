@@ -77,7 +77,7 @@ export const GetDailyRecordsResponseItem = zod.object({
   birdsCulledSold: zod.number().optional(),
   cullRevenueUgx: zod.number().optional(),
   deadBirdsToday: zod.number().optional(),
-  notes: zod.string().optional(),
+  notes: zod.string().nullable().optional(),
 });
 export const GetDailyRecordsResponse = zod.array(GetDailyRecordsResponseItem);
 
@@ -313,6 +313,9 @@ export const GetSummaryResponse = zod.object({
   currentFeedPhase: zod.string().optional(),
   dailyFeedRequirementKg: zod.number().optional(),
   projectedEggsPerDay: zod.number().optional(),
+  marketPricePerTray: zod.number().optional(),
+  profitMarginPct: zod.number().optional(),
+  marketVsSuggestedDiff: zod.number().optional(),
 });
 
 /**

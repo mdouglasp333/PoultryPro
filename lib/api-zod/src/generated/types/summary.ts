@@ -26,4 +26,7 @@ export interface Summary {
   currentFeedPhase?: string;
   dailyFeedRequirementKg?: number;
   projectedEggsPerDay?: number;
+  marketPricePerTray?: number;
+  profitMarginPct?: number;
+  marketVsSuggestedDiff?: number;
 }

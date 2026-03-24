@@ -172,6 +172,9 @@ router.get("/summary", async (_req, res): Promise<void> => {
   const suggestedPricePerTray = suggestedPricePerEgg * 30;
   const breakEvenPricePerTray = costPerEgg * 30;
 
+  const marketPricePerTray = flock?.avgMarketEggPriceTray ?? 12000;
+  const marketVsSuggestedDiff = marketPricePerTray - suggestedPricePerTray;
+
   res.json(
     GetSummaryResponse.parse({
       totalFeedCost,
@@ -193,6 +196,9 @@ router.get("/summary", async (_req, res): Promise<void> => {
       currentFeedPhase,
       dailyFeedRequirementKg,
       projectedEggsPerDay,
+      marketPricePerTray,
+      profitMarginPct,
+      marketVsSuggestedDiff,
     })
   );
 });
