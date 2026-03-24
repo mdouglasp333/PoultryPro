@@ -11,7 +11,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Save, ChevronLeft, ChevronRight, Flame, Zap, Lock } from "lucide-react";
+import { Save, ChevronLeft, ChevronRight, Flame, Zap, History } from "lucide-react";
 import { format, addDays, subDays, parseISO } from "date-fns";
 
 const recordSchema = z.object({
@@ -62,11 +62,6 @@ const PHASE_KEYS: Record<string, string> = {
   "Layer 2": "layer2",
 };
 
-const inputCls = (locked: boolean) =>
-  `w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-colors ${
-    locked ? "bg-muted/50 text-muted-foreground cursor-not-allowed" : "bg-background"
-  }`;
-
 export default function DailyRecords() {
   const today = new Date().toISOString().split("T")[0];
   const [selectedDate, setSelectedDate] = useState(today);
@@ -78,8 +73,9 @@ export default function DailyRecords() {
   const createMutation = useCreateDailyRecord();
   const queryClient = useQueryClient();
 
-  const pricePerEgg = (flock?.avgMarketEggPriceTray ?? 12000) / 30;
-  const pricePerBird = flock?.expectedSalePriceSpentHen ?? 12000;
+  // Current prices from flock settings
+  const currentPricePerEgg = (flock?.avgMarketEggPriceTray ?? 12000) / 30;
+  const currentPricePerBird = flock?.expectedSalePriceSpentHen ?? 12000;
 
   const calcFeedCost = (date: string, feedKg: number): number => {
     if (!formulation?.ingredients || !summary?.flockAgeWeeks) return 0;
@@ -101,6 +97,32 @@ export default function DailyRecords() {
   };
 
   const existing = records?.find((r) => r.date === selectedDate);
+  const isPastDate = selectedDate < today;
+
+  // Derive the price that was actually used when this record was last saved.
+  // If the record has both quantity and revenue stored, back-calculate the unit price.
+  // Otherwise fall back to the current setting.
+  const effectivePricePerEgg: number = (() => {
+    if (!isPastDate) return currentPricePerEgg;
+    const sold = existing?.eggsSold ?? 0;
+    const rev = existing?.eggRevenueUgx ?? 0;
+    if (sold > 0 && rev > 0) return rev / sold;
+    return currentPricePerEgg;
+  })();
+
+  const effectivePricePerBird: number = (() => {
+    if (!isPastDate) return currentPricePerBird;
+    const culled = existing?.birdsCulledSold ?? 0;
+    const rev = existing?.cullRevenueUgx ?? 0;
+    if (culled > 0 && rev > 0) return rev / culled;
+    return currentPricePerBird;
+  })();
+
+  const usingHistoricalPrices =
+    isPastDate &&
+    existing != null &&
+    (effectivePricePerEgg !== currentPricePerEgg ||
+      effectivePricePerBird !== currentPricePerBird);
 
   const form = useForm<RecordFormValues>({
     resolver: zodResolver(recordSchema),
@@ -111,45 +133,43 @@ export default function DailyRecords() {
     if (existing) {
       const culled = existing.birdsCulledSold ?? 0;
       const sold = existing.eggsSold ?? 0;
-      const isEditableRecord = existing.date === today;
       form.reset({
         date: existing.date,
         feedConsumedKg: existing.feedConsumedKg ?? 0,
         eggsCollected: existing.eggsCollected ?? 0,
         eggsSold: sold,
-        // Recompute revenue from quantities so the field always matches reality
-        eggRevenueUgx: isEditableRecord
-          ? Math.round(sold * pricePerEgg)
-          : (existing.eggRevenueUgx ?? 0),
+        // For today: recompute from quantities × current price so stale data is corrected.
+        // For past records: load the stored revenue as-is (historical value is preserved).
+        eggRevenueUgx: isPastDate
+          ? (existing.eggRevenueUgx ?? 0)
+          : Math.round(sold * currentPricePerEgg),
         birdsCulledSold: culled,
-        cullRevenueUgx: isEditableRecord
-          ? Math.round(culled * pricePerBird)
-          : (existing.cullRevenueUgx ?? 0),
+        cullRevenueUgx: isPastDate
+          ? (existing.cullRevenueUgx ?? 0)
+          : Math.round(culled * currentPricePerBird),
         deadBirdsToday: existing.deadBirdsToday ?? 0,
         notes: existing.notes ?? "",
       });
     } else {
       form.reset(emptyValues(selectedDate));
     }
-  }, [selectedDate, existing?.id, pricePerEgg, pricePerBird]);
+  }, [selectedDate, existing?.id]);
 
   const eggsSoldVal = form.watch("eggsSold");
   const birdsCulledVal = form.watch("birdsCulledSold");
   const feedKgWatched = form.watch("feedConsumedKg");
 
+  // Auto-calc egg revenue using the effective (historical or current) price
   useEffect(() => {
-    if (!isLocked) {
-      const sold = Number(eggsSoldVal) || 0;
-      form.setValue("eggRevenueUgx", Math.round(sold * pricePerEgg), { shouldDirty: true });
-    }
-  }, [eggsSoldVal, pricePerEgg]);
+    const sold = Number(eggsSoldVal) || 0;
+    form.setValue("eggRevenueUgx", Math.round(sold * effectivePricePerEgg), { shouldDirty: true });
+  }, [eggsSoldVal, effectivePricePerEgg]);
 
+  // Auto-calc cull revenue using the effective (historical or current) price
   useEffect(() => {
-    if (!isLocked) {
-      const culled = Number(birdsCulledVal) || 0;
-      form.setValue("cullRevenueUgx", Math.round(culled * pricePerBird), { shouldDirty: true });
-    }
-  }, [birdsCulledVal, pricePerBird]);
+    const culled = Number(birdsCulledVal) || 0;
+    form.setValue("cullRevenueUgx", Math.round(culled * effectivePricePerBird), { shouldDirty: true });
+  }, [birdsCulledVal, effectivePricePerBird]);
 
   const estimatedFeedCost = calcFeedCost(selectedDate, Number(feedKgWatched) || 0);
 
@@ -166,11 +186,9 @@ export default function DailyRecords() {
 
   const isToday = selectedDate === today;
   const isFuture = selectedDate > today;
-  const isLocked = !isToday; // Any date other than today is locked
   const displayDate = format(parseISO(selectedDate), "EEEE, MMMM d, yyyy");
 
   const onSubmit = (data: RecordFormValues) => {
-    if (isLocked) return;
     createMutation.mutate(
       { data },
       {
@@ -189,7 +207,9 @@ export default function DailyRecords() {
       <div className="mb-8">
         <h1 className="text-3xl font-display font-bold text-foreground">Daily Records</h1>
         <p className="text-muted-foreground mt-1">
-          {isLocked ? "Viewing a past record. Only today's record can be edited." : "Enter or update data for today."}
+          {isPastDate
+            ? "Editing a past record — revenue auto-calculates using the prices from that day."
+            : "Enter or update data for today."}
         </p>
       </div>
 
@@ -203,8 +223,8 @@ export default function DailyRecords() {
             <div className="text-center">
               <p className="font-display font-bold text-lg text-foreground">{displayDate}</p>
               <div className="flex gap-1 justify-center mt-0.5 flex-wrap">
-                {isToday && <span className="text-xs font-medium bg-primary/10 text-primary px-2 py-0.5 rounded-full">Today · Editable</span>}
-                {isLocked && <span className="text-xs font-medium bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full flex items-center gap-1"><Lock className="w-2.5 h-2.5" /> Locked</span>}
+                {isToday && <span className="text-xs font-medium bg-primary/10 text-primary px-2 py-0.5 rounded-full">Today</span>}
+                {isPastDate && <span className="text-xs font-medium bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full flex items-center gap-1"><History className="w-2.5 h-2.5" /> Past record</span>}
                 {existing && <span className="text-xs font-medium bg-green-500/10 text-green-600 px-2 py-0.5 rounded-full">Record exists</span>}
               </div>
             </div>
@@ -221,21 +241,23 @@ export default function DailyRecords() {
           </button>
         </div>
 
-        {/* Lock banner */}
-        {isLocked && (
-          <div className="flex items-start gap-3 bg-slate-50 border border-slate-200 rounded-2xl px-5 py-4 mb-5">
-            <Lock className="w-5 h-5 text-slate-400 mt-0.5 flex-shrink-0" />
+        {/* Historical prices notice */}
+        {usingHistoricalPrices && (
+          <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-2xl px-5 py-4 mb-5">
+            <History className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
             <div>
-              <p className="text-sm font-semibold text-slate-600">Record locked</p>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Records from previous days are frozen and cannot be changed. Navigate to today to edit the current day's data.
+              <p className="text-sm font-semibold text-amber-700">Using historical prices</p>
+              <p className="text-xs text-amber-600 mt-0.5">
+                Revenue auto-calculates at the prices recorded on this date
+                {effectivePricePerEgg !== currentPricePerEgg
+                  ? ` (egg: UGX ${Math.round(effectivePricePerEgg).toLocaleString()}/egg`
+                  : ""}
+                {effectivePricePerBird !== currentPricePerBird
+                  ? `${effectivePricePerEgg !== currentPricePerEgg ? ", " : " ("}cull: UGX ${Math.round(effectivePricePerBird).toLocaleString()}/bird`
+                  : ""}
+                {(effectivePricePerEgg !== currentPricePerEgg || effectivePricePerBird !== currentPricePerBird) ? ")" : ""}.
+                Current prices differ.
               </p>
-              <button
-                onClick={() => setSelectedDate(today)}
-                className="mt-2 text-xs font-semibold text-primary hover:underline"
-              >
-                → Go to today's record
-              </button>
             </div>
           </div>
         )}
@@ -243,20 +265,16 @@ export default function DailyRecords() {
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
 
           {/* Feed */}
-          <div className={`bg-card border rounded-2xl p-6 shadow-sm ${isLocked ? "border-slate-200 opacity-80" : "border-border"}`}>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Feed</h2>
-              {isLocked && <Lock className="w-3.5 h-3.5 text-slate-400" />}
-            </div>
+          <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Feed</h2>
             <div>
               <label className="block text-sm font-medium mb-2">Feed Consumed (kg)</label>
               <input
                 type="number" step="0.1" min="0"
-                disabled={isLocked}
                 {...form.register("feedConsumedKg")}
-                className={inputCls(isLocked)}
+                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
               />
-              {!isLocked && estimatedFeedCost > 0 && (
+              {estimatedFeedCost > 0 && (
                 <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
                   <Flame className="w-4 h-4 text-amber-500 flex-shrink-0" />
                   <p className="text-sm text-amber-800">
@@ -269,141 +287,121 @@ export default function DailyRecords() {
           </div>
 
           {/* Eggs */}
-          <div className={`bg-card border rounded-2xl p-6 shadow-sm ${isLocked ? "border-slate-200 opacity-80" : "border-border"}`}>
+          <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Egg Collection & Sales</h2>
-              <div className="flex items-center gap-2">
-                {!isLocked && (
-                  <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
-                    Price: UGX {Math.round(pricePerEgg).toLocaleString()}/egg · UGX {(flock?.avgMarketEggPriceTray ?? 12000).toLocaleString()}/tray
-                  </span>
-                )}
-                {isLocked && <Lock className="w-3.5 h-3.5 text-slate-400" />}
-              </div>
+              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
+                {isPastDate && usingHistoricalPrices && effectivePricePerEgg !== currentPricePerEgg
+                  ? <span className="text-amber-600 font-medium">Historical: UGX {Math.round(effectivePricePerEgg).toLocaleString()}/egg</span>
+                  : <>Price: UGX {Math.round(currentPricePerEgg).toLocaleString()}/egg · UGX {(flock?.avgMarketEggPriceTray ?? 12000).toLocaleString()}/tray</>
+                }
+              </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-sm font-medium mb-2">Eggs Collected</label>
                 <input
                   type="number" min="0"
-                  disabled={isLocked}
                   {...form.register("eggsCollected")}
-                  className={inputCls(isLocked)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-2">Eggs Sold</label>
                 <input
                   type="number" min="0"
-                  disabled={isLocked}
                   {...form.register("eggsSold")}
-                  className={inputCls(isLocked)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-2 flex items-center gap-1">
                   Revenue (UGX)
-                  {!isLocked && <Zap className="w-3.5 h-3.5 text-primary inline" />}
+                  <Zap className="w-3.5 h-3.5 text-primary inline" />
                 </label>
                 <input
                   type="number" min="0"
-                  disabled={isLocked}
                   {...form.register("eggRevenueUgx")}
-                  className={`w-full px-4 py-2.5 rounded-xl border focus:ring-2 focus:ring-primary/20 outline-none font-medium transition-colors ${
-                    isLocked ? "border-slate-200 bg-muted/50 text-muted-foreground cursor-not-allowed" : "border-primary/30 bg-primary/5"
-                  }`}
+                  className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
                 />
-                {!isLocked && Number(eggsSoldVal) > 0 && (
-                  <p className="text-xs text-primary mt-1">Auto: {Number(eggsSoldVal)} × UGX {Math.round(pricePerEgg).toLocaleString()}</p>
+                {Number(eggsSoldVal) > 0 && (
+                  <p className="text-xs text-primary mt-1">
+                    Auto: {Number(eggsSoldVal)} × UGX {Math.round(effectivePricePerEgg).toLocaleString()}
+                  </p>
                 )}
               </div>
             </div>
           </div>
 
           {/* Mortality & Culling */}
-          <div className={`bg-card border rounded-2xl p-6 shadow-sm ${isLocked ? "border-slate-200 opacity-80" : "border-destructive/20"}`}>
+          <div className="bg-card border border-destructive/20 rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
-              <h2 className={`text-sm font-semibold uppercase tracking-wider ${isLocked ? "text-muted-foreground" : "text-destructive/70"}`}>Mortality & Culling</h2>
-              <div className="flex items-center gap-2">
-                {!isLocked && (
-                  <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
-                    Cull price: UGX {pricePerBird.toLocaleString()}/bird
-                  </span>
-                )}
-                {isLocked && <Lock className="w-3.5 h-3.5 text-slate-400" />}
-              </div>
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-destructive/70">Mortality & Culling</h2>
+              <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
+                {isPastDate && usingHistoricalPrices && effectivePricePerBird !== currentPricePerBird
+                  ? <span className="text-amber-600 font-medium">Historical: UGX {Math.round(effectivePricePerBird).toLocaleString()}/bird</span>
+                  : <>Cull price: UGX {currentPricePerBird.toLocaleString()}/bird</>
+                }
+              </span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className={`block text-sm font-medium mb-2 ${isLocked ? "" : "text-destructive"}`}>Dead Birds Today</label>
+                <label className="block text-sm font-medium mb-2 text-destructive">Dead Birds Today</label>
                 <input
                   type="number" min="0"
-                  disabled={isLocked}
                   {...form.register("deadBirdsToday")}
-                  className={isLocked ? inputCls(true) : "w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"}
+                  className="w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-2">Birds Culled/Sold</label>
                 <input
                   type="number" min="0"
-                  disabled={isLocked}
                   {...form.register("birdsCulledSold")}
-                  className={inputCls(isLocked)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-2 flex items-center gap-1">
                   Cull Revenue (UGX)
-                  {!isLocked && <Zap className="w-3.5 h-3.5 text-primary inline" />}
+                  <Zap className="w-3.5 h-3.5 text-primary inline" />
                 </label>
                 <input
                   type="number" min="0"
-                  disabled={isLocked}
                   {...form.register("cullRevenueUgx")}
-                  className={`w-full px-4 py-2.5 rounded-xl border focus:ring-2 focus:ring-primary/20 outline-none font-medium transition-colors ${
-                    isLocked ? "border-slate-200 bg-muted/50 text-muted-foreground cursor-not-allowed" : "border-primary/30 bg-primary/5"
-                  }`}
+                  className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
                 />
-                {!isLocked && Number(birdsCulledVal) > 0 && (
-                  <p className="text-xs text-primary mt-1">Auto: {Number(birdsCulledVal)} × UGX {pricePerBird.toLocaleString()}</p>
+                {Number(birdsCulledVal) > 0 && (
+                  <p className="text-xs text-primary mt-1">
+                    Auto: {Number(birdsCulledVal)} × UGX {Math.round(effectivePricePerBird).toLocaleString()}
+                  </p>
                 )}
               </div>
             </div>
           </div>
 
           {/* Notes */}
-          <div className={`bg-card border rounded-2xl p-6 shadow-sm ${isLocked ? "border-slate-200 opacity-80" : "border-border"}`}>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Notes</h2>
-              {isLocked && <Lock className="w-3.5 h-3.5 text-slate-400" />}
-            </div>
+          <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Notes</h2>
             <textarea
-              disabled={isLocked}
               {...form.register("notes")}
               placeholder="Observations, health issues, weather, etc."
-              className={`w-full px-4 py-2.5 rounded-xl border outline-none min-h-[90px] resize-none transition-colors ${
-                isLocked
-                  ? "border-slate-200 bg-muted/50 text-muted-foreground cursor-not-allowed"
-                  : "border-border focus:ring-2 focus:ring-primary/20 focus:border-primary bg-background"
-              }`}
+              className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background min-h-[90px] resize-none"
             />
           </div>
 
           {/* Save */}
-          {!isLocked && (
-            <div className="flex items-center justify-end gap-3 pt-2">
-              {saved && <span className="text-sm text-green-600 font-medium">✓ Record saved successfully</span>}
-              <button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="flex items-center gap-2 px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:translate-y-0"
-              >
-                <Save className="w-4 h-4" />
-                {createMutation.isPending ? "Saving..." : existing ? "Update Record" : "Save Record"}
-              </button>
-            </div>
-          )}
+          <div className="flex items-center justify-end gap-3 pt-2">
+            {saved && <span className="text-sm text-green-600 font-medium">✓ Record saved successfully</span>}
+            <button
+              type="submit"
+              disabled={createMutation.isPending}
+              className="flex items-center gap-2 px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:translate-y-0"
+            >
+              <Save className="w-4 h-4" />
+              {createMutation.isPending ? "Saving..." : existing ? "Update Record" : "Save Record"}
+            </button>
+          </div>
         </form>
       </div>
     </Layout>
