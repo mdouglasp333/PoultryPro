@@ -42,7 +42,7 @@ export default function Dashboard() {
   const data = summary || {
     totalFeedCost: 0, totalOtherExpenses: 0, totalExpenses: 0,
     totalProjectedEggs: 0, totalActualEggs: 0, totalEggRevenue: 0,
-    totalCullRevenue: 0, totalRevenue: 0, netProfit: 0,
+    totalCullRevenue: 0, totalPooRevenue: 0, totalRevenue: 0, netProfit: 0,
     costPerEgg: 0, suggestedPricePerEgg: 0, suggestedPricePerTray: 0,
     breakEvenPricePerTray: 0, mortalityRate: 0, currentLiveBirds: 0,
     flockAgeWeeks: 0, currentFeedPhase: "Pre Starter", dailyFeedRequirementKg: 0,
@@ -112,7 +112,7 @@ export default function Dashboard() {
           value={formatUGX(data.totalRevenue)}
           icon={CircleDollarSign}
           trend="positive"
-          subtitle={`Eggs: ${formatUGX(data.totalEggRevenue)} · Cull: ${formatUGX(data.totalCullRevenue)}`}
+          subtitle={`Eggs: ${formatUGX(data.totalEggRevenue)} · Cull: ${formatUGX(data.totalCullRevenue)} · Manure: ${formatUGX(data.totalPooRevenue ?? 0)}`}
         />
         <MetricCard 
           title="Net Profit" 

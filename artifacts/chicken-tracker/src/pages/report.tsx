@@ -276,6 +276,7 @@ function DailyTab({
       eggRevenueUgx: row.eggRevenueUgx ?? 0,
       birdsCulledSold: row.birdsCulledSold ?? 0,
       cullRevenueUgx: row.cullRevenueUgx ?? 0,
+      pooRevenueUgx: row.pooRevenueUgx ?? 0,
       deadBirdsToday: row.deadBirdsToday ?? 0,
       notes: row.notes ?? "",
     });
@@ -296,6 +297,7 @@ function DailyTab({
           eggRevenueUgx: Number(editDraft.eggRevenueUgx),
           birdsCulledSold: Number(editDraft.birdsCulledSold),
           cullRevenueUgx: Number(editDraft.cullRevenueUgx),
+          pooRevenueUgx: Number(editDraft.pooRevenueUgx),
           deadBirdsToday: Number(editDraft.deadBirdsToday),
           notes: String(editDraft.notes),
         },
@@ -348,7 +350,7 @@ function DailyTab({
 
   const totalFeed = records.reduce((s, r) => s + (r.feedConsumedKg ?? 0), 0);
   const totalEggs = records.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
-  const totalRevenue = records.reduce((s, r) => s + (r.eggRevenueUgx ?? 0) + (r.cullRevenueUgx ?? 0), 0);
+  const totalRevenue = records.reduce((s, r) => s + (r.eggRevenueUgx ?? 0) + (r.cullRevenueUgx ?? 0) + (r.pooRevenueUgx ?? 0), 0);
   const totalDead = records.reduce((s, r) => s + (r.deadBirdsToday ?? 0), 0);
   const totalFeedCost = records.reduce((s, r) => s + feedCostForRecord(r.date, r.feedConsumedKg ?? 0), 0);
 
@@ -444,7 +446,7 @@ function DailyTab({
           <table className="w-full text-sm">
             <thead>
               <tr>
-                {["Date", "Feed (kg)", "Feed Cost", "Collected", "Sold", "Egg Rev.", "Culled", "Cull Rev.", "Deaths", "Notes", ""].map((h) => (
+                {["Date", "Feed (kg)", "Feed Cost", "Collected", "Sold", "Egg Rev.", "Culled", "Cull Rev.", "Manure Rev.", "Deaths", "Notes", ""].map((h) => (
                   <th key={h} className="px-3 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -478,6 +480,7 @@ function DailyTab({
                       <td className="px-2 py-2 w-24">{inlineInput("eggRevenueUgx")}</td>
                       <td className="px-2 py-2 w-20">{inlineInput("birdsCulledSold")}</td>
                       <td className="px-2 py-2 w-24">{inlineInput("cullRevenueUgx")}</td>
+                      <td className="px-2 py-2 w-24">{inlineInput("pooRevenueUgx")}</td>
                       <td className="px-2 py-2 w-20">{inlineInput("deadBirdsToday")}</td>
                       <td className="px-2 py-2">
                         <input
@@ -545,6 +548,9 @@ function DailyTab({
                     <td className="px-3 py-3 tabular-nums">{row.birdsCulledSold ?? 0}</td>
                     <td className="px-3 py-3 tabular-nums text-primary font-medium">
                       {(row.cullRevenueUgx ?? 0) > 0 ? ugx(row.cullRevenueUgx) : "—"}
+                    </td>
+                    <td className="px-3 py-3 tabular-nums text-primary font-medium">
+                      {(row.pooRevenueUgx ?? 0) > 0 ? ugx(row.pooRevenueUgx) : "—"}
                     </td>
                     <td className="px-3 py-3 text-center">
                       {(row.deadBirdsToday ?? 0) > 0 ? (
@@ -883,6 +889,10 @@ function FinancialTab({
             <tr className="hover:bg-muted/20">
               <td className="px-5 py-3 font-medium">Cull Revenue</td>
               <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(s.totalCullRevenue)}</td>
+            </tr>
+            <tr className="hover:bg-muted/20">
+              <td className="px-5 py-3 font-medium">Manure Revenue</td>
+              <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(s.totalPooRevenue ?? 0)}</td>
             </tr>
             <tr className="bg-muted/30 font-bold">
               <td className="px-5 py-3">Net Profit / Loss</td>

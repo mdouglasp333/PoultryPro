@@ -24,6 +24,7 @@ const recordSchema = z.object({
   eggRevenueUgx: z.coerce.number().min(0).default(0),
   birdsCulledSold: z.coerce.number().min(0).default(0),
   cullRevenueUgx: z.coerce.number().min(0).default(0),
+  pooRevenueUgx: z.coerce.number().min(0).default(0),
   deadBirdsToday: z.coerce.number().min(0).default(0),
   notes: z.string().optional(),
 });
@@ -38,6 +39,7 @@ const emptyValues = (date: string): RecordFormValues => ({
   eggRevenueUgx: 0,
   birdsCulledSold: 0,
   cullRevenueUgx: 0,
+  pooRevenueUgx: 0,
   deadBirdsToday: 0,
   notes: "",
 });
@@ -149,6 +151,7 @@ export default function DailyRecords() {
         cullRevenueUgx: isPastDate
           ? (existing.cullRevenueUgx ?? 0)
           : Math.round(culled * currentPricePerBird),
+        pooRevenueUgx: existing.pooRevenueUgx ?? 0,
         deadBirdsToday: existing.deadBirdsToday ?? 0,
         notes: existing.notes ?? "",
       });
@@ -423,6 +426,23 @@ export default function DailyRecords() {
                   </p>
                 )}
               </div>
+            </div>
+          </div>
+
+          {/* Manure Revenue */}
+          <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Manure (Chicken Poo)</h2>
+            <div>
+              <label className="block text-sm font-medium mb-2 flex items-center gap-1">
+                Manure Revenue (UGX)
+              </label>
+              <input
+                type="number" min="0"
+                {...form.register("pooRevenueUgx")}
+                className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
+                placeholder="0"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Enter amount received from manure sales today</p>
             </div>
           </div>
 

@@ -47,6 +47,7 @@ export interface DailyRecord {
   eggRevenueUgx?: number;
   birdsCulledSold?: number;
   cullRevenueUgx?: number;
+  pooRevenueUgx?: number;
   deadBirdsToday?: number;
   feedCostUgx?: number | null;
   snapshotEggPricePerEgg?: number | null;
@@ -63,6 +64,7 @@ export interface DailyRecordInput {
   eggRevenueUgx?: number;
   birdsCulledSold?: number;
   cullRevenueUgx?: number;
+  pooRevenueUgx?: number;
   deadBirdsToday?: number;
   notes?: string;
 }
@@ -123,6 +125,7 @@ export interface Summary {
   totalActualEggs: number;
   totalEggRevenue: number;
   totalCullRevenue: number;
+  totalPooRevenue: number;
   totalRevenue: number;
   netProfit: number;
   costPerEgg?: number;
