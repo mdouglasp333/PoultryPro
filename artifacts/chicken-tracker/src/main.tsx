@@ -8,6 +8,6 @@ const splash = document.getElementById("splash");
 if (splash) {
   setTimeout(() => {
     splash.classList.add("hide");
-    setTimeout(() => splash.remove(), 600);
-  }, 900);
+    setTimeout(() => splash.remove(), 650);
+  }, 5000);
 }
