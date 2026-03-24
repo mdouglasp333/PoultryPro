@@ -108,24 +108,25 @@ export default function Dashboard() {
 
       {/* Today at a Glance */}
       {(() => {
-        // Expected bird weight (g) by week for layer hens (Lohmann/ISA Brown standard targets)
-        const weightTargets: [number, number][] = [
-          [0, 40], [1, 120], [2, 180], [3, 260], [4, 340], [5, 450],
-          [6, 570], [7, 680], [8, 800], [10, 1030], [12, 1200],
-          [14, 1350], [16, 1450], [18, 1550], [20, 1600], [24, 1720],
-          [28, 1750], [32, 1780], [80, 1800],
-        ];
+        // Expected bird weight (g) by week — exact values from Excel Feed Calculator sheet
+        const weightByWeek: Record<number, number> = {
+          0:60.5,1:60.5,2:120,3:175,4:245,5:341,6:440,7:541,8:630,9:720,
+          10:810,11:901,12:1000,13:1095,14:1181,15:1265,16:1350,17:1425,
+          18:1475,19:1535,20:1605,21:1660,22:1715,23:1745,24:1765,25:1780,
+          26:1795,27:1805,28:1815,29:1825,30:1835,31:1845,32:1850,33:1858,
+          34:1860,35:1863,36:1870,37:1870,38:1873,39:1873,40:1875,41:1880,
+          42:1883,43:1883,44:1883,45:1885,46:1890,47:1890,48:1890,49:1890,
+          50:1890,51:1895,52:1900,53:1900,54:1900,55:1905,56:1905,57:1910,
+          58:1910,59:1910,60:1915,61:1915,62:1915,63:1915,64:1915,65:1915,
+          66:1925,67:1925,68:1925,69:1925,70:1925,71:1930,72:1930,73:1930,
+          74:1935,75:1935,76:1940,77:1940,78:1940,79:1940,80:1940,
+        };
         const weeks = data.flockAgeWeeks || 0;
-        let birdWeight = 0;
-        for (let i = 0; i < weightTargets.length - 1; i++) {
-          const [w0, g0] = weightTargets[i];
-          const [w1, g1] = weightTargets[i + 1];
-          if (weeks >= w0 && weeks <= w1) {
-            const t = (weeks - w0) / (w1 - w0);
-            birdWeight = Math.round(g0 + t * (g1 - g0));
-            break;
-          }
-        }
+        const wFloor = Math.floor(weeks);
+        const wCeil = Math.min(wFloor + 1, 80);
+        const g0 = weightByWeek[wFloor] ?? weightByWeek[80];
+        const g1 = weightByWeek[wCeil] ?? g0;
+        const birdWeight = Math.round(g0 + (weeks - wFloor) * (g1 - g0));
 
         const glanceStats = [
           {
