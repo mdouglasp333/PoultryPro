@@ -209,11 +209,11 @@ export default function DailyRecords() {
     : calcFeedCost(selectedDate, feedKgNum);
 
   const goToPrev = () => {
-    setSelectedDate(subDays(parseISO(selectedDate), 1).toISOString().split("T")[0]);
+    setSelectedDate(format(subDays(parseISO(selectedDate), 1), "yyyy-MM-dd"));
   };
 
   const goToNext = () => {
-    const next = addDays(parseISO(selectedDate), 1).toISOString().split("T")[0];
+    const next = format(addDays(parseISO(selectedDate), 1), "yyyy-MM-dd");
     if (next <= today) setSelectedDate(next);
   };
 
