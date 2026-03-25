@@ -94,16 +94,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Keep offline cache fresh — preserve any stored password hash
         const existing = loadCache();
         saveCache(data, existing?.passwordHash ?? "");
-      } else {
+      } else if (res.status === 401 || res.status === 403) {
+        // Server explicitly rejected the session — don't restore from cache
         setUser(null);
+      } else {
+        // 503 from service worker (offline) or other network-level error
+        // fall back to cached session
+        const cache = loadCache();
+        setUser(cache ? cache.user : null);
       }
     } catch {
       const cache = loadCache();
-      if (cache) {
-        setUser(cache.user);
-      } else {
-        setUser(null);
-      }
+      setUser(cache ? cache.user : null);
     } finally {
       setIsLoading(false);
     }
@@ -141,16 +143,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: "POST",
         body: JSON.stringify({ username, password }),
       });
-      if (!res.ok) {
+      if (res.ok) {
+        const data: AuthUser = await res.json();
+        const hash = await hashPassword(password);
+        saveCache(data, hash);
+        setUser(data);
+      } else if (res.status === 401 || res.status === 403 || res.status === 400) {
+        // Real auth rejection from server
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Login failed");
+        throw new Error(err.error || "Incorrect username or password.");
+      } else {
+        // 503 from service worker (offline) or other network error — try offline
+        return verifyOffline(username, password);
       }
-      const data: AuthUser = await res.json();
-      const hash = await hashPassword(password);
-      saveCache(data, hash);
-      setUser(data);
     } catch (err: any) {
-      // Network error (server unreachable even though navigator.onLine is true)
+      // TypeError = network completely unreachable (no service worker catch)
       if (err instanceof TypeError || err?.name === "TypeError") {
         return verifyOffline(username, password);
       }
