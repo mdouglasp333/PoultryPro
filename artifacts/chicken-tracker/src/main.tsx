@@ -1,6 +1,12 @@
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
+import { getStoredToken } from "./lib/auth";
+
+// Wire the persisted Bearer token to every API client call.
+// This makes all mutations work even when the session cookie has expired.
+setAuthTokenGetter(getStoredToken);
 
 createRoot(document.getElementById("root")!).render(<App />);
 
