@@ -24,6 +24,7 @@ import {
   WifiOff,
   RefreshCw,
   CloudUpload,
+  AlertTriangle,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -119,7 +120,7 @@ function FlockSwitcher() {
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user, logout, canAdmin, isSuperAdmin } = useAuth();
-  const { isOnline, pendingCount, isSyncing, lastSyncedAt, syncNow } = useOffline();
+  const { isOnline, pendingCount, isSyncing, lastSyncedAt, failedCount, discardFailed, syncNow } = useOffline();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [pwModalOpen, setPwModalOpen] = useState(false);
@@ -371,7 +372,28 @@ export function Layout({ children }: { children: ReactNode }) {
               <span>Syncing {pendingCount} offline entry{pendingCount !== 1 ? "s" : ""}…</span>
             </div>
           )}
-          {isOnline && !isSyncing && pendingCount > 0 && (
+          {isOnline && !isSyncing && failedCount > 0 && (
+            <div className="flex items-center gap-3 px-4 py-2.5 bg-red-50 border-b border-red-200 text-red-800 text-sm flex-shrink-0 z-10">
+              <AlertTriangle className="w-4 h-4 flex-shrink-0 text-red-600" />
+              <span className="flex-1">
+                {failedCount} {failedCount === 1 ? "entry" : "entries"} failed to sync.
+                {pendingCount - failedCount > 0 && ` ${pendingCount - failedCount} still pending.`}
+              </span>
+              <button
+                onClick={syncNow}
+                className="text-xs font-semibold px-3 py-1 bg-red-200 hover:bg-red-300 rounded-full transition-colors"
+              >
+                Retry
+              </button>
+              <button
+                onClick={discardFailed}
+                className="text-xs font-semibold px-3 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded-full transition-colors"
+              >
+                Discard
+              </button>
+            </div>
+          )}
+          {isOnline && !isSyncing && failedCount === 0 && pendingCount > 0 && (
             <div className="flex items-center gap-3 px-4 py-2.5 bg-orange-50 border-b border-orange-200 text-orange-800 text-sm flex-shrink-0 z-10">
               <CloudUpload className="w-4 h-4 flex-shrink-0 text-orange-600" />
               <span className="flex-1">{pendingCount} entry{pendingCount !== 1 ? "s" : ""} waiting to sync.</span>
@@ -383,7 +405,7 @@ export function Layout({ children }: { children: ReactNode }) {
               </button>
             </div>
           )}
-          {isOnline && !isSyncing && pendingCount === 0 && lastSyncedAt && (
+          {isOnline && !isSyncing && failedCount === 0 && pendingCount === 0 && lastSyncedAt && (
             <div className="flex items-center gap-3 px-4 py-2 bg-green-50 border-b border-green-200 text-green-700 text-xs flex-shrink-0 z-10">
               <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 text-green-600" />
               <span>All entries synced — {lastSyncedAt.toLocaleTimeString()}</span>
