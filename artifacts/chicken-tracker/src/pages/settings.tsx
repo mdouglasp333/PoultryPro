@@ -114,25 +114,6 @@ export default function Settings() {
           </div>
         </div>
 
-        {/* Infrastructure */}
-        <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
-          <h3 className="text-lg font-bold font-display mb-6 border-b border-border/50 pb-2">Structure & Equipment Planner</h3>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            <Field label="Floor Space (m²)">
-              <input type="number" step="0.1" {...form.register("floorSpaceSqm")} className="input-styled" />
-            </Field>
-            <Field label="Feeders">
-              <input type="number" {...form.register("feeders")} className="input-styled" />
-            </Field>
-            <Field label="Drinkers">
-              <input type="number" {...form.register("drinkers")} className="input-styled" />
-            </Field>
-            <Field label="Nest Boxes">
-              <input type="number" {...form.register("nestBoxes")} className="input-styled" />
-            </Field>
-          </div>
-        </div>
-
         <div className="flex justify-end pt-4">
           <button 
             type="submit"
