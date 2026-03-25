@@ -11,6 +11,7 @@ import {
   useCallback, useRef, type ReactNode,
 } from 'react';
 import { enqueue, getAll, remove, type QueuedMutation } from './offline-queue';
+import { getStoredToken } from './auth';
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -26,10 +27,13 @@ interface OfflineContextValue {
 const OfflineContext = createContext<OfflineContextValue | null>(null);
 
 async function replay(item: QueuedMutation): Promise<Response> {
+  const token = await getStoredToken();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
   return fetch(`${BASE}${item.url}`, {
     method:      item.method,
     credentials: 'include',
-    headers:     { 'Content-Type': 'application/json' },
+    headers,
     body:        JSON.stringify(item.body),
   });
 }

@@ -149,7 +149,7 @@ async function hashPassword(password: string): Promise<string> {
 // We keep a module-level ref to the cached token so we don't hit IDB on every request
 let _cachedToken: string | null | undefined = undefined; // undefined = not yet loaded
 
-async function getStoredToken(): Promise<string | null> {
+export async function getStoredToken(): Promise<string | null> {
   if (_cachedToken !== undefined) return _cachedToken;
   const cache = await loadCache();
   _cachedToken = cache?.token ?? null;
