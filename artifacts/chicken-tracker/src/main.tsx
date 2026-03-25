@@ -16,7 +16,7 @@ if (splash) {
   setTimeout(() => {
     splash.classList.add("hide");
     setTimeout(() => splash.remove(), 650);
-  }, 5000);
+  }, 2000);
 }
 
 /* ── Service Worker registration ── */

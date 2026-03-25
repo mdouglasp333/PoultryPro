@@ -22,14 +22,15 @@ protectedRouter.use(requireAuth);
 // Resolve the active flock for the user (populates req.activeFlockId from session)
 protectedRouter.use(resolveActiveFlock);
 
-// 'user' role can only access daily-records (read+write); block everything else for writes,
-// and block expenses entirely (read + write)
+// 'user' role can read+write daily-records and mark vaccinations done;
+// block expenses entirely and all other writes
 protectedRouter.use((req, res, next) => {
   if (req.user?.role !== "user") return next();
   const isDailyRecord = req.path.startsWith("/daily-records");
+  const isVaccination = req.path.startsWith("/vaccination-schedule");
   const isExpenses = req.path.startsWith("/expenses");
   const isWrite = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
-  if (isExpenses || (isWrite && !isDailyRecord)) {
+  if (isExpenses || (isWrite && !isDailyRecord && !isVaccination)) {
     res.status(403).json({ error: "Insufficient permissions" });
     return;
   }
