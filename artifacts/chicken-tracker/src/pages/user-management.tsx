@@ -17,7 +17,7 @@ async function apiFetch(path: string, options?: RequestInit) {
 interface User {
   id: number;
   username: string;
-  role: "admin" | "manager" | "viewer";
+  role: "admin" | "manager" | "user";
   displayName: string | null;
   createdAt: string;
 }
@@ -41,7 +41,7 @@ export default function UserManagement() {
   const [addSuccess, setAddSuccess] = useState(false);
 
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editForm, setEditForm] = useState({ role: "viewer", displayName: "", password: "" });
+  const [editForm, setEditForm] = useState({ role: "user", displayName: "", password: "" });
   const [editError, setEditError] = useState("");
   const [editLoading, setEditLoading] = useState(false);
 
@@ -100,9 +100,12 @@ export default function UserManagement() {
 
   const handleDelete = async (id: number) => {
     if (deleteConfirm !== id) { setDeleteConfirm(id); setTimeout(() => setDeleteConfirm(null), 3000); return; }
-    await apiFetch(`/api/auth/users/${id}`, { method: "DELETE" });
-    setDeleteConfirm(null);
-    fetchUsers();
+    try {
+      const res = await apiFetch(`/api/auth/users/${id}`, { method: "DELETE" });
+      if (!res.ok) { setError("Failed to delete user"); return; }
+      setDeleteConfirm(null);
+      fetchUsers();
+    } catch { setError("Failed to delete user — check your connection"); }
   };
 
   return (

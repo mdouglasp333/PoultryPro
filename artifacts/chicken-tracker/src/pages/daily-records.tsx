@@ -231,16 +231,21 @@ export default function DailyRecords() {
     setAutoSaveStatus("saving");
 
     const handleQueued = async () => {
-      await queueMutation({
-        method: "POST",
-        url: "/api/daily-records",
-        body: data,
-        label: `Daily Record — ${format(parseISO(data.date), "MMM d, yyyy")}`,
-      });
-      setSaved(true);
-      setAutoSaveStatus("saved");
-      userModifiedRef.current = false;
-      setTimeout(() => { setSaved(false); setAutoSaveStatus("idle"); }, 4000);
+      try {
+        await queueMutation({
+          method: "POST",
+          url: "/api/daily-records",
+          body: data,
+          label: `Daily Record — ${format(parseISO(data.date), "MMM d, yyyy")}`,
+        });
+        setSaved(true);
+        setAutoSaveStatus("saved");
+        userModifiedRef.current = false;
+        setTimeout(() => { setSaved(false); setAutoSaveStatus("idle"); }, 4000);
+      } catch {
+        setAutoSaveStatus("error");
+        setTimeout(() => setAutoSaveStatus("idle"), 4000);
+      }
     };
 
     if (!isOnline) {

@@ -6,6 +6,7 @@ import ConnectPgSimple from "connect-pg-simple";
 import pinoHttp from "pino-http";
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { authMiddleware } from "./middlewares/authMiddleware";
@@ -67,9 +68,12 @@ app.use("/api", router);
 // Serve the built React app whenever the dist folder exists.
 // Works in production (Render/Docker) and any environment where the
 // frontend has been built. STATIC_DIR env var overrides the default path.
+// Resolve relative to the compiled bundle so the path is correct in both
+// Replit dev (artifacts/api-server/dist/) and Docker (/app/artifacts/api-server/dist/).
+const _bundleDir = path.dirname(fileURLToPath(import.meta.url));
 const staticDir =
   process.env.STATIC_DIR ||
-  path.resolve(process.cwd(), "artifacts/chicken-tracker/dist/public");
+  path.resolve(_bundleDir, "../../../artifacts/chicken-tracker/dist/public");
 
 if (fs.existsSync(staticDir)) {
   logger.info({ staticDir }, "Serving frontend static files");
