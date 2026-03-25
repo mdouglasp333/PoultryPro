@@ -1,0 +1,130 @@
+import { db, dailyRecordsTable, expensesTable } from "@workspace/db";
+import { count } from "drizzle-orm";
+import { eq } from "drizzle-orm";
+
+const FLOCK_ID = 1;
+const EXPECTED_DAILY_RECORDS = 41;
+const EXPECTED_EXPENSES = 40;
+
+const DAILY_RECORDS: Omit<typeof dailyRecordsTable.$inferInsert, "id">[] = [
+  { date: "2026-02-12", feedConsumedKg: 0, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: null, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 3680, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-13", feedConsumedKg: 2.2, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8096, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 3680, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-14", feedConsumedKg: 2.2, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8096, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 3680, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-15", feedConsumedKg: 2.2, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8096, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 3680, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-16", feedConsumedKg: 2.2, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8096, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 3680, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-17", feedConsumedKg: 2.2, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8096, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 3680, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-18", feedConsumedKg: 2.2, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8096, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 3680, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-19", feedConsumedKg: 2.2, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 4625.385, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-20", feedConsumedKg: 4, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8409.79, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-21", feedConsumedKg: 4, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8409.79, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-22", feedConsumedKg: 4, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8409.79, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-23", feedConsumedKg: 4, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8409.79, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-24", feedConsumedKg: 4, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8409.79, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-25", feedConsumedKg: 4, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 8409.79, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-26", feedConsumedKg: 5.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 11563.462, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-27", feedConsumedKg: 5.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 11563.462, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-02-28", feedConsumedKg: 5.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 1, notes: null, feedCostUgx: 11563.462, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-01", feedConsumedKg: 5.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 11563.462, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-02", feedConsumedKg: 5.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 11563.462, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-03", feedConsumedKg: 5.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 11563.462, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-04", feedConsumedKg: 5.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 11563.462, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-05", feedConsumedKg: 6, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 12614.686, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-06", feedConsumedKg: 6, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 12614.686, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-07", feedConsumedKg: 6, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 12614.686, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-08", feedConsumedKg: 6.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 13665.909, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-09", feedConsumedKg: 6.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 13665.909, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-10", feedConsumedKg: 6.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 13665.909, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-11", feedConsumedKg: 6.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 13665.909, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-12", feedConsumedKg: 7.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 15768.356, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-13", feedConsumedKg: 7.5, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 15768.356, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-14", feedConsumedKg: 8, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 16819.58, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-15", feedConsumedKg: 8, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 16819.58, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-16", feedConsumedKg: 8, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 16819.58, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-17", feedConsumedKg: 8, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 16819.58, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-18", feedConsumedKg: 8, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 16819.58, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-19", feedConsumedKg: 9, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 18922.027, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-20", feedConsumedKg: 9, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 18922.027, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-21", feedConsumedKg: 9, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 18922.027, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-22", feedConsumedKg: 9, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 18922.027, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-23", feedConsumedKg: 9, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 18922.027, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: 2102.4475, pooRevenueUgx: 0, flockId: FLOCK_ID },
+  { date: "2026-03-24", feedConsumedKg: 9, eggsCollected: 0, eggsSold: 0, eggRevenueUgx: 0, birdsCulledSold: 0, cullRevenueUgx: 0, deadBirdsToday: 0, notes: null, feedCostUgx: 18922.027, snapshotEggPricePerEgg: 400, snapshotCullPricePerBird: 12000, snapshotFeedCostPerKg: null, pooRevenueUgx: 0, flockId: FLOCK_ID },
+];
+
+const EXPENSES: Omit<typeof expensesTable.$inferInsert, "id">[] = [
+  { date: "2026-01-26", category: "Disinfectants", amountUgx: 16000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-01-26", category: "Vitamins", amountUgx: 8000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-01-26", category: "Other", amountUgx: 1000, notes: "Syringe", flockId: FLOCK_ID },
+  { date: "2026-01-26", category: "Other", amountUgx: 18000, notes: "Feeders", flockId: FLOCK_ID },
+  { date: "2026-01-26", category: "Other", amountUgx: 10000, notes: "Drinkers", flockId: FLOCK_ID },
+  { date: "2026-01-26", category: "Other", amountUgx: 180000, notes: "Weighing scales", flockId: FLOCK_ID },
+  { date: "2026-01-26", category: "Galdus Layer", amountUgx: 92000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-01-26", category: "KBC 30/35", amountUgx: 193000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-01-26", category: "Transport", amountUgx: 50000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-02", category: "Maize Bran", amountUgx: 85000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-02", category: "Other", amountUgx: 15000, notes: "Brooder pot", flockId: FLOCK_ID },
+  { date: "2026-02-04", category: "Maize Broken", amountUgx: 240000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-07", category: "Other", amountUgx: 70000, notes: "Charcoal", flockId: FLOCK_ID },
+  { date: "2026-02-11", category: "Maize Broken", amountUgx: 120000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-12", category: "Other", amountUgx: 25000, notes: "Plastic trays", flockId: FLOCK_ID },
+  { date: "2026-02-13", category: "Transport", amountUgx: 60000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-13", category: "Other", amountUgx: 5000, notes: "Drinkers", flockId: FLOCK_ID },
+  { date: "2026-02-13", category: "Other", amountUgx: 900000, notes: "Chicks", flockId: FLOCK_ID },
+  { date: "2026-02-16", category: "Vitamins", amountUgx: 5000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-16", category: "Disinfectants", amountUgx: 5000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-16", category: "Dewormers", amountUgx: 5000, notes: "Dewormers", flockId: FLOCK_ID },
+  { date: "2026-02-16", category: "Other", amountUgx: 10000, notes: "Anti-cocci", flockId: FLOCK_ID },
+  { date: "2026-02-16", category: "Other", amountUgx: 15000, notes: "Maize milling", flockId: FLOCK_ID },
+  { date: "2026-02-17", category: "Transport", amountUgx: 20000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-17", category: "Other", amountUgx: 73000, notes: "Brooder set up", flockId: FLOCK_ID },
+  { date: "2026-02-18", category: "Maize Broken", amountUgx: 123000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-19", category: "Maize Broken", amountUgx: 35000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-20", category: "Other", amountUgx: 70000, notes: "Charcoal", flockId: FLOCK_ID },
+  { date: "2026-02-21", category: "Labor", amountUgx: 100000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-23", category: "Vaccinations", amountUgx: 21500, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-24", category: "Labor", amountUgx: 210000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-02-28", category: "Maize Broken", amountUgx: 257400, notes: null, flockId: FLOCK_ID },
+  { date: "2026-03-04", category: "KBC 30/35", amountUgx: 480000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-03-04", category: "Other", amountUgx: 70000, notes: "Charcoal", flockId: FLOCK_ID },
+  { date: "2026-03-07", category: "Other", amountUgx: 15000, notes: "Maize milling", flockId: FLOCK_ID },
+  { date: "2026-03-07", category: "Vaccinations", amountUgx: 20000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-03-14", category: "Other", amountUgx: 16000, notes: "Anti-cocci", flockId: FLOCK_ID },
+  { date: "2026-03-14", category: "Other", amountUgx: 72000, notes: "Feeders", flockId: FLOCK_ID },
+  { date: "2026-03-23", category: "Vaccinations", amountUgx: 21000, notes: null, flockId: FLOCK_ID },
+  { date: "2026-03-24", category: "Labor", amountUgx: 350000, notes: null, flockId: FLOCK_ID },
+];
+
+export async function runDataMigration(): Promise<void> {
+  const [{ drCount }] = await db
+    .select({ drCount: count() })
+    .from(dailyRecordsTable)
+    .where(eq(dailyRecordsTable.flockId, FLOCK_ID));
+
+  const [{ expCount }] = await db
+    .select({ expCount: count() })
+    .from(expensesTable)
+    .where(eq(expensesTable.flockId, FLOCK_ID));
+
+  if (drCount >= EXPECTED_DAILY_RECORDS && expCount >= EXPECTED_EXPENSES) {
+    console.log("[migration] Data already present — skipping.");
+    return;
+  }
+
+  console.log(`[migration] Starting — daily_records: ${drCount}/${EXPECTED_DAILY_RECORDS}, expenses: ${expCount}/${EXPECTED_EXPENSES}`);
+
+  if (drCount < EXPECTED_DAILY_RECORDS) {
+    await db
+      .insert(dailyRecordsTable)
+      .values(DAILY_RECORDS)
+      .onConflictDoNothing();
+    console.log(`[migration] Inserted daily records (on conflict do nothing).`);
+  }
+
+  if (expCount < EXPECTED_EXPENSES) {
+    await db
+      .insert(expensesTable)
+      .values(EXPENSES);
+    console.log(`[migration] Inserted ${EXPENSES.length} expense records.`);
+  }
+
+  console.log("[migration] Complete.");
+}

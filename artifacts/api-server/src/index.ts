@@ -3,6 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
+import { runDataMigration } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -28,6 +29,10 @@ app.listen(port, (err) => {
 
   ensureAdminExists().catch((e) =>
     logger.warn({ err: e }, "Admin seed failed (non-fatal)")
+  );
+
+  runDataMigration().catch((e) =>
+    logger.warn({ err: e }, "Data migration failed (non-fatal)")
   );
 
   ensureDefaultFeedIngredients().catch((e) =>
