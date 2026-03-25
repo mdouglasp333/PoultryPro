@@ -88,6 +88,10 @@ Express 5 API server. Routes live in `src/routes/`.
 
 React + Vite frontend. Pages: dashboard, daily-records, expenses, feed-formulation, egg-production, settings.
 
+### `artifacts/poultry-mobile` (`@workspace/poultry-mobile`)
+
+Expo React Native mobile app (SDK 54). Screens: Dashboard, Daily Records, Expenses, Reports, Feed Formula, Egg Production, Vaccinations, Settings. Role-based access via `contexts/auth-context.tsx`. Key packages: `expo-secure-store ~15.0.8`, `react-native-keyboard-controller 1.18.5`.
+
 ### `lib/db` (`@workspace/db`)
 
 Database layer using Drizzle ORM with PostgreSQL.
@@ -98,3 +102,18 @@ Database layer using Drizzle ORM with PostgreSQL.
 - `src/schema/feed-formulation.ts`
 - `src/schema/egg-production.ts`
 - `src/schema/vaccinations.ts`
+
+## Deployment
+
+- **GitHub**: `mdouglasp333/stephens-poultry-farm` (`master` branch)
+- **Render**: Docker-based deployment, auto-deploys on push to master. `DATABASE_URL` + `SESSION_SECRET` env vars required.
+- **Database**: Neon PostgreSQL (accessed via `NEON_DATABASE_URL` secret on Replit, `DATABASE_URL` on Render)
+
+## Key Implementation Notes
+
+- **Backend roles**: `"admin" | "manager" | "user"` — backend validates `["admin", "manager", "user"]`
+- **Static file serving** (`app.ts`): Uses `fileURLToPath(import.meta.url)` to resolve path from bundle location — works in both Replit dev (`artifacts/api-server/dist/`) and Docker (`/app/artifacts/api-server/dist/`)
+- **Vite config**: All Replit-specific plugins guarded by `process.env.REPL_ID !== undefined`
+- **Currency**: UGX; egg tray = 30 eggs; `avgMarketEggPriceTray` default = 12,000 UGX
+- **Auth**: Session-based with `connect-pg-simple`. Token stored in IndexedDB (`spf-auth-db`) for mobile
+- **Offline**: PWA with IndexedDB-backed offline queue for daily records
