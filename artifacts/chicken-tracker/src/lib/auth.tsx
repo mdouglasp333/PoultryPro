@@ -26,6 +26,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 const OFFLINE_CACHE_KEY = "spf_offline_auth";
+const SW_CACHE_NAME = "spf-v2";
 
 async function hashPassword(password: string): Promise<string> {
   const encoder = new TextEncoder();
@@ -44,7 +45,10 @@ interface OfflineCache {
 function loadCache(): OfflineCache | null {
   try {
     const raw = localStorage.getItem(OFFLINE_CACHE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.user?.id || !parsed?.user?.username) return null;
+    return parsed;
   } catch {
     return null;
   }
@@ -54,12 +58,14 @@ function saveCache(user: AuthUser, passwordHash: string) {
   try {
     localStorage.setItem(OFFLINE_CACHE_KEY, JSON.stringify({ user, passwordHash }));
   } catch {
-    // storage full — ignore
+    // storage full or unavailable
   }
 }
 
 function clearCache() {
-  localStorage.removeItem(OFFLINE_CACHE_KEY);
+  try {
+    localStorage.removeItem(OFFLINE_CACHE_KEY);
+  } catch { /* ignore */ }
 }
 
 async function apiFetch(path: string, options?: RequestInit) {
@@ -71,41 +77,70 @@ async function apiFetch(path: string, options?: RequestInit) {
   return res;
 }
 
+/** Read the last good /api/auth/me response directly from the SW cache. */
+async function readUserFromSWCache(): Promise<AuthUser | null> {
+  if (!("caches" in window)) return null;
+  try {
+    const cache = await caches.open(SW_CACHE_NAME);
+    // Try both with and without origin prefix
+    const candidates = [
+      `${location.origin}${BASE}/api/auth/me`,
+      `${BASE}/api/auth/me`,
+      "/api/auth/me",
+    ];
+    for (const url of candidates) {
+      const res = await cache.match(url);
+      if (res) {
+        const data = await res.clone().json();
+        if (data?.id && data?.username) return data as AuthUser;
+      }
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Resolve the best available offline user from localStorage or SW cache. */
+async function resolveOfflineUser(): Promise<AuthUser | null> {
+  const ls = loadCache();
+  if (ls) return ls.user;
+  return readUserFromSWCache();
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   const fetchMe = async () => {
+    // Device reports offline — use best available cached identity
     if (!navigator.onLine) {
-      const cache = loadCache();
-      if (cache) {
-        setUser(cache.user);
-      } else {
-        setUser(null);
-      }
+      setUser(await resolveOfflineUser());
       setIsLoading(false);
       return;
     }
+
     try {
       const res = await apiFetch("/api/auth/me");
+
       if (res.ok) {
         const data: AuthUser = await res.json();
         setUser(data);
-        // Keep offline cache fresh — preserve any stored password hash
+        // Keep localStorage cache fresh; preserve stored password hash if any
         const existing = loadCache();
         saveCache(data, existing?.passwordHash ?? "");
+
       } else if (res.status === 401 || res.status === 403) {
-        // Server explicitly rejected the session — don't restore from cache
+        // Server explicitly rejected the session
         setUser(null);
+
       } else {
-        // 503 from service worker (offline) or other network-level error
-        // fall back to cached session
-        const cache = loadCache();
-        setUser(cache ? cache.user : null);
+        // 503 from SW (offline) or unexpected server error — restore cached identity
+        setUser(await resolveOfflineUser());
       }
     } catch {
-      const cache = loadCache();
-      setUser(cache ? cache.user : null);
+      // Network totally unreachable (TypeError etc.)
+      setUser(await resolveOfflineUser());
     } finally {
       setIsLoading(false);
     }
@@ -113,24 +148,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { fetchMe(); }, []);
 
-  const verifyOffline = async (username: string, password: string) => {
-    const cache = loadCache();
-    if (!cache) {
-      throw new Error("You're offline and no saved credentials were found. Please connect to the internet to sign in.");
-    }
-    if (cache.user.username.toLowerCase() !== username.toLowerCase()) {
-      throw new Error("Incorrect username or password.");
-    }
-    // If a password hash was stored (from a previous form login), verify it.
-    // If empty (cache built from session, no hash yet), skip password check —
-    // the valid session proves the user was authenticated on this device.
-    if (cache.passwordHash) {
-      const hash = await hashPassword(password);
-      if (hash !== cache.passwordHash) {
+  /**
+   * Verify credentials offline.
+   * Layer 1: localStorage (full hash check if hash exists).
+   * Layer 2: SW cache of /api/auth/me (username match + stores hash for next time).
+   */
+  const verifyOffline = async (username: string, password: string): Promise<void> => {
+    // --- Layer 1: localStorage ---
+    const ls = loadCache();
+    if (ls) {
+      if (ls.user.username.toLowerCase() !== username.toLowerCase()) {
         throw new Error("Incorrect username or password.");
       }
+      if (ls.passwordHash) {
+        const hash = await hashPassword(password);
+        if (hash !== ls.passwordHash) {
+          throw new Error("Incorrect username or password.");
+        }
+      }
+      // No hash stored yet (cache built from session) — username match is enough
+      setUser(ls.user);
+      return;
     }
-    setUser(cache.user);
+
+    // --- Layer 2: SW cache ---
+    const swUser = await readUserFromSWCache();
+    if (swUser) {
+      if (swUser.username.toLowerCase() !== username.toLowerCase()) {
+        throw new Error("Incorrect username or password.");
+      }
+      // Store password hash now so future offline logins can verify fully
+      const hash = await hashPassword(password);
+      saveCache(swUser, hash);
+      setUser(swUser);
+      return;
+    }
+
+    // --- Nothing found ---
+    throw new Error(
+      "Offline access requires signing in at least once while connected. Please connect to the internet and sign in."
+    );
   };
 
   const login = async (username: string, password: string) => {
@@ -143,21 +200,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: "POST",
         body: JSON.stringify({ username, password }),
       });
+
       if (res.ok) {
         const data: AuthUser = await res.json();
         const hash = await hashPassword(password);
         saveCache(data, hash);
         setUser(data);
-      } else if (res.status === 401 || res.status === 403 || res.status === 400) {
-        // Real auth rejection from server
+
+      } else if (res.status === 400 || res.status === 401 || res.status === 403) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || "Incorrect username or password.");
+
       } else {
-        // 503 from service worker (offline) or other network error — try offline
+        // SW returned 503 (offline) or other non-auth error — try offline
         return verifyOffline(username, password);
       }
+
     } catch (err: any) {
-      // TypeError = network completely unreachable (no service worker catch)
       if (err instanceof TypeError || err?.name === "TypeError") {
         return verifyOffline(username, password);
       }
