@@ -108,40 +108,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { fetchMe(); }, []);
 
+  const verifyOffline = async (username: string, password: string) => {
+    const cache = loadCache();
+    if (!cache) {
+      throw new Error("You're offline and no saved credentials were found. Please connect to the internet to sign in.");
+    }
+    if (cache.user.username.toLowerCase() !== username.toLowerCase()) {
+      throw new Error("Incorrect username or password.");
+    }
+    const hash = await hashPassword(password);
+    if (hash !== cache.passwordHash) {
+      throw new Error("Incorrect username or password.");
+    }
+    setUser(cache.user);
+  };
+
   const login = async (username: string, password: string) => {
     if (!navigator.onLine) {
-      const cache = loadCache();
-      if (!cache) {
-        throw new Error("You're offline. Please connect to the internet to sign in for the first time.");
-      }
-      if (cache.user.username.toLowerCase() !== username.toLowerCase()) {
-        throw new Error("Incorrect username or password (offline mode).");
-      }
-      const hash = await hashPassword(password);
-      if (hash !== cache.passwordHash) {
-        throw new Error("Incorrect username or password (offline mode).");
-      }
-      setUser(cache.user);
-      return;
+      return verifyOffline(username, password);
     }
 
-    const res = await apiFetch("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ username, password }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || "Login failed");
+    try {
+      const res = await apiFetch("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ username, password }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Login failed");
+      }
+      const data: AuthUser = await res.json();
+      const hash = await hashPassword(password);
+      saveCache(data, hash);
+      setUser(data);
+    } catch (err: any) {
+      // Network error (server unreachable even though navigator.onLine is true)
+      if (err instanceof TypeError || err?.name === "TypeError") {
+        return verifyOffline(username, password);
+      }
+      throw err;
     }
-    const data: AuthUser = await res.json();
-    const hash = await hashPassword(password);
-    saveCache(data, hash);
-    setUser(data);
   };
 
   const logout = async () => {
     if (navigator.onLine) {
-      await apiFetch("/api/auth/logout", { method: "POST" });
+      try {
+        await apiFetch("/api/auth/logout", { method: "POST" });
+      } catch {
+        // network error — still clear local session
+      }
     }
     clearCache();
     setUser(null);
