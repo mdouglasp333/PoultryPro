@@ -63,25 +63,24 @@ app.use(
 app.use(authMiddleware);
 app.use("/api", router);
 
-// ── Production static file serving ──────────────────────────────────────────
-// When deployed (e.g. Render), serve the built React app from the same process.
-// The STATIC_DIR env var points to the Vite build output.
-if (process.env.NODE_ENV === "production") {
-  const staticDir =
-    process.env.STATIC_DIR ||
-    path.resolve(process.cwd(), "artifacts/chicken-tracker/dist/public");
+// ── Static file serving ─────────────────────────────────────────────────────
+// Serve the built React app whenever the dist folder exists.
+// Works in production (Render/Docker) and any environment where the
+// frontend has been built. STATIC_DIR env var overrides the default path.
+const staticDir =
+  process.env.STATIC_DIR ||
+  path.resolve(process.cwd(), "artifacts/chicken-tracker/dist/public");
 
-  if (fs.existsSync(staticDir)) {
-    logger.info({ staticDir }, "Serving frontend static files");
-    app.use(express.static(staticDir));
-    // SPA catch-all: return index.html for any unmatched route so that
-    // client-side routing (Wouter) works after a hard refresh.
-    app.get("*", (_req, res) => {
-      res.sendFile(path.join(staticDir, "index.html"));
-    });
-  } else {
-    logger.warn({ staticDir }, "Static dir not found — frontend not served");
-  }
+if (fs.existsSync(staticDir)) {
+  logger.info({ staticDir }, "Serving frontend static files");
+  app.use(express.static(staticDir));
+  // SPA catch-all: return index.html for any unmatched route so that
+  // client-side routing (Wouter) works after a hard refresh.
+  app.get("*", (_req, res) => {
+    res.sendFile(path.join(staticDir, "index.html"));
+  });
+} else {
+  logger.warn({ staticDir }, "Static dir not found — frontend not served");
 }
 
 export default app;
