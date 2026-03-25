@@ -3,17 +3,81 @@ import { useAuth } from "@/lib/auth";
 import { Eye, EyeOff, Loader2, AlertCircle, WifiOff } from "lucide-react";
 const chickenIcon = `${import.meta.env.BASE_URL}images/chicken-icon.png`;
 
+async function gatherDebugInfo(): Promise<string> {
+  const lines: string[] = [];
+  lines.push(`online: ${navigator.onLine}`);
+  lines.push(`origin: ${location.origin}`);
+  lines.push(`path: ${location.pathname}`);
+
+  // localStorage
+  try {
+    const ls = localStorage.getItem("spf_offline_auth");
+    lines.push(`ls: ${ls ? "HAS DATA" : "empty"}`);
+  } catch (e: any) {
+    lines.push(`ls: ERROR ${e.message}`);
+  }
+
+  // IndexedDB
+  try {
+    const result = await new Promise<string>((resolve) => {
+      const req = indexedDB.open("spf-auth-db", 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains("session")) {
+          req.result.createObjectStore("session");
+        }
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains("session")) { resolve("no store"); return; }
+        const tx = db.transaction("session", "readonly");
+        const r2 = tx.objectStore("session").get("auth");
+        r2.onsuccess = () => resolve(r2.result ? "HAS DATA" : "empty");
+        r2.onerror   = () => resolve("idb-read-err");
+      };
+      req.onerror = () => resolve(`idb-open-err: ${req.error?.message}`);
+    });
+    lines.push(`idb: ${result}`);
+  } catch (e: any) {
+    lines.push(`idb: ERROR ${e.message}`);
+  }
+
+  // SW cache
+  if ("caches" in window) {
+    try {
+      const cache = await caches.open("spf-v2");
+      const keys  = await cache.keys();
+      const meKey = keys.find(k => k.url.includes("/api/auth/me"));
+      lines.push(`sw-cache: ${meKey ? "HAS /api/auth/me" : `no me (${keys.length} entries)`}`);
+    } catch (e: any) {
+      lines.push(`sw-cache: ERROR ${e.message}`);
+    }
+  } else {
+    lines.push("sw-cache: API not available");
+  }
+
+  // SW registration
+  if ("serviceWorker" in navigator) {
+    const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+    lines.push(`sw-reg: ${reg ? `scope=${reg.scope}` : "none"}`);
+  } else {
+    lines.push("sw-reg: not supported");
+  }
+
+  return lines.join(" | ");
+}
+
 export default function LoginPage() {
   const { login } = useAuth();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [username, setUsername]     = useState("");
+  const [password, setPassword]     = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [error, setError]           = useState("");
+  const [loading, setLoading]       = useState(false);
+  const [isOnline, setIsOnline]     = useState(navigator.onLine);
+  const [debugInfo, setDebugInfo]   = useState<string | null>(null);
 
   useEffect(() => {
-    const goOnline = () => setIsOnline(true);
+    const goOnline  = () => setIsOnline(true);
     const goOffline = () => setIsOnline(false);
     window.addEventListener("online", goOnline);
     window.addEventListener("offline", goOffline);
@@ -26,11 +90,15 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setDebugInfo(null);
     setLoading(true);
     try {
       await login(username, password);
     } catch (err: any) {
       setError(err.message || "Login failed");
+      // Always collect debug info on failure so we can diagnose
+      const info = await gatherDebugInfo();
+      setDebugInfo(info);
     } finally {
       setLoading(false);
     }
@@ -63,9 +131,16 @@ export default function LoginPage() {
           <h2 className="text-lg font-display font-semibold text-foreground mb-6">Sign In</h2>
 
           {error && (
-            <div className="flex items-center gap-2 bg-destructive/10 text-destructive border border-destructive/20 rounded-xl px-4 py-3 mb-4 text-sm">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              {error}
+            <div className="bg-destructive/10 text-destructive border border-destructive/20 rounded-xl px-4 py-3 mb-4 text-sm space-y-2">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{error}</span>
+              </div>
+              {debugInfo && (
+                <div className="text-[10px] font-mono text-destructive/70 break-all border-t border-destructive/20 pt-2">
+                  {debugInfo}
+                </div>
+              )}
             </div>
           )}
 
