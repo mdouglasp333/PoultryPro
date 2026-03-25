@@ -1,4 +1,5 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
+import { AnimatePresence, motion } from "framer-motion";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import Dashboard from "./pages/dashboard";
 import DailyRecords from "./pages/daily-records";
@@ -38,20 +39,32 @@ function NotFound() {
 }
 
 function Router() {
+  const [location] = useLocation();
   return (
-    <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route path="/records" component={DailyRecords} />
-      <Route path="/report" component={Report} />
-      <Route path="/expenses" component={Expenses} />
-      <Route path="/feed" component={FeedFormulationPage} />
-      <Route path="/production" component={EggProductionPage} />
-      <Route path="/settings" component={Settings} />
-      <Route path="/users" component={UserManagement} />
-      <Route path="/flocks" component={FlocksPage} />
-      <Route path="/farms" component={FarmsPage} />
-      <Route component={NotFound} />
-    </Switch>
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={location}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8 }}
+        transition={{ duration: 0.16, ease: "easeOut" }}
+        style={{ minHeight: "100%" }}
+      >
+        <Switch>
+          <Route path="/" component={Dashboard} />
+          <Route path="/records" component={DailyRecords} />
+          <Route path="/report" component={Report} />
+          <Route path="/expenses" component={Expenses} />
+          <Route path="/feed" component={FeedFormulationPage} />
+          <Route path="/production" component={EggProductionPage} />
+          <Route path="/settings" component={Settings} />
+          <Route path="/users" component={UserManagement} />
+          <Route path="/flocks" component={FlocksPage} />
+          <Route path="/farms" component={FarmsPage} />
+          <Route component={NotFound} />
+        </Switch>
+      </motion.div>
+    </AnimatePresence>
   );
 }
 

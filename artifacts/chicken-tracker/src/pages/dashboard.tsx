@@ -5,13 +5,13 @@ import {
   useUpdateVaccinationEntry
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
-import { playAlert, playWarning } from "@/lib/sounds";
+import { playAlert, playWarning, unlockAudio } from "@/lib/sounds";
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line, Legend, Area, AreaChart
 } from "recharts";
 import { 
-  TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
+  TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing,
   Wheat, Scale, CircleDollarSign
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -62,12 +62,14 @@ export default function Dashboard() {
 
     if (isOverdue) {
       playAlert();
+      sessionStorage.setItem("spf-vax-sound", "1");
     } else if (isDueSoon) {
       playWarning();
+      sessionStorage.setItem("spf-vax-sound", "1");
     }
-
+    // Note: do NOT set the key when neither condition is true — allows future
+    // loads to try again if the vaccination status later becomes overdue.
     vacSoundRef.current = true;
-    sessionStorage.setItem("spf-vax-sound", "1");
   }, [vaccines, loadingVaccines, loadingSummary, summary]);
 
   if (loadingSummary || loadingVaccines) {
@@ -376,9 +378,15 @@ export default function Dashboard() {
           return (
             <div className="px-6 py-4 flex flex-col gap-2">
               {missed.length > 0 && (
-                <div className="flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-                  <BellOff className="w-5 h-5 text-red-500 mt-0.5 flex-shrink-0" />
-                  <div>
+                <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                  <button
+                    onClick={() => { unlockAudio(); playAlert(); }}
+                    title="Tap to hear alert"
+                    className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <BellRing className="w-5 h-5 text-red-500 animate-bounce" />
+                  </button>
+                  <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-red-700">
                       {missed.length} missed vaccination{missed.length > 1 ? 's' : ''}
                     </p>
@@ -387,9 +395,15 @@ export default function Dashboard() {
                 </div>
               )}
               {soon.length > 0 && (
-                <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
-                  <BellRing className="w-5 h-5 text-amber-500 mt-0.5 flex-shrink-0" />
-                  <div>
+                <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                  <button
+                    onClick={() => { unlockAudio(); playWarning(); }}
+                    title="Tap to hear reminder"
+                    className="flex-shrink-0 p-1 rounded-lg hover:bg-amber-100 active:scale-95 transition-all cursor-pointer"
+                  >
+                    <BellRing className="w-5 h-5 text-amber-500" />
+                  </button>
+                  <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-amber-700">
                       {soon.length} vaccination{soon.length > 1 ? 's' : ''} due within 7 days
                     </p>
@@ -404,9 +418,15 @@ export default function Dashboard() {
                 </div>
               )}
               {ncdSoon && ncdDays !== null && ncdDate && (
-                <div className={`flex items-start gap-3 rounded-xl px-4 py-3 border ${ncdDays <= 0 ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
-                  <BellRing className={`w-5 h-5 mt-0.5 flex-shrink-0 ${ncdDays <= 0 ? 'text-red-500' : 'text-amber-500'}`} />
-                  <div>
+                <div className={`flex items-center gap-3 rounded-xl px-4 py-3 border ${ncdDays <= 0 ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
+                  <button
+                    onClick={() => { unlockAudio(); ncdDays <= 0 ? playAlert() : playWarning(); }}
+                    title="Tap to hear reminder"
+                    className={`flex-shrink-0 p-1 rounded-lg active:scale-95 transition-all cursor-pointer ${ncdDays <= 0 ? 'hover:bg-red-100' : 'hover:bg-amber-100'}`}
+                  >
+                    <BellRing className={`w-5 h-5 ${ncdDays <= 0 ? 'text-red-500 animate-bounce' : 'text-amber-500'}`} />
+                  </button>
+                  <div className="flex-1 min-w-0">
                     <p className={`text-sm font-semibold ${ncdDays <= 0 ? 'text-red-700' : 'text-amber-700'}`}>
                       Newcastle + Infectious Bronchitis — {ncdDays <= 0 ? 'due today!' : ncdDays === 1 ? 'due tomorrow' : `due in ${ncdDays} days`}
                     </p>
@@ -417,9 +437,15 @@ export default function Dashboard() {
                 </div>
               )}
               {dewormSoon && dewormDays !== null && dewormDate && (
-                <div className={`flex items-start gap-3 rounded-xl px-4 py-3 border ${dewormDays <= 0 ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
-                  <BellRing className={`w-5 h-5 mt-0.5 flex-shrink-0 ${dewormDays <= 0 ? 'text-red-500' : 'text-amber-500'}`} />
-                  <div>
+                <div className={`flex items-center gap-3 rounded-xl px-4 py-3 border ${dewormDays <= 0 ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
+                  <button
+                    onClick={() => { unlockAudio(); dewormDays <= 0 ? playAlert() : playWarning(); }}
+                    title="Tap to hear reminder"
+                    className={`flex-shrink-0 p-1 rounded-lg active:scale-95 transition-all cursor-pointer ${dewormDays <= 0 ? 'hover:bg-red-100' : 'hover:bg-amber-100'}`}
+                  >
+                    <BellRing className={`w-5 h-5 ${dewormDays <= 0 ? 'text-red-500 animate-bounce' : 'text-amber-500'}`} />
+                  </button>
+                  <div className="flex-1 min-w-0">
                     <p className={`text-sm font-semibold ${dewormDays <= 0 ? 'text-red-700' : 'text-amber-700'}`}>
                       Deworming — {dewormDays <= 0 ? 'due today!' : dewormDays === 1 ? 'due tomorrow' : `due in ${dewormDays} days`}
                     </p>
