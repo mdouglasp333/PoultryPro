@@ -76,7 +76,7 @@ if (fs.existsSync(staticDir)) {
   app.use(express.static(staticDir));
   // SPA catch-all: return index.html for any unmatched route so that
   // client-side routing (Wouter) works after a hard refresh.
-  app.get("*", (_req, res) => {
+  app.get("/{*path}", (_req, res) => {
     res.sendFile(path.join(staticDir, "index.html"));
   });
 } else {
