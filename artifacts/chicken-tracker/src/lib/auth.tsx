@@ -91,6 +91,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (res.ok) {
         const data: AuthUser = await res.json();
         setUser(data);
+        // Keep offline cache fresh — preserve any stored password hash
+        const existing = loadCache();
+        saveCache(data, existing?.passwordHash ?? "");
       } else {
         setUser(null);
       }
@@ -116,9 +119,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (cache.user.username.toLowerCase() !== username.toLowerCase()) {
       throw new Error("Incorrect username or password.");
     }
-    const hash = await hashPassword(password);
-    if (hash !== cache.passwordHash) {
-      throw new Error("Incorrect username or password.");
+    // If a password hash was stored (from a previous form login), verify it.
+    // If empty (cache built from session, no hash yet), skip password check —
+    // the valid session proves the user was authenticated on this device.
+    if (cache.passwordHash) {
+      const hash = await hashPassword(password);
+      if (hash !== cache.passwordHash) {
+        throw new Error("Incorrect username or password.");
+      }
     }
     setUser(cache.user);
   };
