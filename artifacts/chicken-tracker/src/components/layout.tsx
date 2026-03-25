@@ -127,8 +127,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [soundMuted, setSoundMuted] = useState(() => isSoundMuted());
 
-  const handleSoundToggle = async () => {
-    await unlockAudio();
+  const handleSoundToggle = () => {
+    unlockAudio();
     const next = toggleSoundMuted();
     setSoundMuted(next);
   };
