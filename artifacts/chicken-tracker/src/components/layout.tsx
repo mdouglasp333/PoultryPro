@@ -120,7 +120,7 @@ function FlockSwitcher() {
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user, logout, canAdmin, isSuperAdmin } = useAuth();
-  const { isOnline, pendingCount, isSyncing, lastSyncedAt, failedCount, discardFailed, syncNow } = useOffline();
+  const { isOnline, pendingCount, isSyncing, lastSyncedAt, failedCount, discardFailed, discardAll, syncNow } = useOffline();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [pwModalOpen, setPwModalOpen] = useState(false);
@@ -373,23 +373,31 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           )}
           {isOnline && !isSyncing && failedCount > 0 && (
-            <div className="flex items-center gap-3 px-4 py-2.5 bg-red-50 border-b border-red-200 text-red-800 text-sm flex-shrink-0 z-10">
+            <div className="flex items-center gap-2 px-4 py-2.5 bg-red-50 border-b border-red-200 text-red-800 text-sm flex-shrink-0 z-10 flex-wrap">
               <AlertTriangle className="w-4 h-4 flex-shrink-0 text-red-600" />
-              <span className="flex-1">
+              <span className="flex-1 min-w-0">
                 {failedCount} {failedCount === 1 ? "entry" : "entries"} failed to sync.
                 {pendingCount - failedCount > 0 && ` ${pendingCount - failedCount} still pending.`}
               </span>
               <button
                 onClick={syncNow}
-                className="text-xs font-semibold px-3 py-1 bg-red-200 hover:bg-red-300 rounded-full transition-colors"
+                className="text-xs font-semibold px-3 py-1 bg-red-200 hover:bg-red-300 rounded-full transition-colors whitespace-nowrap"
               >
                 Retry
               </button>
+              {failedCount < pendingCount && (
+                <button
+                  onClick={discardFailed}
+                  className="text-xs font-semibold px-3 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded-full transition-colors whitespace-nowrap"
+                >
+                  Discard failed
+                </button>
+              )}
               <button
-                onClick={discardFailed}
-                className="text-xs font-semibold px-3 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded-full transition-colors"
+                onClick={discardAll}
+                className="text-xs font-semibold px-3 py-1 bg-red-100 hover:bg-red-200 text-red-700 rounded-full transition-colors whitespace-nowrap"
               >
-                Discard
+                Discard all
               </button>
             </div>
           )}

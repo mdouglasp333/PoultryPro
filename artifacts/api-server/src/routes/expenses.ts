@@ -13,6 +13,20 @@ import {
 
 const router: IRouter = Router();
 
+// Handles legacy offline-queue format where body was wrapped as { data: {...} }
+function unwrapLegacy(body: unknown): unknown {
+  if (
+    body !== null &&
+    typeof body === "object" &&
+    !Array.isArray(body) &&
+    "data" in (body as object) &&
+    !("date" in (body as object))
+  ) {
+    return (body as { data: unknown }).data;
+  }
+  return body;
+}
+
 router.get("/expenses", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   const filter = flockId ? eq(expensesTable.flockId, flockId) : undefined;
@@ -25,7 +39,7 @@ router.get("/expenses", async (req, res): Promise<void> => {
 });
 
 router.post("/expenses", async (req, res): Promise<void> => {
-  const parsed = CreateExpenseBody.safeParse(req.body);
+  const parsed = CreateExpenseBody.safeParse(unwrapLegacy(req.body));
   if (!parsed.success) {
     req.log.warn({ errors: parsed.error.message }, "Invalid expense body");
     res.status(400).json({ error: parsed.error.message });
@@ -47,7 +61,7 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const parsed = UpdateExpenseBody.safeParse(req.body);
+  const parsed = UpdateExpenseBody.safeParse(unwrapLegacy(req.body));
   if (!parsed.success) {
     req.log.warn({ errors: parsed.error.message }, "Invalid expense body");
     res.status(400).json({ error: parsed.error.message });

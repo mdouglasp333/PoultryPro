@@ -13,6 +13,20 @@ import {
 
 const router: IRouter = Router();
 
+// Handles legacy offline-queue format where body was wrapped as { data: {...} }
+function unwrapLegacy(body: unknown): unknown {
+  if (
+    body !== null &&
+    typeof body === "object" &&
+    !Array.isArray(body) &&
+    "data" in (body as object) &&
+    !("date" in (body as object))
+  ) {
+    return (body as { data: unknown }).data;
+  }
+  return body;
+}
+
 function getFeedPhase(ageWeeks: number): string {
   if (ageWeeks < 1) return "Pre Starter";
   if (ageWeeks < 8) return "Starter";
@@ -98,7 +112,7 @@ router.get("/daily-records", async (req, res): Promise<void> => {
 });
 
 router.post("/daily-records", async (req, res): Promise<void> => {
-  const parsed = CreateDailyRecordBody.safeParse(req.body);
+  const parsed = CreateDailyRecordBody.safeParse(unwrapLegacy(req.body));
   if (!parsed.success) {
     req.log.warn({ errors: parsed.error.message }, "Invalid daily record body");
     res.status(400).json({ error: parsed.error.message });
@@ -150,7 +164,7 @@ router.put("/daily-records/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const parsed = UpdateDailyRecordBody.safeParse(req.body);
+  const parsed = UpdateDailyRecordBody.safeParse(unwrapLegacy(req.body));
   if (!parsed.success) {
     req.log.warn({ errors: parsed.error.message }, "Invalid daily record body");
     res.status(400).json({ error: parsed.error.message });

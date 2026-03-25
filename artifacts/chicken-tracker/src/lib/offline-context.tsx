@@ -10,7 +10,7 @@ import {
   createContext, useContext, useEffect, useState,
   useCallback, useRef, type ReactNode,
 } from 'react';
-import { enqueue, getAll, remove, type QueuedMutation } from './offline-queue';
+import { enqueue, getAll, remove, clearAll, type QueuedMutation } from './offline-queue';
 import { getStoredToken } from './auth';
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -23,6 +23,7 @@ interface OfflineContextValue {
   failedCount: number;
   failedIds: string[];
   discardFailed: () => Promise<void>;
+  discardAll: () => Promise<void>;
   queueMutation: (item: Omit<QueuedMutation, 'id' | 'timestamp'>) => Promise<void>;
   syncNow: () => Promise<{ synced: number; failed: number }>;
 }
@@ -31,15 +32,16 @@ const OfflineContext = createContext<OfflineContextValue | null>(null);
 
 // Unwrap legacy body format: old items were queued as { data: { ... } }
 // but the API expects the raw fields at the top level.
+// We detect the wrapped format by checking whether 'date' is at the top
+// level (correct format) or absent / nested inside a 'data' key (legacy format).
 function unwrapBody(body: unknown): unknown {
-  if (
-    body !== null &&
-    typeof body === 'object' &&
-    !Array.isArray(body) &&
-    Object.keys(body as object).length === 1 &&
-    'data' in (body as object)
-  ) {
-    return (body as { data: unknown }).data;
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return body;
+  const obj = body as Record<string, unknown>;
+  // Already in the correct format — has a date field at the top level.
+  if ('date' in obj) return body;
+  // Legacy wrapped format: { data: { date: "...", ... } } — unwrap it.
+  if ('data' in obj && obj.data !== null && typeof obj.data === 'object') {
+    return obj.data;
   }
   return body;
 }
@@ -84,6 +86,12 @@ export function OfflineProvider({
     setFailedIds([]);
     await refreshCount();
   }, [failedIds, refreshCount]);
+
+  const discardAll = useCallback(async () => {
+    await clearAll();
+    setFailedIds([]);
+    await refreshCount();
+  }, [refreshCount]);
 
   const syncNow = useCallback(async () => {
     if (lock.current || !navigator.onLine) return { synced: 0, failed: 0 };
@@ -151,7 +159,7 @@ export function OfflineProvider({
       value={{
         isOnline, pendingCount, isSyncing, lastSyncedAt,
         failedCount: failedIds.length, failedIds,
-        discardFailed, queueMutation, syncNow,
+        discardFailed, discardAll, queueMutation, syncNow,
       }}
     >
       {children}
