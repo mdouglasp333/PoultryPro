@@ -2,7 +2,6 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
-import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 
 const rawPort = process.env.PORT;
 // PORT is only needed for the dev server — vite build does not require it.
@@ -14,26 +13,31 @@ if (rawPort && (Number.isNaN(port) || port <= 0)) {
 // BASE_PATH defaults to "/" when building for production (e.g. Render).
 const basePath = process.env.BASE_PATH ?? "/";
 
+// Only load Replit-specific plugins when running inside the Replit environment.
+const replitPlugins =
+  process.env.REPL_ID !== undefined
+    ? [
+        await import("@replit/vite-plugin-runtime-error-modal").then((m) =>
+          m.default()
+        ),
+        ...(process.env.NODE_ENV !== "production"
+          ? [
+              await import("@replit/vite-plugin-cartographer").then((m) =>
+                m.cartographer({
+                  root: path.resolve(import.meta.dirname, ".."),
+                })
+              ),
+              await import("@replit/vite-plugin-dev-banner").then((m) =>
+                m.devBanner()
+              ),
+            ]
+          : []),
+      ]
+    : [];
+
 export default defineConfig({
   base: basePath,
-  plugins: [
-    react(),
-    tailwindcss(),
-    runtimeErrorOverlay(),
-    ...(process.env.NODE_ENV !== "production" &&
-    process.env.REPL_ID !== undefined
-      ? [
-          await import("@replit/vite-plugin-cartographer").then((m) =>
-            m.cartographer({
-              root: path.resolve(import.meta.dirname, ".."),
-            }),
-          ),
-          await import("@replit/vite-plugin-dev-banner").then((m) =>
-            m.devBanner(),
-          ),
-        ]
-      : []),
-  ],
+  plugins: [react(), tailwindcss(), ...replitPlugins],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
