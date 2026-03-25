@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+**/.cache
+**/dist
+.git
+.local
+*.log
+*.sql
+.env
+.env.*
+attached_assets
