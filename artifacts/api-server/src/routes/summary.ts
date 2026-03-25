@@ -2,8 +2,12 @@ import { Router, type IRouter } from "express";
 import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable, eggProductionTable } from "@workspace/db";
 import { GetSummaryResponse } from "@workspace/api-zod";
 import { and, asc, eq } from "drizzle-orm";
+import { TtlCache } from "../lib/cache";
 
 const router: IRouter = Router();
+
+/** Cache summary results per flockId (or "none") for 30 seconds. */
+export const summaryCache = new TtlCache<unknown>(30_000);
 
 function getFeedPhase(ageWeeks: number): string {
   if (ageWeeks < 1) return "Pre Starter";
@@ -50,6 +54,13 @@ function getProductionPct(week: number): number {
 
 router.get("/summary", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
+  const cacheKey = String(flockId ?? "none");
+
+  const hit = summaryCache.get(cacheKey);
+  if (hit) {
+    res.json(hit);
+    return;
+  }
 
   const [flockRows, dailyRows, expenseRows, ingredientRows, eggRows] = await Promise.all([
     flockId
@@ -228,35 +239,36 @@ router.get("/summary", async (req, res): Promise<void> => {
     nextDewormingDate = addDaysToDate(flock.startDate, nextDewormDay);
   }
 
-  res.json(
-    GetSummaryResponse.parse({
-      totalFeedCost,
-      totalOtherExpenses,
-      totalExpenses,
-      totalProjectedEggs,
-      totalActualEggs,
-      totalEggRevenue,
-      totalCullRevenue,
-      totalPooRevenue,
-      totalRevenue,
-      netProfit,
-      costPerEgg,
-      suggestedPricePerEgg,
-      suggestedPricePerTray,
-      breakEvenPricePerTray,
-      mortalityRate,
-      currentLiveBirds,
-      flockAgeWeeks,
-      currentFeedPhase,
-      dailyFeedRequirementKg,
-      projectedEggsPerDay,
-      marketPricePerTray,
-      profitMarginPct,
-      marketVsSuggestedDiff,
-      nextNcdIbDate,
-      nextDewormingDate,
-    })
-  );
+  const payload = GetSummaryResponse.parse({
+    totalFeedCost,
+    totalOtherExpenses,
+    totalExpenses,
+    totalProjectedEggs,
+    totalActualEggs,
+    totalEggRevenue,
+    totalCullRevenue,
+    totalPooRevenue,
+    totalRevenue,
+    netProfit,
+    costPerEgg,
+    suggestedPricePerEgg,
+    suggestedPricePerTray,
+    breakEvenPricePerTray,
+    mortalityRate,
+    currentLiveBirds,
+    flockAgeWeeks,
+    currentFeedPhase,
+    dailyFeedRequirementKg,
+    projectedEggsPerDay,
+    marketPricePerTray,
+    profitMarginPct,
+    marketVsSuggestedDiff,
+    nextNcdIbDate,
+    nextDewormingDate,
+  });
+
+  summaryCache.set(cacheKey, payload);
+  res.json(payload);
 });
 
 export default router;

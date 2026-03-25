@@ -20,6 +20,7 @@
     "express": "^5",
     "express-session": "^1.19.0",
     "jsonwebtoken": "^9.0.3",
+    "memorystore": "^1.6.7",
     "pino": "^9",
     "pino-http": "^10"
   },

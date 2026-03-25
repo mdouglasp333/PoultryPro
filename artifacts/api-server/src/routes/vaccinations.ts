@@ -6,8 +6,12 @@ import {
   UpdateVaccinationEntryBody,
   UpdateVaccinationEntryResponse,
 } from "@workspace/api-zod";
+import { TtlCache } from "../lib/cache";
 
 const router: IRouter = Router();
+
+/** Cache vaccination schedule per flockId for 5 minutes (changes rarely). */
+const vaccinationCache = new TtlCache<unknown>(5 * 60_000);
 
 const DEFAULT_VACCINATIONS = [
   {
@@ -76,6 +80,13 @@ function addDays(dateStr: string, days: number): string {
 
 router.get("/vaccination-schedule", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
+  const cacheKey = String(flockId ?? "none");
+
+  const hit = vaccinationCache.get(cacheKey);
+  if (hit) {
+    res.json(hit);
+    return;
+  }
 
   let startDate = new Date().toISOString().split("T")[0];
   if (flockId) {
@@ -90,6 +101,7 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
     .where(filter)
     .orderBy(asc(vaccinationsTable.dayOffset));
 
+  let payload;
   if (dbRows.length === 0) {
     const toInsert = DEFAULT_VACCINATIONS.map((v) => ({
       ...v,
@@ -101,15 +113,17 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
       ...row,
       dueDate: addDays(startDate, row.dayOffset - 1),
     }));
-    res.json(GetVaccinationScheduleResponse.parse(result));
-    return;
+    payload = GetVaccinationScheduleResponse.parse(result);
+  } else {
+    const result = dbRows.map((row) => ({
+      ...row,
+      dueDate: addDays(startDate, row.dayOffset - 1),
+    }));
+    payload = GetVaccinationScheduleResponse.parse(result);
   }
 
-  const result = dbRows.map((row) => ({
-    ...row,
-    dueDate: addDays(startDate, row.dayOffset - 1),
-  }));
-  res.json(GetVaccinationScheduleResponse.parse(result));
+  vaccinationCache.set(cacheKey, payload);
+  res.json(payload);
 });
 
 router.put("/vaccination-schedule", async (req, res): Promise<void> => {
@@ -132,6 +146,8 @@ router.put("/vaccination-schedule", async (req, res): Promise<void> => {
   }
 
   const flockId = req.activeFlockId;
+  vaccinationCache.delete(String(flockId ?? "none"));
+
   let startDate = new Date().toISOString().split("T")[0];
   if (flockId) {
     const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);

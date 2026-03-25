@@ -2,7 +2,6 @@ import express, { type Express } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import session from "express-session";
-import ConnectPgSimple from "connect-pg-simple";
 import pinoHttp from "pino-http";
 import path from "path";
 import fs from "fs";
@@ -11,8 +10,7 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 import { authMiddleware } from "./middlewares/authMiddleware";
 import { SESSION_SECRET } from "./lib/auth";
-
-const PgSession = ConnectPgSimple(session);
+import { sessionStore } from "./lib/session-store";
 
 const app: Express = express();
 
@@ -45,10 +43,7 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use(
   session({
-    store: new PgSession({
-      conString: process.env.NEON_DATABASE_URL || process.env.DATABASE_URL,
-      tableName: "session",
-    }),
+    store: sessionStore,
     secret: SESSION_SECRET,
     resave: false,
     saveUninitialized: false,

@@ -1,8 +1,9 @@
 import { Request, Response, NextFunction } from "express";
 import { db, usersTable, flocksTable } from "@workspace/db";
 import { and, asc, eq } from "drizzle-orm";
-import { sql } from "drizzle-orm";
 import type { UserRole } from "../lib/auth";
+import { TtlCache } from "../lib/cache";
+import { sessionStore } from "../lib/session-store";
 
 export interface AuthUser {
   id: number;
@@ -29,16 +30,34 @@ declare global {
   }
 }
 
+/** Cache user rows by userId — 5 minute TTL */
+const userCache = new TtlCache<AuthUser>(5 * 60 * 1000);
+
+/** Cache bearer-token sessions — 5 minute TTL */
+const bearerCache = new TtlCache<{ userId: number; activeFlockId?: number }>(5 * 60 * 1000);
+
+/** Export so other modules can invalidate the user cache (e.g. after role change). */
+export function invalidateUserCache(userId: number) {
+  userCache.delete(String(userId));
+}
+
 async function loadUserFromId(userId: number, req: Request): Promise<boolean> {
+  const cached = userCache.get(String(userId));
+  if (cached) {
+    req.user = cached;
+    return true;
+  }
   const [row] = await db.select().from(usersTable).where(eq(usersTable.id, userId)).limit(1);
   if (row) {
-    req.user = {
+    const user: AuthUser = {
       id: row.id,
       username: row.username,
       role: row.role as UserRole,
       farmId: row.farmId ?? null,
       displayName: row.displayName,
     };
+    userCache.set(String(userId), user);
+    req.user = user;
     return true;
   }
   return false;
@@ -56,21 +75,30 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
   const authHeader = req.headers["authorization"];
   if (authHeader?.startsWith("Bearer ")) {
     const token = authHeader.slice(7);
-    db.execute(sql`SELECT sess FROM session WHERE sid = ${token} AND expire > NOW() LIMIT 1`)
-      .then(async (result) => {
-        const row = (result.rows as Array<{ sess: unknown }>)[0];
-        if (row?.sess) {
-          const sessionData = typeof row.sess === "string" ? JSON.parse(row.sess) : row.sess as Record<string, unknown>;
-          const mobileUserId = sessionData.userId as number | undefined;
-          const activeFlockId = sessionData.activeFlockId as number | undefined;
-          if (mobileUserId) {
-            await loadUserFromId(mobileUserId, req);
-            if (activeFlockId) req.activeFlockId = activeFlockId;
-          }
-        }
+
+    // Check bearer cache first (avoids sessionStore.get on every mobile request)
+    const cached = bearerCache.get(token);
+    if (cached) {
+      loadUserFromId(cached.userId, req).then(() => {
+        if (cached.activeFlockId) req.activeFlockId = cached.activeFlockId;
         next();
-      })
-      .catch(() => next());
+      }).catch(() => next());
+      return;
+    }
+
+    // Read from the in-memory session store
+    sessionStore.get(token, async (err, sessionData) => {
+      if (!err && sessionData) {
+        const mobileUserId = (sessionData as any).userId as number | undefined;
+        const activeFlockId = (sessionData as any).activeFlockId as number | undefined;
+        if (mobileUserId) {
+          bearerCache.set(token, { userId: mobileUserId, activeFlockId });
+          await loadUserFromId(mobileUserId, req);
+          if (activeFlockId) req.activeFlockId = activeFlockId;
+        }
+      }
+      next();
+    });
     return;
   }
 
@@ -113,6 +141,11 @@ export async function resolveActiveFlock(req: Request, res: Response, next: Next
   const sessionFlockId = req.session?.activeFlockId;
   if (sessionFlockId) {
     req.activeFlockId = sessionFlockId;
+    return next();
+  }
+
+  // Also check if we already resolved it earlier this request (Bearer token path sets it)
+  if (req.activeFlockId) {
     return next();
   }
 

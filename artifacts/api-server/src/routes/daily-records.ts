@@ -10,6 +10,7 @@ import {
   UpdateDailyRecordResponse,
   DeleteDailyRecordParams,
 } from "@workspace/api-zod";
+import { summaryCache } from "./summary";
 
 const router: IRouter = Router();
 
@@ -153,6 +154,7 @@ router.post("/daily-records", async (req, res): Promise<void> => {
   } else {
     [row] = await db.insert(dailyRecordsTable).values(payload).returning();
   }
+  summaryCache.delete(String(flockId ?? "none"));
   res.json(CreateDailyRecordResponse.parse(row));
 });
 
@@ -196,6 +198,7 @@ router.put("/daily-records/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Record not found" });
     return;
   }
+  summaryCache.delete(String(flockId ?? "none"));
   res.json(UpdateDailyRecordResponse.parse(row));
 });
 
@@ -208,6 +211,7 @@ router.delete("/daily-records/:id", async (req, res): Promise<void> => {
   }
 
   await db.delete(dailyRecordsTable).where(eq(dailyRecordsTable.id, params.data.id));
+  summaryCache.delete(String(req.activeFlockId ?? "none"));
   res.sendStatus(204);
 });
 
