@@ -445,13 +445,15 @@ export default function Dashboard() {
                     </td>
                     <td className="px-6 py-4 text-center">
                       <button 
-                        onClick={() => handleToggleVaccine(v.id, v.done)}
-                        className="inline-flex items-center justify-center p-1 rounded-full transition-transform active:scale-95"
+                        onClick={() => !isUser && handleToggleVaccine(v.id, v.done)}
+                        disabled={isUser}
+                        title={isUser ? "Only managers and admins can update vaccinations" : undefined}
+                        className={`inline-flex items-center justify-center p-1 rounded-full transition-transform ${isUser ? "opacity-40 cursor-not-allowed" : "active:scale-95"}`}
                       >
                         {v.done ? (
                           <CheckCircle2 className="w-6 h-6 text-green-500" />
                         ) : (
-                          <Circle className="w-6 h-6 text-muted-foreground/40 hover:text-primary" />
+                          <Circle className={`w-6 h-6 ${isUser ? "text-muted-foreground/30" : "text-muted-foreground/40 hover:text-primary"}`} />
                         )}
                       </button>
                     </td>

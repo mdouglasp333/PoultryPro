@@ -113,7 +113,7 @@ export default function Expenses() {
       await queueMutation({
         method: "POST",
         url: "/api/expenses",
-        body: { data },
+        body: data,
         label: `Expense — ${data.category} (${format(new Date(data.date), "MMM d, yyyy")})`,
       });
       form.reset({ date: today, category: "", amountUgx: 0, notes: "" });

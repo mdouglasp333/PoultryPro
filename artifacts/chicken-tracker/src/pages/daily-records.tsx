@@ -233,7 +233,7 @@ export default function DailyRecords() {
       await queueMutation({
         method: "POST",
         url: "/api/daily-records",
-        body: { data },
+        body: data,
         label: `Daily Record — ${format(parseISO(data.date), "MMM d, yyyy")}`,
       });
       setSaved(true);
