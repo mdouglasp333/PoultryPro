@@ -5,7 +5,7 @@ import {
   useUpdateVaccinationEntry
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
-import { playAlert, playWarning, unlockAudio } from "@/lib/sounds";
+import { playAlert, playWarning, playAlertAuto, playWarningAuto } from "@/lib/sounds";
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line, Legend, Area, AreaChart
@@ -61,10 +61,10 @@ export default function Dashboard() {
     const isDueSoon = soon.length > 0 || (ncdDays !== null && ncdDays <= 14) || (dewormDays !== null && dewormDays <= 14);
 
     if (isOverdue) {
-      playAlert();
+      playAlertAuto();
       sessionStorage.setItem("spf-vax-sound", "1");
     } else if (isDueSoon) {
-      playWarning();
+      playWarningAuto();
       sessionStorage.setItem("spf-vax-sound", "1");
     }
     // Note: do NOT set the key when neither condition is true — allows future
@@ -380,7 +380,7 @@ export default function Dashboard() {
               {missed.length > 0 && (
                 <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
                   <button
-                    onClick={() => { unlockAudio(); playAlert(); }}
+                    onClick={() => playAlert()}
                     title="Tap to hear alert"
                     className="flex-shrink-0 p-1 rounded-lg hover:bg-red-100 active:scale-95 transition-all cursor-pointer"
                   >
@@ -397,7 +397,7 @@ export default function Dashboard() {
               {soon.length > 0 && (
                 <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
                   <button
-                    onClick={() => { unlockAudio(); playWarning(); }}
+                    onClick={() => playWarning()}
                     title="Tap to hear reminder"
                     className="flex-shrink-0 p-1 rounded-lg hover:bg-amber-100 active:scale-95 transition-all cursor-pointer"
                   >
@@ -420,7 +420,7 @@ export default function Dashboard() {
               {ncdSoon && ncdDays !== null && ncdDate && (
                 <div className={`flex items-center gap-3 rounded-xl px-4 py-3 border ${ncdDays <= 0 ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
                   <button
-                    onClick={() => { unlockAudio(); ncdDays <= 0 ? playAlert() : playWarning(); }}
+                    onClick={() => ncdDays <= 0 ? playAlert() : playWarning()}
                     title="Tap to hear reminder"
                     className={`flex-shrink-0 p-1 rounded-lg active:scale-95 transition-all cursor-pointer ${ncdDays <= 0 ? 'hover:bg-red-100' : 'hover:bg-amber-100'}`}
                   >
@@ -439,7 +439,7 @@ export default function Dashboard() {
               {dewormSoon && dewormDays !== null && dewormDate && (
                 <div className={`flex items-center gap-3 rounded-xl px-4 py-3 border ${dewormDays <= 0 ? 'bg-red-50 border-red-200' : 'bg-amber-50 border-amber-200'}`}>
                   <button
-                    onClick={() => { unlockAudio(); dewormDays <= 0 ? playAlert() : playWarning(); }}
+                    onClick={() => dewormDays <= 0 ? playAlert() : playWarning()}
                     title="Tap to hear reminder"
                     className={`flex-shrink-0 p-1 rounded-lg active:scale-95 transition-all cursor-pointer ${dewormDays <= 0 ? 'hover:bg-red-100' : 'hover:bg-amber-100'}`}
                   >

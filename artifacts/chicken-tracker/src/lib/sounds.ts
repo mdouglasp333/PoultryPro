@@ -1,150 +1,203 @@
 /* ─────────────────────────────────────────────────────────────────────────────
    Sounds — Web Audio API tone engine
 
-   Browsers block audio until the user has interacted with the page (click,
-   key, pointer). This module handles that automatically:
-   • Any user gesture unlocks the AudioContext.
-   • Sounds requested before unlock are queued and play the moment it unlocks.
-   • Sounds requested after unlock play immediately.
+   Two play paths:
+   1. playDirect()  — called INSIDE a user-gesture handler (button onClick).
+      Creates a brand-new AudioContext each time so it is always in "running"
+      state. Works even in nested iframes where autoplay is blocked.
+
+   2. playQueued()  — called from async callbacks (onSuccess, effects) where the
+      user-gesture window has already closed. Sounds are queued and flushed the
+      next time the user clicks / types anywhere on the page.
    ───────────────────────────────────────────────────────────────────────────── */
 
 const MUTE_KEY = "spf-sounds-muted";
-let _ctx: AudioContext | null = null;
-let _unlocked = false;
-const _queue: Array<() => void> = [];
-
-function getCtx(): AudioContext {
-  if (!_ctx || _ctx.state === "closed") {
-    _ctx = new AudioContext();
-  }
-  return _ctx;
-}
-
-function drainQueue(): void {
-  const fns = _queue.splice(0);
-  for (const fn of fns) {
-    try { fn(); } catch { /* ignore */ }
-  }
-}
-
-function doUnlock(): void {
-  if (_unlocked) return;
-  try {
-    const c = getCtx();
-    const p = c.state === "suspended" ? c.resume() : Promise.resolve();
-    p.then(() => {
-      _unlocked = true;
-      drainQueue();
-    }).catch(() => {});
-  } catch { /* ignore */ }
-}
-
-// Unlock AudioContext on the FIRST user gesture (captures phase so it fires
-// before React event handlers and catches all interactions).
-if (typeof document !== "undefined") {
-  const handler = () => doUnlock();
-  document.addEventListener("click",       handler, { capture: true });
-  document.addEventListener("keydown",     handler, { capture: true });
-  document.addEventListener("pointerdown", handler, { capture: true });
-}
-
-function playWhenReady(fn: () => void): void {
-  if (_unlocked) {
-    try { fn(); } catch { /* ignore */ }
-  } else {
-    _queue.push(fn);
-  }
-}
 
 // ── Mute preference ──────────────────────────────────────────────────────────
 
 export function isSoundMuted(): boolean {
   try { return localStorage.getItem(MUTE_KEY) === "true"; } catch { return false; }
 }
-
 export function setSoundMuted(muted: boolean): void {
-  try { localStorage.setItem(MUTE_KEY, String(muted)); } catch { /* ignore */ }
+  try { localStorage.setItem(MUTE_KEY, String(muted)); } catch { /* noop */ }
 }
-
 export function toggleSoundMuted(): boolean {
   const next = !isSoundMuted();
   setSoundMuted(next);
   return next;
 }
 
-/** Call during any user gesture to unlock the AudioContext immediately. */
+// ── Shared unlock state (for the queued path) ─────────────────────────────────
+
+let _sharedCtx: AudioContext | null = null;
+let _unlocked = false;
+const _queue: Array<(ctx: AudioContext) => void> = [];
+
+function getSharedCtx(): AudioContext {
+  if (!_sharedCtx || _sharedCtx.state === "closed") {
+    _sharedCtx = new AudioContext();
+  }
+  return _sharedCtx;
+}
+
+function drainQueue(): void {
+  const fns = _queue.splice(0);
+  const ctx = getSharedCtx();
+  for (const fn of fns) {
+    try { fn(ctx); } catch { /* ignore */ }
+  }
+}
+
+function doUnlock(): void {
+  if (_unlocked) return;
+  try {
+    const c = getSharedCtx();
+    const p = c.state === "suspended" ? c.resume() : Promise.resolve();
+    p.then(() => { _unlocked = true; drainQueue(); }).catch(() => {});
+  } catch { /* ignore */ }
+}
+
+/** Call this from any user-gesture handler to unlock the shared context. */
 export function unlockAudio(): void {
   doUnlock();
 }
 
-// ── Low-level tone primitive ──────────────────────────────────────────────────
+// Auto-unlock on first user interaction (for queued sounds on page load)
+if (typeof document !== "undefined") {
+  const h = () => doUnlock();
+  document.addEventListener("click",       h, { capture: true });
+  document.addEventListener("keydown",     h, { capture: true });
+  document.addEventListener("pointerdown", h, { capture: true });
+}
+
+// ── Low-level tone helpers ───────────────────────────────────────────────────
 
 function tone(
+  ctx: AudioContext,
   freq: number,
   startTime: number,
   duration: number,
   peak: number = 0.3,
-  type: OscillatorType = "sine"
+  type: OscillatorType = "sine",
 ): void {
-  const c = getCtx();
-  const osc  = c.createOscillator();
-  const gain = c.createGain();
+  const osc  = ctx.createOscillator();
+  const gain = ctx.createGain();
   osc.connect(gain);
-  gain.connect(c.destination);
-
+  gain.connect(ctx.destination);
   osc.type = type;
   osc.frequency.setValueAtTime(freq, startTime);
-
   gain.gain.setValueAtTime(0, startTime);
   gain.gain.linearRampToValueAtTime(peak, startTime + 0.01);
   gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
-
   osc.start(startTime);
   osc.stop(startTime + duration + 0.05);
 }
 
+// ── Path 1: playDirect — fresh AudioContext, MUST be called in click handler ──
+
+function playDirect(fn: (ctx: AudioContext, t: number) => void): void {
+  try {
+    const ctx = new AudioContext();
+    const exec = () => {
+      try {
+        fn(ctx, ctx.currentTime);
+        // Close the temporary context after sounds finish
+        setTimeout(() => { try { ctx.close(); } catch { /* ignore */ } }, 3500);
+      } catch { /* ignore */ }
+    };
+    if (ctx.state === "suspended") {
+      ctx.resume().then(exec).catch(() => {});
+    } else {
+      exec();
+    }
+  } catch { /* ignore */ }
+}
+
+// ── Path 2: playQueued — safe from async callbacks ────────────────────────────
+
+function playQueued(fn: (ctx: AudioContext) => void): void {
+  if (_unlocked) {
+    try { fn(getSharedCtx()); } catch { /* ignore */ }
+  } else {
+    _queue.push(fn);
+  }
+}
+
 // ── Public sound API ──────────────────────────────────────────────────────────
 
-/** Ascending chime — play when a record is saved or sync completes */
-export function playSuccess(): void {
-  if (isSoundMuted()) return;
-  playWhenReady(() => {
-    const c = getCtx();
-    const t = c.currentTime;
-    tone(523, t,        0.18, 0.22);  // C5
-    tone(659, t + 0.13, 0.18, 0.22);  // E5
-    tone(784, t + 0.26, 0.28, 0.22);  // G5
-  });
-}
-
-/** Single soft bell — play on sync complete */
-export function playBell(): void {
-  if (isSoundMuted()) return;
-  playWhenReady(() => {
-    const c = getCtx();
-    tone(1047, c.currentTime, 0.5, 0.18, "sine");
-  });
-}
-
-/** Two-beat cautionary chime — vaccinations due soon */
-export function playWarning(): void {
-  if (isSoundMuted()) return;
-  playWhenReady(() => {
-    const c = getCtx();
-    const t = c.currentTime;
-    tone(660, t,        0.22, 0.28, "sine");
-    tone(523, t + 0.30, 0.30, 0.22, "sine");
-  });
-}
-
-/** Three-pulse urgent tone — vaccinations missed / overdue */
+/**
+ * Urgent 3-pulse alert.
+ * Call this DIRECTLY from a button onClick (uses playDirect).
+ */
 export function playAlert(): void {
   if (isSoundMuted()) return;
-  playWhenReady(() => {
-    const c = getCtx();
-    const t = c.currentTime;
-    tone(880,  t,        0.15, 0.32, "triangle");
-    tone(880,  t + 0.22, 0.15, 0.32, "triangle");
-    tone(1047, t + 0.44, 0.25, 0.32, "triangle");
+  playDirect((ctx, t) => {
+    tone(ctx, 880,  t,        0.15, 0.32, "triangle");
+    tone(ctx, 880,  t + 0.22, 0.15, 0.32, "triangle");
+    tone(ctx, 1047, t + 0.44, 0.25, 0.32, "triangle");
   });
+}
+
+/**
+ * 2-note cautionary warning.
+ * Call this DIRECTLY from a button onClick (uses playDirect).
+ */
+export function playWarning(): void {
+  if (isSoundMuted()) return;
+  playDirect((ctx, t) => {
+    tone(ctx, 660, t,        0.22, 0.28);
+    tone(ctx, 523, t + 0.30, 0.30, 0.22);
+  });
+}
+
+/**
+ * Ascending 3-note chime — play on record save.
+ * Safe to call from async callbacks (uses playQueued).
+ */
+export function playSuccess(): void {
+  if (isSoundMuted()) return;
+  playQueued((ctx) => {
+    const t = ctx.currentTime;
+    tone(ctx, 523, t,        0.18, 0.22);
+    tone(ctx, 659, t + 0.13, 0.18, 0.22);
+    tone(ctx, 784, t + 0.26, 0.28, 0.22);
+  });
+}
+
+/**
+ * Soft single bell — play on sync complete.
+ * Safe to call from async callbacks (uses playQueued).
+ */
+export function playBell(): void {
+  if (isSoundMuted()) return;
+  playQueued((ctx) => {
+    tone(ctx, 1047, ctx.currentTime, 0.5, 0.18);
+  });
+}
+
+/**
+ * Play alert directly from a dashboard effect (uses playDirect path).
+ * Only works if called immediately after a user gesture, otherwise silent.
+ * Prefer using the bell buttons on the vaccination banners instead.
+ */
+export function playAlertAuto(): void {
+  if (isSoundMuted()) return;
+  // Queue it — will fire on next user interaction
+  _queue.push((ctx) => {
+    const t = ctx.currentTime;
+    tone(ctx, 880,  t,        0.15, 0.32, "triangle");
+    tone(ctx, 880,  t + 0.22, 0.15, 0.32, "triangle");
+    tone(ctx, 1047, t + 0.44, 0.25, 0.32, "triangle");
+  });
+  if (_unlocked) drainQueue();
+}
+
+export function playWarningAuto(): void {
+  if (isSoundMuted()) return;
+  _queue.push((ctx) => {
+    const t = ctx.currentTime;
+    tone(ctx, 660, t,        0.22, 0.28);
+    tone(ctx, 523, t + 0.30, 0.30, 0.22);
+  });
+  if (_unlocked) drainQueue();
 }
