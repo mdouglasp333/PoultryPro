@@ -1,9 +1,11 @@
+import { useEffect, useRef } from "react";
 import { 
   useGetSummary, 
   useGetVaccinationSchedule,
   useUpdateVaccinationEntry
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
+import { playAlert, playWarning } from "@/lib/sounds";
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line, Legend, Area, AreaChart
@@ -30,6 +32,43 @@ export default function Dashboard() {
       { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/vaccination-schedule"] }) }
     );
   };
+
+  // Play a sound when vaccination reminders are present — once per session
+  const vacSoundRef = useRef(false);
+  useEffect(() => {
+    if (loadingVaccines || loadingSummary || !vaccines) return;
+    if (vacSoundRef.current) return;
+    if (sessionStorage.getItem("spf-vax-sound")) return;
+
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+
+    const missed = vaccines.filter(v =>
+      !v.done && v.dueDate && (() => { const d = new Date(v.dueDate!); d.setHours(0,0,0,0); return d < today; })()
+    );
+    const soon = vaccines.filter(v => {
+      if (v.done || !v.dueDate) return false;
+      const due = new Date(v.dueDate); due.setHours(0,0,0,0);
+      const diff = Math.ceil((due.getTime() - today.getTime()) / 86400000);
+      return diff >= 0 && diff <= 7;
+    });
+
+    const ncdDate = summary?.nextNcdIbDate ? (() => { const d = new Date(summary.nextNcdIbDate!); d.setHours(0,0,0,0); return d; })() : null;
+    const dewormDate = summary?.nextDewormingDate ? (() => { const d = new Date(summary.nextDewormingDate!); d.setHours(0,0,0,0); return d; })() : null;
+    const ncdDays = ncdDate ? Math.ceil((ncdDate.getTime() - today.getTime()) / 86400000) : null;
+    const dewormDays = dewormDate ? Math.ceil((dewormDate.getTime() - today.getTime()) / 86400000) : null;
+
+    const isOverdue = missed.length > 0 || (ncdDays !== null && ncdDays <= 0) || (dewormDays !== null && dewormDays <= 0);
+    const isDueSoon = soon.length > 0 || (ncdDays !== null && ncdDays <= 14) || (dewormDays !== null && dewormDays <= 14);
+
+    if (isOverdue) {
+      playAlert();
+    } else if (isDueSoon) {
+      playWarning();
+    }
+
+    vacSoundRef.current = true;
+    sessionStorage.setItem("spf-vax-sound", "1");
+  }, [vaccines, loadingVaccines, loadingSummary, summary]);
 
   if (loadingSummary || loadingVaccines) {
     return (

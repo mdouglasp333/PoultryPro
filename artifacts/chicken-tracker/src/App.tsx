@@ -14,6 +14,7 @@ import LoginPage from "./pages/login";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { FlockProvider } from "./lib/flock-context";
 import { OfflineProvider } from "./lib/offline-context";
+import { playBell } from "./lib/sounds";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -78,6 +79,7 @@ function AppContent() {
         qc.invalidateQueries({ queryKey: ["/api/expenses"] });
         qc.invalidateQueries({ queryKey: ["/api/summary"] });
         console.log(`[Offline] Synced ${synced} queued mutation(s)`);
+        playBell();
       }}
     >
       <FlockProvider>

@@ -25,12 +25,15 @@ import {
   RefreshCw,
   CloudUpload,
   AlertTriangle,
+  Bell,
+  BellOff,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useAuth } from "@/lib/auth";
 import { useFlock } from "@/lib/flock-context";
 import { useOffline } from "@/lib/offline-context";
+import { isSoundMuted, toggleSoundMuted, unlockAudio } from "@/lib/sounds";
 
 const chickenIcon = `${import.meta.env.BASE_URL}images/chicken-icon.png`;
 
@@ -122,6 +125,13 @@ export function Layout({ children }: { children: ReactNode }) {
   const { user, logout, canAdmin, isSuperAdmin } = useAuth();
   const { isOnline, pendingCount, isSyncing, lastSyncedAt, failedCount, discardFailed, discardAll, syncNow } = useOffline();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [soundMuted, setSoundMuted] = useState(() => isSoundMuted());
+
+  const handleSoundToggle = async () => {
+    await unlockAudio();
+    const next = toggleSoundMuted();
+    setSoundMuted(next);
+  };
 
   const [pwModalOpen, setPwModalOpen] = useState(false);
   const [pwCurrent, setPwCurrent] = useState("");
@@ -287,6 +297,16 @@ export function Layout({ children }: { children: ReactNode }) {
         >
           <KeyRound className="w-4 h-4" />
           Change Password
+        </button>
+        <button
+          onClick={handleSoundToggle}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-all"
+          title={soundMuted ? "Sounds off — click to enable" : "Sounds on — click to mute"}
+        >
+          {soundMuted
+            ? <BellOff className="w-4 h-4 text-muted-foreground/60" />
+            : <Bell className="w-4 h-4 text-primary" />}
+          <span>{soundMuted ? "Sounds off" : "Sounds on"}</span>
         </button>
         <button
           onClick={logout}

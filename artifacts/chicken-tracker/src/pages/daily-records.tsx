@@ -15,6 +15,7 @@ import { Save, ChevronLeft, ChevronRight, Flame, Zap, History, CheckCircle, Load
 import { format, addDays, subDays, parseISO } from "date-fns";
 import { useAuth } from "@/lib/auth";
 import { useOffline } from "@/lib/offline-context";
+import { playSuccess } from "@/lib/sounds";
 
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
@@ -253,6 +254,7 @@ export default function DailyRecords() {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ["/api/daily-records"] });
           queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+          playSuccess();
           setSaved(true);
           setAutoSaveStatus("saved");
           userModifiedRef.current = false;
