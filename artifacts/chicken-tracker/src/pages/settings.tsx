@@ -8,8 +8,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Settings as SettingsIcon, Save } from "lucide-react";
+import { Settings as SettingsIcon, Save, Download } from "lucide-react";
 import { useEffect } from "react";
+
+const SPF_LOGO = `${import.meta.env.BASE_URL}images/spf-logo.png`;
 
 const flockSchema = z.object({
   name: z.string().min(1, "Required"),
@@ -126,7 +128,36 @@ export default function Settings() {
         </div>
 
       </form>
-      
+
+      {/* ── Farm Logo Download ── */}
+      <div className="max-w-4xl mt-8">
+        <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
+          <h3 className="text-lg font-bold font-display mb-1">Farm Logo</h3>
+          <p className="text-sm text-muted-foreground mb-5">Official Stephens Poultry Farm logo — use on documents, signage, or print materials.</p>
+          <div className="flex items-center gap-6">
+            <img
+              src={SPF_LOGO}
+              alt="Stephens Poultry Farm Logo"
+              className="w-28 h-28 object-contain rounded-xl border border-border shadow-sm bg-white p-1"
+            />
+            <div className="flex flex-col gap-3">
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Circular emblem · Forest green &amp; gold · Est. 2026<br />
+                Format: PNG · High resolution
+              </p>
+              <a
+                href={SPF_LOGO}
+                download="Stephens_Poultry_Farm_Logo.png"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all w-fit"
+              >
+                <Download className="w-4 h-4" />
+                Download Logo
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <style>{`
         .input-styled {
           @apply w-full px-4 py-2.5 rounded-xl border border-border bg-background/50 focus:bg-background focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all;

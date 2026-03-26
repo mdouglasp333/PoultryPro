@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Eye, EyeOff, Loader2, AlertCircle, WifiOff } from "lucide-react";
-const chickenIcon = `${import.meta.env.BASE_URL}images/chicken-icon.png`;
+const spfLogo = `${import.meta.env.BASE_URL}images/spf-logo.png`;
 
 async function gatherDebugInfo(): Promise<string> {
   const lines: string[] = [];
@@ -109,8 +109,8 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         {/* Logo / Header */}
         <div className="text-center mb-8">
-          <div className="w-20 h-20 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/20 overflow-hidden">
-            <img src={chickenIcon} alt="Layer hen" className="w-full h-full object-cover object-top" />
+          <div className="w-20 h-20 rounded-2xl bg-white border border-border flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/20 overflow-hidden">
+            <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-contain p-1" />
           </div>
           <h1 className="text-2xl font-display font-bold text-foreground">STEPHENS POULTRY FARM</h1>
           <p className="text-muted-foreground text-sm mt-1">Farm Management System</p>

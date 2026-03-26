@@ -35,7 +35,7 @@ import { useFlock } from "@/lib/flock-context";
 import { useOffline } from "@/lib/offline-context";
 import { isSoundMuted, toggleSoundMuted, unlockAudio } from "@/lib/sounds";
 
-const chickenIcon = `${import.meta.env.BASE_URL}images/chicken-icon.png`;
+const spfLogo = `${import.meta.env.BASE_URL}images/spf-logo.png`;
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -231,7 +231,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Logo */}
       <div className="h-16 flex items-center px-6 border-b border-border gap-3 flex-shrink-0">
         <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 overflow-hidden flex-shrink-0 shadow-sm">
-          <img src={chickenIcon} alt="Layer hen" className="w-full h-full object-cover object-top" />
+          <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-contain p-0.5" />
         </div>
         <span className="font-display font-bold text-base text-foreground tracking-tight leading-tight">
           STEPHENS<br />POULTRY FARM
@@ -356,7 +356,7 @@ export function Layout({ children }: { children: ReactNode }) {
           </button>
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <div className="w-7 h-7 rounded-md bg-primary/10 border border-primary/20 overflow-hidden flex-shrink-0">
-              <img src={chickenIcon} alt="Layer hen" className="w-full h-full object-cover object-top" />
+              <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-contain p-0.5" />
             </div>
             <span className="font-display font-bold text-sm text-foreground tracking-tight truncate">
               STEPHENS POULTRY FARM
