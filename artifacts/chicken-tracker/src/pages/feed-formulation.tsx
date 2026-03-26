@@ -152,7 +152,7 @@ export default function FeedFormulationPage() {
     { key: 'grower',     label: 'Grower',      startWeek:  6, endWeek: 10,              group: 'growth'     },
     { key: 'developer',  label: 'Developer',   startWeek: 10, endWeek: 17,              group: 'growth'     },
     { key: 'preLayer',   label: 'Pre Layer',   startWeek: 17, endWeek: 19,              group: 'prelay'     },
-    { key: 'prePeak',    label: 'Pre Peak',    startWeek: 19, endWeek: 28,              group: 'prelay'     },
+    { key: 'prePeak',    label: 'Pre Peak',    startWeek: 19, endWeek: 28,              group: 'production' },
     { key: 'layer1',     label: 'Layer 1',     startWeek: 28, endWeek: 45,              group: 'production' },
     { key: 'layer2',     label: 'Layer 2',     startWeek: 45, endWeek: endOfCycleWeek, group: 'production' },
   ], [endOfCycleWeek]);
