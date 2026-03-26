@@ -621,12 +621,19 @@ export default function FeedFormulationPage() {
                     <span className="text-primary text-xl font-black">{fmt(grandTotalFeed)}</span>
                     <div className="text-xs text-muted-foreground font-normal">kg total</div>
                   </td>
-                  {grandIngTotals.map((kg, i) => (
-                    <td key={i} className="px-3 py-4 text-center font-bold text-foreground">
-                      {fmt(kg)}
-                      <div className="text-xs text-muted-foreground font-normal">kg</div>
-                    </td>
-                  ))}
+                  {grandIngTotals.map((kg, i) => {
+                    const ingColor = ING_COLORS[i % ING_COLORS.length];
+                    return (
+                      <td
+                        key={i}
+                        className="px-3 py-4 text-center font-bold"
+                        style={{ background: i % 2 === 0 ? `${ingColor}07` : 'transparent' }}
+                      >
+                        <span style={{ color: ingColor }}>{fmt(kg)}</span>
+                        <div className="text-xs font-normal opacity-60" style={{ color: ingColor }}>kg</div>
+                      </td>
+                    );
+                  })}
                 </tr>
               </tbody>
             </table>
