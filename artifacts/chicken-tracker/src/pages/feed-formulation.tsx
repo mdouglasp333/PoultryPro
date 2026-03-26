@@ -246,7 +246,7 @@ export default function FeedFormulationPage() {
                   {/* Corner cell: sticky left AND top */}
                   <th
                     colSpan={2}
-                    className="sticky left-0 top-0 z-[35] bg-card/95 backdrop-blur-md border-b border-border px-4 py-2 text-left text-xs font-semibold text-muted-foreground"
+                    className="sticky left-0 top-0 z-[35] bg-card border-b border-border px-4 py-2 text-left text-xs font-semibold text-muted-foreground"
                     style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
                   />
                   {groupSpans.map(({ group, label, count }) => {
@@ -255,7 +255,7 @@ export default function FeedFormulationPage() {
                       <th
                         key={group}
                         colSpan={count}
-                        className="top-0 sticky text-center text-xs font-bold uppercase tracking-widest px-2 py-2 border-b border-x backdrop-blur-sm"
+                        className="top-0 sticky text-center text-xs font-bold uppercase tracking-widest px-2 py-2 border-b border-x"
                         style={{
                           background: t.pillBg,
                           color: t.pillText,
@@ -276,14 +276,14 @@ export default function FeedFormulationPage() {
                 {/* ── Column header row – sticky below group row (~38 px) ── */}
                 <tr className="border-b-2 border-border">
                   <th
-                    className="sticky left-0 top-[38px] z-[35] bg-card/95 backdrop-blur-md text-left px-4 py-3 font-bold text-foreground"
+                    className="sticky left-0 top-[38px] z-[35] bg-card text-left px-4 py-3 font-bold text-foreground"
                     style={{ boxShadow: '1px 0 6px 0 hsl(var(--border))' }}
                   >
                     Ingredient
                   </th>
                   <th
-                    className="sticky top-[38px] z-[24] px-3 py-3 text-center font-semibold text-muted-foreground whitespace-nowrap backdrop-blur-sm"
-                    style={{ background: 'hsl(var(--muted) / 0.92)' }}
+                    className="sticky top-[38px] z-[24] px-3 py-3 text-center font-semibold text-muted-foreground whitespace-nowrap"
+                    style={{ background: 'hsl(var(--muted))', boxShadow: '0 3px 8px -2px rgba(0,0,0,0.12)' }}
                   >
                     Price / kg<br /><span className="font-normal text-xs">(UGX)</span>
                   </th>
@@ -292,7 +292,7 @@ export default function FeedFormulationPage() {
                     return (
                       <th
                         key={p.key}
-                        className="sticky top-[38px] z-[24] px-3 py-3 text-center font-bold whitespace-nowrap border-x backdrop-blur-sm"
+                        className="sticky top-[38px] z-[24] px-3 py-3 text-center font-bold whitespace-nowrap border-x"
                         style={{
                           background: t.pillBg,
                           color: t.pillText,
@@ -490,19 +490,19 @@ export default function FeedFormulationPage() {
                 <tr className="border-b-2 border-border">
                   {/* Sticky corner: left + top */}
                   <th
-                    className="sticky left-0 top-0 z-[35] text-left px-4 py-3.5 font-bold text-foreground backdrop-blur-md border-b-2 border-border"
+                    className="sticky left-0 top-0 z-[35] text-left px-4 py-3.5 font-bold text-foreground border-b-2 border-border"
                     style={{ background: '#f8f8f6', boxShadow: '1px 0 6px 0 hsl(var(--border))' }}
                   >
                     Growth Stage
                   </th>
                   <th
-                    className="sticky top-0 z-[24] px-3 py-3.5 text-center font-bold text-foreground whitespace-nowrap backdrop-blur-sm"
+                    className="sticky top-0 z-[24] px-3 py-3.5 text-center font-bold text-foreground whitespace-nowrap"
                     style={{ background: '#f8f8f6', boxShadow: '0 3px 8px -2px rgba(0,0,0,0.10)' }}
                   >
                     Duration
                   </th>
                   <th
-                    className="sticky top-0 z-[24] px-4 py-3.5 text-center font-bold text-foreground whitespace-nowrap backdrop-blur-sm"
+                    className="sticky top-0 z-[24] px-4 py-3.5 text-center font-bold text-foreground whitespace-nowrap"
                     style={{ background: '#f8f8f6', boxShadow: '0 3px 8px -2px rgba(0,0,0,0.10)' }}
                   >
                     Total Feed (kg)
@@ -512,7 +512,7 @@ export default function FeedFormulationPage() {
                     return (
                       <th
                         key={ing.name}
-                        className="sticky top-0 z-[24] px-3 py-3 text-center font-semibold whitespace-nowrap backdrop-blur-sm"
+                        className="sticky top-0 z-[24] px-3 py-3 text-center font-semibold whitespace-nowrap"
                         style={{
                           borderTop: `3px solid ${ingColor}`,
                           background: '#f8f8f6',
