@@ -11,11 +11,11 @@ export const summaryCache = new TtlCache<unknown>(30_000);
 
 function getFeedPhase(ageWeeks: number): string {
   if (ageWeeks < 1) return "Pre Starter";
-  if (ageWeeks < 8) return "Starter";
-  if (ageWeeks < 12) return "Grower";
-  if (ageWeeks < 16) return "Developer";
-  if (ageWeeks < 18) return "Pre Layer";
-  if (ageWeeks < 20) return "Pre Peak";
+  if (ageWeeks < 4) return "Starter";
+  if (ageWeeks < 8) return "Grower";
+  if (ageWeeks < 12) return "Developer";
+  if (ageWeeks < 16) return "Pre Layer";
+  if (ageWeeks < 18) return "Pre Peak";
   if (ageWeeks < 40) return "Layer 1";
   return "Layer 2";
 }
