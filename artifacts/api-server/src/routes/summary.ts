@@ -21,19 +21,38 @@ function getFeedPhase(ageWeeks: number): string {
 }
 
 function getFeedPerBirdKg(ageWeeks: number): number {
-  if (ageWeeks < 1) return 0.011;
-  if (ageWeeks < 2) return 0.019;
-  if (ageWeeks < 3) return 0.026;
-  if (ageWeeks < 4) return 0.032;
-  if (ageWeeks < 5) return 0.038;
-  if (ageWeeks < 6) return 0.043;
-  if (ageWeeks < 7) return 0.049;
-  if (ageWeeks < 8) return 0.053;
-  if (ageWeeks < 12) return 0.060;
-  if (ageWeeks < 16) return 0.075;
-  if (ageWeeks < 18) return 0.090;
-  if (ageWeeks < 20) return 0.100;
-  return 0.110;
+  // Per-week rates sourced from Excel (backend ageWeeks = daysPassed / 7)
+  if (ageWeeks <  1) return 0.011;
+  if (ageWeeks <  2) return 0.019;
+  if (ageWeeks <  3) return 0.026;
+  if (ageWeeks <  4) return 0.032;
+  if (ageWeeks <  5) return 0.038;
+  if (ageWeeks <  6) return 0.043;
+  if (ageWeeks <  7) return 0.048;
+  if (ageWeeks <  8) return 0.052;
+  if (ageWeeks <  9) return 0.055;
+  if (ageWeeks < 10) return 0.059;
+  if (ageWeeks < 11) return 0.062;
+  if (ageWeeks < 12) return 0.065;
+  if (ageWeeks < 13) return 0.068;
+  if (ageWeeks < 14) return 0.071;
+  if (ageWeeks < 15) return 0.075;
+  if (ageWeeks < 16) return 0.080;
+  if (ageWeeks < 17) return 0.086;
+  if (ageWeeks < 18) return 0.095;
+  if (ageWeeks < 19) return 0.101;
+  if (ageWeeks < 20) return 0.105;
+  if (ageWeeks < 21) return 0.108;
+  if (ageWeeks < 22) return 0.110;
+  if (ageWeeks < 23) return 0.112;
+  if (ageWeeks < 24) return 0.114;
+  if (ageWeeks < 25) return 0.116;
+  if (ageWeeks < 26) return 0.118;
+  if (ageWeeks < 27) return 0.120;
+  if (ageWeeks < 28) return 0.122;
+  if (ageWeeks < 29) return 0.123;
+  if (ageWeeks < 30) return 0.124;
+  return 0.125;
 }
 
 const PRODUCTION_PCT_TABLE: Record<number, number> = {

@@ -11,24 +11,47 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Save, AlertCircle, FlaskConical, Bird } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
-// ── Feed intake per bird per day (kg) — mirrors summary.ts ──────────────────
-function getFeedPerBirdKg(ageWeeks: number): number {
-  if (ageWeeks < 1)  return 0.011;
-  if (ageWeeks < 2)  return 0.019;
-  if (ageWeeks < 3)  return 0.026;
-  if (ageWeeks < 4)  return 0.032;
-  if (ageWeeks < 5)  return 0.038;
-  if (ageWeeks < 6)  return 0.043;
-  if (ageWeeks < 7)  return 0.049;
-  if (ageWeeks < 8)  return 0.053;
-  if (ageWeeks < 12) return 0.060;
-  if (ageWeeks < 16) return 0.075;
-  if (ageWeeks < 18) return 0.090;
-  if (ageWeeks < 20) return 0.100;
-  return 0.110;
+// ── Feed intake per bird per day (kg) indexed by DISPLAY week number ─────────
+// Display week w = backend ageWeek w-1 (for w≥2). Rates sourced from Excel.
+const DISPLAY_WEEK_FEED_RATES: number[] = [
+  0.011, // w=0  Pre Starter
+  0.011, // w=1  (Pre Starter tail — not used in phase loop)
+  0.019, // w=2  Starter
+  0.026, // w=3
+  0.032, // w=4
+  0.038, // w=5
+  0.043, // w=6
+  0.048, // w=7  Grower
+  0.052, // w=8
+  0.055, // w=9
+  0.059, // w=10
+  0.062, // w=11 Developer
+  0.065, // w=12
+  0.068, // w=13
+  0.071, // w=14
+  0.075, // w=15
+  0.080, // w=16
+  0.086, // w=17
+  0.095, // w=18 Pre Layer
+  0.101, // w=19
+  0.105, // w=20 Pre Peak
+  0.108, // w=21
+  0.110, // w=22
+  0.112, // w=23
+  0.114, // w=24
+  0.116, // w=25
+  0.118, // w=26
+  0.120, // w=27
+  0.122, // w=28
+  0.123, // w=29 Layer 1
+  0.124, // w=30
+];
+function getFeedPerBirdKg(displayWeek: number): number {
+  if (displayWeek < DISPLAY_WEEK_FEED_RATES.length) return DISPLAY_WEEK_FEED_RATES[displayWeek];
+  return 0.125; // Layer 1 week 31+ and all Layer 2
 }
 
-// Total feed consumed per bird across [startWeek, endWeek)
+// Total feed consumed per bird across [startWeek, calcEndWeek)
 function phaseFeedPerBird(startWeek: number, endWeek: number): number {
   let total = 0;
   for (let w = startWeek; w < endWeek; w++) total += getFeedPerBirdKg(w) * 7;
