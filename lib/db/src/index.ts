@@ -4,7 +4,7 @@ import * as schema from "./schema";
 
 const { Pool } = pg;
 
-const resolvedDbUrl = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL;
+const resolvedDbUrl = process.env.DATABASE_URL;
 
 if (!resolvedDbUrl) {
   throw new Error(

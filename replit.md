@@ -11,7 +11,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Package manager**: pnpm
 - **TypeScript version**: 5.9
 - **API framework**: Express 5
-- **Database**: PostgreSQL (Neon — external, set via `NEON_DATABASE_URL` secret) + Drizzle ORM
+- **Database**: PostgreSQL (Replit built-in, `DATABASE_URL`) + Drizzle ORM
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
@@ -105,9 +105,8 @@ Database layer using Drizzle ORM with PostgreSQL.
 
 ## Deployment
 
-- **GitHub**: `mdouglasp333/stephens-poultry-farm` (`master` branch)
-- **Render**: Docker-based deployment, auto-deploys on push to master. `DATABASE_URL` + `SESSION_SECRET` env vars required.
-- **Database**: Neon PostgreSQL (accessed via `NEON_DATABASE_URL` secret on Replit, `DATABASE_URL` on Render)
+- **Hosting**: Replit only (no GitHub, no Render)
+- **Database**: Replit built-in PostgreSQL (`DATABASE_URL` — managed automatically)
 
 ## Key Implementation Notes
 
