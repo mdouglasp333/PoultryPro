@@ -10,6 +10,7 @@ import {
   useGetFeedFormulation,
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
+import { useAuth } from "@/lib/auth";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Trash2,
@@ -22,8 +23,10 @@ import {
   Lock,
   Save,
   X,
+  FileDown,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
+import * as XLSX from "xlsx";
 import {
   BarChart,
   Bar,
@@ -68,6 +71,8 @@ const PHASE_KEYS: Record<string, string> = {
 
 export default function Report() {
   const [tab, setTab] = useState<Tab>("daily");
+  const { user } = useAuth();
+  const isAdmin = ["admin", "superadmin"].includes(user?.role ?? "");
 
   const { data: records } = useGetDailyRecords();
   const { data: expenses } = useGetExpenses();
@@ -137,6 +142,99 @@ export default function Report() {
     ? [...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     : [];
 
+  // ── Excel export (admin only) ──────────────────────────────────────────────
+  function exportToExcel() {
+    const wb = XLSX.utils.book_new();
+
+    // Sheet 1: Daily Records (oldest first)
+    const dailyRows = [...(records ?? [])]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((r) => {
+        const fc = feedCostForRecord(r.date, r.feedConsumedKg ?? 0);
+        return {
+          "Date": r.date,
+          "Feed Phase": phaseForRecord(r.date),
+          "Feed (kg)": r.feedConsumedKg ?? 0,
+          "Feed Cost (UGX)": Math.round(fc),
+          "Eggs Collected": r.eggsCollected ?? 0,
+          "Eggs Sold": r.eggsSold ?? 0,
+          "Egg Revenue (UGX)": r.eggRevenueUgx ?? 0,
+          "Birds Culled": r.birdsCulledSold ?? 0,
+          "Cull Revenue (UGX)": r.cullRevenueUgx ?? 0,
+          "Manure Revenue (UGX)": r.pooRevenueUgx ?? 0,
+          "Bird Deaths": r.deadBirdsToday ?? 0,
+          "Notes": r.notes ?? "",
+        };
+      });
+    const wsDaily = XLSX.utils.json_to_sheet(dailyRows.length > 0 ? dailyRows : [{ "Date": "No records yet" }]);
+    wsDaily["!cols"] = [
+      { wch: 12 }, { wch: 14 }, { wch: 10 }, { wch: 16 }, { wch: 16 },
+      { wch: 12 }, { wch: 18 }, { wch: 14 }, { wch: 18 }, { wch: 20 },
+      { wch: 12 }, { wch: 30 },
+    ];
+    XLSX.utils.book_append_sheet(wb, wsDaily, "Daily Records");
+
+    // Sheet 2: Expenses
+    const expenseRows = [...(expenses ?? [])]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((e) => ({
+        "Date": e.date,
+        "Category": e.category,
+        "Amount (UGX)": e.amountUgx ?? 0,
+        "Notes": e.notes ?? "",
+      }));
+    const wsExp = XLSX.utils.json_to_sheet(expenseRows.length > 0 ? expenseRows : [{ "Date": "No expenses yet" }]);
+    wsExp["!cols"] = [{ wch: 12 }, { wch: 20 }, { wch: 16 }, { wch: 35 }];
+    XLSX.utils.book_append_sheet(wb, wsExp, "Expenses");
+
+    // Sheet 3: Egg Production
+    const eggRows = (production ?? [])
+      .filter((p) => p.productionPct > 0)
+      .map((p) => {
+        const projected = Math.round(p.projectedEggs ?? 0);
+        const actual = p.actualEggs ?? 0;
+        return {
+          "Week": p.week,
+          "Lay Rate (%)": ((p.productionPct ?? 0) * 100).toFixed(1),
+          "Projected Eggs": projected,
+          "Actual Eggs": actual || "",
+          "Trays (÷30)": actual > 0 ? Math.floor(actual / 30) : "",
+          "Variance": actual > 0 ? actual - projected : "",
+        };
+      });
+    const wsEggs = XLSX.utils.json_to_sheet(eggRows.length > 0 ? eggRows : [{ "Week": "No data yet" }]);
+    wsEggs["!cols"] = [{ wch: 8 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 12 }];
+    XLSX.utils.book_append_sheet(wb, wsEggs, "Egg Production");
+
+    // Sheet 4: Financial Summary
+    const s = summary;
+    const fmt2 = (n: number | null | undefined) => Math.round(n ?? 0);
+    const financialRows = s ? [
+      { "Metric": "Total Revenue (UGX)", "Value": fmt2(s.totalRevenue) },
+      { "Metric": "Total Expenses (UGX)", "Value": fmt2(s.totalExpenses) },
+      { "Metric": "Net Profit / Loss (UGX)", "Value": fmt2(s.netProfit) },
+      { "Metric": "Feed Cost — ref (UGX)", "Value": fmt2(s.totalFeedCost) },
+      { "Metric": "Egg Revenue (UGX)", "Value": fmt2(s.totalEggRevenue) },
+      { "Metric": "Cull Revenue (UGX)", "Value": fmt2(s.totalCullRevenue) },
+      { "Metric": "Manure Revenue (UGX)", "Value": fmt2(s.totalPooRevenue) },
+      { "Metric": "Cost per Egg (UGX)", "Value": fmt2(s.costPerEgg) },
+      { "Metric": "Break-even per Tray (UGX)", "Value": fmt2(s.breakEvenPricePerTray) },
+      { "Metric": "Suggested Price per Tray (UGX)", "Value": fmt2(s.suggestedPricePerTray) },
+      { "Metric": "Market Price per Tray (UGX)", "Value": fmt2(s.marketPricePerTray ?? 12000) },
+      { "Metric": "Current Feed Phase", "Value": s.currentFeedPhase ?? "—" },
+      { "Metric": "Flock Age (weeks)", "Value": s.flockAgeWeeks?.toFixed(1) ?? "—" },
+      { "Metric": "Live Birds", "Value": fmt2(s.currentLiveBirds) },
+      { "Metric": "Mortality Rate (%)", "Value": ((s.mortalityRate ?? 0) * 100).toFixed(2) },
+    ] : [{ "Metric": "No data", "Value": "" }];
+    const wsFin = XLSX.utils.json_to_sheet(financialRows);
+    wsFin["!cols"] = [{ wch: 35 }, { wch: 20 }];
+    XLSX.utils.book_append_sheet(wb, wsFin, "Financial Summary");
+
+    // Download
+    const date = new Date().toISOString().split("T")[0];
+    XLSX.writeFile(wb, `SPF_Report_${date}.xlsx`);
+  }
+
   const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     { id: "daily", label: "Daily Records", icon: <Calendar className="w-4 h-4" /> },
     { id: "expenses", label: "Expenses", icon: <Wallet className="w-4 h-4" /> },
@@ -146,9 +244,20 @@ export default function Report() {
 
   return (
     <Layout>
-      <div className="mb-6">
-        <h1 className="text-3xl font-display font-bold text-foreground">Reports</h1>
-        <p className="text-muted-foreground mt-1">Complete farm data history and financial analysis.</p>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-display font-bold text-foreground">Reports</h1>
+          <p className="text-muted-foreground mt-1">Complete farm data history and financial analysis.</p>
+        </div>
+        {isAdmin && (
+          <button
+            onClick={exportToExcel}
+            className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all text-sm whitespace-nowrap"
+          >
+            <FileDown className="w-4 h-4" />
+            Export Excel
+          </button>
+        )}
       </div>
 
       {/* Tab bar */}
