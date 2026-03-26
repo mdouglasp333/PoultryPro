@@ -96,15 +96,13 @@ export default function Dashboard() {
   const formatUGX = (val: number) => new Intl.NumberFormat('en-UG', { style: 'currency', currency: 'UGX', maximumFractionDigits: 0 }).format(val || 0);
   const formatNum = (val: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(val || 0);
 
-  const _totalWeeks    = data.flockAgeWeeks || 0;
-  const completedWeeks = Math.floor(_totalWeeks);
-  const remainingDays  = Math.round((_totalWeeks - completedWeeks) * 7);
-  // +1 because the flock is currently IN the next week after completing N full weeks
-  const ageWeeks = completedWeeks + 1;
-  const ageDays  = remainingDays;
-  const ageLabel = ageDays === 0
-    ? `Week ${ageWeeks}`
-    : `Week ${ageWeeks}, Day ${ageDays}`;
+  const _totalWeeks = data.flockAgeWeeks || 0;
+  const totalDays   = Math.round(_totalWeeks * 7);
+  // Week N, Day D where Day 7 ends a week and Day 1 starts the next
+  const _rem     = totalDays % 7;
+  const ageWeeks = totalDays === 0 ? 1 : _rem === 0 ? totalDays / 7 : Math.floor(totalDays / 7) + 1;
+  const ageDays  = totalDays === 0 ? 1 : _rem === 0 ? 7 : _rem;
+  const ageLabel = `Week ${ageWeeks}, Day ${ageDays}`;
 
   const financialData = [
     { name: 'Revenue', value: data.totalRevenue, fill: 'hsl(var(--primary))' },
