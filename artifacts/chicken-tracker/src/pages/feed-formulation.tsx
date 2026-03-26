@@ -161,23 +161,24 @@ export default function FeedFormulationPage() {
   const endOfCycleWeek = flock?.endOfCycleWeek ?? 80;
 
   // ── Phase definitions ─────────────────────────────────────────────────────
+  // endWeek is INCLUSIVE (matches display label) — calculations use endWeek + 1 as exclusive upper bound
   const PHASE_DEFS = useMemo<PhaseDef[]>(() => [
     { key: 'preStarter', label: 'Pre Starter', startWeek:  0, endWeek:  1,              group: 'chick'      },
-    { key: 'starter',    label: 'Starter',     startWeek:  1, endWeek:  6,              group: 'chick'      },
-    { key: 'grower',     label: 'Grower',      startWeek:  6, endWeek: 10,              group: 'growth'     },
-    { key: 'developer',  label: 'Developer',   startWeek: 10, endWeek: 17,              group: 'growth'     },
-    { key: 'preLayer',   label: 'Pre Layer',   startWeek: 17, endWeek: 19,              group: 'prelay'     },
-    { key: 'prePeak',    label: 'Pre Peak',    startWeek: 19, endWeek: 28,              group: 'production' },
-    { key: 'layer1',     label: 'Layer 1',     startWeek: 28, endWeek: 45,              group: 'production' },
-    { key: 'layer2',     label: 'Layer 2',     startWeek: 45, endWeek: endOfCycleWeek, group: 'production' },
+    { key: 'starter',    label: 'Starter',     startWeek:  2, endWeek:  6,              group: 'chick'      },
+    { key: 'grower',     label: 'Grower',      startWeek:  7, endWeek: 10,              group: 'growth'     },
+    { key: 'developer',  label: 'Developer',   startWeek: 11, endWeek: 17,              group: 'growth'     },
+    { key: 'preLayer',   label: 'Pre Layer',   startWeek: 18, endWeek: 19,              group: 'prelay'     },
+    { key: 'prePeak',    label: 'Pre Peak',    startWeek: 20, endWeek: 28,              group: 'production' },
+    { key: 'layer1',     label: 'Layer 1',     startWeek: 29, endWeek: 45,              group: 'production' },
+    { key: 'layer2',     label: 'Layer 2',     startWeek: 46, endWeek: endOfCycleWeek, group: 'production' },
   ], [endOfCycleWeek]);
 
   // ── Requirements calculation ──────────────────────────────────────────────
   const reqRows = useMemo(() => {
     return PHASE_DEFS.map((phase) => {
-      const feedPerBird   = phaseFeedPerBird(phase.startWeek, phase.endWeek);
+      const feedPerBird   = phaseFeedPerBird(phase.startWeek, phase.endWeek + 1);
       const totalFeedKg   = feedPerBird * liveBirds;
-      const weeksDuration = phase.endWeek - phase.startWeek;
+      const weeksDuration = phase.endWeek - phase.startWeek + 1;
       const mixTotal      = ingredients.reduce((s, ing) => s + (ing[phase.key] ?? 0), 0);
       const ingBreakdown  = ingredients.map((ing) => ({
         name:  ing.name,
