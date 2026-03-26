@@ -109,8 +109,8 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         {/* Logo / Header */}
         <div className="text-center mb-8">
-          <div className="w-20 h-20 rounded-2xl bg-white border border-border flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary/20 overflow-hidden">
-            <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-contain p-1" />
+          <div className="w-20 h-20 rounded-full overflow-hidden mx-auto mb-4 shadow-lg shadow-primary/20">
+            <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-cover" />
           </div>
           <h1 className="text-2xl font-display font-bold text-foreground">STEPHENS POULTRY FARM</h1>
           <p className="text-muted-foreground text-sm mt-1">Farm Management System</p>

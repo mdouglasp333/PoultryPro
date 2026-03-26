@@ -230,8 +230,8 @@ export function Layout({ children }: { children: ReactNode }) {
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="h-16 flex items-center px-6 border-b border-border gap-3 flex-shrink-0">
-        <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 overflow-hidden flex-shrink-0 shadow-sm">
-          <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-contain p-0.5" />
+        <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 shadow-sm">
+          <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-cover" />
         </div>
         <span className="font-display font-bold text-base text-foreground tracking-tight leading-tight">
           STEPHENS<br />POULTRY FARM
@@ -355,8 +355,8 @@ export function Layout({ children }: { children: ReactNode }) {
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 flex-1 min-w-0">
-            <div className="w-7 h-7 rounded-md bg-primary/10 border border-primary/20 overflow-hidden flex-shrink-0">
-              <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-contain p-0.5" />
+            <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0">
+              <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-cover" />
             </div>
             <span className="font-display font-bold text-sm text-foreground tracking-tight truncate">
               STEPHENS POULTRY FARM
