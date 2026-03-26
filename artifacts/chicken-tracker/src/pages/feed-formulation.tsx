@@ -6,7 +6,7 @@ import {
   FeedIngredient
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Save, AlertCircle, FlaskConical, Bird } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -99,6 +99,18 @@ const GROUP_THEME: Record<StageGroup, {
   },
 };
 
+// Unique accent colour per ingredient row/column (cycles if more than 8)
+const ING_COLORS = [
+  '#E11D48', // rose
+  '#D97706', // amber
+  '#059669', // emerald
+  '#2563EB', // blue
+  '#7C3AED', // violet
+  '#0891B2', // cyan
+  '#DB2777', // pink
+  '#65A30D', // lime
+];
+
 export default function FeedFormulationPage() {
   const { data: formulation, isLoading } = useGetFeedFormulation();
   const { data: flock }                  = useGetFlock();
@@ -109,6 +121,9 @@ export default function FeedFormulationPage() {
   const isUser = user?.role === "user";
 
   const [ingredients, setIngredients] = useState<FeedIngredient[]>([]);
+  const [hoveredIng, setHoveredIng]   = useState<number | null>(null);
+  const onIngEnter = useCallback((i: number) => setHoveredIng(i), []);
+  const onIngLeave = useCallback(() => setHoveredIng(null), []);
 
   useEffect(() => {
     if (formulation?.ingredients) setIngredients(formulation.ingredients);
@@ -290,55 +305,92 @@ export default function FeedFormulationPage() {
               </thead>
 
               <tbody>
-                {ingredients.map((ing, i) => (
-                  <tr key={ing.name} className="border-b border-border/50 hover:bg-muted/10 transition-colors">
-                    <td
-                      className="sticky left-0 z-10 bg-card px-4 py-3 font-semibold text-foreground"
-                      style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                {ingredients.map((ing, i) => {
+                  const ingColor  = ING_COLORS[i % ING_COLORS.length];
+                  const isHovered = hoveredIng === i;
+                  const isEven    = i % 2 === 0;
+                  const rowBaseBg = isEven ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.18)';
+                  const rowBg     = isHovered ? `${ingColor}14` : rowBaseBg;
+                  return (
+                    <tr
+                      key={ing.name}
+                      className="border-b border-border/40 transition-colors"
+                      style={{ background: rowBg }}
+                      onMouseEnter={() => onIngEnter(i)}
+                      onMouseLeave={onIngLeave}
                     >
-                      {ing.name}
-                    </td>
-                    <td className="px-3 py-3 text-center bg-muted/20">
-                      <input
-                        type="number"
-                        value={ing.pricePerKgUgx || ''}
-                        onChange={(e) => handleChange(i, 'pricePerKgUgx', e.target.value)}
-                        disabled={isUser}
-                        className={`w-24 px-2 py-1 border border-border rounded text-sm outline-none text-center ${isUser ? "opacity-60 cursor-not-allowed bg-muted" : "focus:border-primary bg-background"}`}
-                      />
-                    </td>
-                    {phases.map(phase => {
-                      const t = phaseTheme(phase);
-                      const val = ing[phase] ?? 0;
-                      return (
-                        <td
-                          key={phase}
-                          className="px-2 py-3 text-center border-x"
-                          style={{
-                            background: val > 0 ? t.rowBg : 'transparent',
-                            borderColor: `${t.pillBorder}44`,
-                          }}
-                        >
-                          <input
-                            type="number"
-                            value={val || ''}
-                            onChange={(e) => handleChange(i, phase, e.target.value)}
-                            disabled={isUser}
-                            className={`w-16 px-2 py-1 text-center border rounded text-sm outline-none transition-colors font-medium ${
-                              isUser
-                                ? "opacity-60 cursor-not-allowed bg-muted border-transparent"
-                                : val > 0
-                                  ? "border-transparent focus:border-current"
-                                  : "border-transparent hover:border-border focus:border-primary"
-                            }`}
-                            style={val > 0 && !isUser ? { color: t.feedColor } : {}}
-                            placeholder="—"
+                      {/* Sticky ingredient name cell with unique left-border colour */}
+                      <td
+                        className="sticky left-0 z-10 px-4 py-3 font-semibold text-foreground transition-colors"
+                        style={{
+                          background: rowBg,
+                          borderLeft: `4px solid ${ingColor}`,
+                          boxShadow: '1px 0 0 0 hsl(var(--border))',
+                        }}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                            style={{ background: ingColor }}
                           />
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+                          {ing.name}
+                        </div>
+                      </td>
+
+                      {/* Price cell */}
+                      <td
+                        className="px-3 py-3 text-center transition-colors"
+                        style={{ background: isHovered ? `${ingColor}0d` : 'hsl(var(--muted) / 0.25)' }}
+                      >
+                        <input
+                          type="number"
+                          value={ing.pricePerKgUgx || ''}
+                          onChange={(e) => handleChange(i, 'pricePerKgUgx', e.target.value)}
+                          disabled={isUser}
+                          className={`w-24 px-2 py-1 border border-border rounded text-sm outline-none text-center ${isUser ? "opacity-60 cursor-not-allowed bg-muted" : "focus:border-primary bg-background"}`}
+                        />
+                      </td>
+
+                      {/* Phase cells */}
+                      {phases.map(phase => {
+                        const t   = phaseTheme(phase);
+                        const val = ing[phase] ?? 0;
+                        return (
+                          <td
+                            key={phase}
+                            className="px-2 py-3 text-center border-x transition-colors"
+                            style={{
+                              background: val > 0
+                                ? isHovered
+                                  ? `${ingColor}18`
+                                  : t.rowBg
+                                : isHovered
+                                  ? `${ingColor}0a`
+                                  : 'transparent',
+                              borderColor: `${t.pillBorder}44`,
+                            }}
+                          >
+                            <input
+                              type="number"
+                              value={val || ''}
+                              onChange={(e) => handleChange(i, phase, e.target.value)}
+                              disabled={isUser}
+                              className={`w-16 px-2 py-1 text-center border rounded text-sm outline-none transition-colors font-medium ${
+                                isUser
+                                  ? "opacity-60 cursor-not-allowed bg-muted border-transparent"
+                                  : val > 0
+                                    ? "border-transparent focus:border-current"
+                                    : "border-transparent hover:border-border focus:border-primary"
+                              }`}
+                              style={val > 0 ? { color: ingColor, fontWeight: 600 } : {}}
+                              placeholder="—"
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
 
                 {/* Totals row */}
                 <tr className="border-t-2 border-border font-bold">
@@ -438,12 +490,26 @@ export default function FeedFormulationPage() {
                   <th className="px-4 py-3.5 text-center font-bold text-foreground whitespace-nowrap">
                     Total Feed (kg)
                   </th>
-                  {ingredients.map(ing => (
-                    <th key={ing.name} className="px-3 py-3.5 text-center font-semibold text-foreground whitespace-nowrap">
-                      {ing.name}
-                      <div className="text-xs font-normal text-muted-foreground">(kg)</div>
-                    </th>
-                  ))}
+                  {ingredients.map((ing, ii) => {
+                    const ingColor = ING_COLORS[ii % ING_COLORS.length];
+                    return (
+                      <th
+                        key={ing.name}
+                        className="px-3 py-3 text-center font-semibold whitespace-nowrap"
+                        style={{
+                          borderTop: `3px solid ${ingColor}`,
+                          background: ii % 2 === 0 ? `${ingColor}08` : 'transparent',
+                          color: ingColor,
+                        }}
+                      >
+                        <div className="flex items-center justify-center gap-1.5 mb-0.5">
+                          <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: ingColor }} />
+                          {ing.name}
+                        </div>
+                        <div className="text-xs font-normal opacity-60">(kg)</div>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody>
@@ -514,15 +580,22 @@ export default function FeedFormulationPage() {
                         </td>
 
                         {/* Per-ingredient */}
-                        {row.ingBreakdown.map((ing) => (
-                          <td key={ing.name} className="px-3 py-3.5 text-center">
-                            {ing.inMix === 0 ? (
-                              <span className="text-muted-foreground/30 text-base">—</span>
-                            ) : (
-                              <span className="font-medium text-foreground">{fmt(ing.kg)}</span>
-                            )}
-                          </td>
-                        ))}
+                        {row.ingBreakdown.map((ing, ii) => {
+                          const ingColor = ING_COLORS[ii % ING_COLORS.length];
+                          return (
+                            <td
+                              key={ing.name}
+                              className="px-3 py-3.5 text-center"
+                              style={{ background: ii % 2 === 0 ? `${ingColor}07` : 'transparent' }}
+                            >
+                              {ing.inMix === 0 ? (
+                                <span className="text-muted-foreground/30 text-base">—</span>
+                              ) : (
+                                <span className="font-semibold" style={{ color: ingColor }}>{fmt(ing.kg)}</span>
+                              )}
+                            </td>
+                          );
+                        })}
                       </tr>
                     </>
                   );
