@@ -123,7 +123,9 @@ export default function DashboardScreen() {
               value={(() => {
                 if (summary?.flockAgeWeeks == null) return "—";
                 const d = Math.round(summary.flockAgeWeeks * 7);
-                return `Wk ${Math.floor(d / 7)}, D${(d % 7) + 1}`;
+                const wk = d === 0 ? 0 : Math.floor((d - 1) / 7) + 1;
+                const dy = d === 0 ? 1 : ((d - 1) % 7) + 1;
+                return `Wk ${wk}, D${dy}`;
               })()}
               sub={summary?.currentFeedPhase ?? undefined}
               color="#7C3AED"

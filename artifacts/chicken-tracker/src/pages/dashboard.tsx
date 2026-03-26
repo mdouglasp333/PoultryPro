@@ -98,9 +98,10 @@ export default function Dashboard() {
 
   const _totalWeeks = data.flockAgeWeeks || 0;
   const totalDays   = Math.round(_totalWeeks * 7);
-  // Week 0 = placement week; increments every 7 days. Day 1–7 within each week.
-  const ageWeeks = Math.floor(totalDays / 7);
-  const ageDays  = (totalDays % 7) + 1;
+  // Day 0 (placement) = Week 0, Day 1.
+  // From day 1 onward: week = floor((d-1)/7)+1, day = ((d-1)%7)+1  (always 1–7).
+  const ageWeeks = totalDays === 0 ? 0 : Math.floor((totalDays - 1) / 7) + 1;
+  const ageDays  = totalDays === 0 ? 1 : ((totalDays - 1) % 7) + 1;
   const ageLabel = `Week ${ageWeeks}, Day ${ageDays}`;
 
   const financialData = [
