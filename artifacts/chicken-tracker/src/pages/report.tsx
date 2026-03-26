@@ -71,8 +71,7 @@ const PHASE_KEYS: Record<string, string> = {
 
 export default function Report() {
   const [tab, setTab] = useState<Tab>("daily");
-  const { user } = useAuth();
-  const isAdmin = ["admin", "superadmin"].includes(user?.role ?? "");
+  const { canAdmin } = useAuth();
 
   const { data: records } = useGetDailyRecords();
   const { data: expenses } = useGetExpenses();
@@ -249,7 +248,7 @@ export default function Report() {
           <h1 className="text-3xl font-display font-bold text-foreground">Reports</h1>
           <p className="text-muted-foreground mt-1">Complete farm data history and financial analysis.</p>
         </div>
-        {isAdmin && (
+        {canAdmin && (
           <button
             onClick={exportToExcel}
             className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all text-sm whitespace-nowrap"
