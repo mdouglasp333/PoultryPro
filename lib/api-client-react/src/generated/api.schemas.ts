@@ -163,9 +163,15 @@ export interface Summary {
   mortalityRate?: number;
   currentLiveBirds?: number;
   flockAgeWeeks?: number;
+  flockStartDate?: string;
   currentFeedPhase?: string;
   dailyFeedRequirementKg?: number;
   projectedEggsPerDay?: number;
+  marketPricePerTray?: number;
+  profitMarginPct?: number;
+  marketVsSuggestedDiff?: number;
+  nextNcdIbDate?: string | null;
+  nextDewormingDate?: string | null;
 }
 
 export interface VaccinationEntry {

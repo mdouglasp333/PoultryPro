@@ -25,7 +25,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
-const SW_CACHE_NAME = "spf-v3";
+const SW_CACHE_NAME = "spf-v4";
 
 // ─── IndexedDB auth cache ────────────────────────────────────────────────────
 const IDB_NAME    = "spf-auth-db";
