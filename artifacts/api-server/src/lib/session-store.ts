@@ -1,15 +1,13 @@
 import session from "express-session";
-import connectPgSimple from "connect-pg-simple";
+import MemoryStore from "memorystore";
 
-const PgStore = connectPgSimple(session);
+const MemorySessionStore = MemoryStore(session);
 
 /**
- * PostgreSQL-backed session store.
- * Sessions survive server restarts — users stay logged in.
+ * Singleton in-memory session store.
+ * Exported so the Bearer-token auth path can read sessions directly
+ * without a database round-trip.
  */
-export const sessionStore = new PgStore({
-  conString: process.env.DATABASE_URL,
-  tableName: "session",
-  pruneSessionInterval: 60 * 60, // prune expired sessions every hour
-  errorLog: (err) => console.error("[session-store]", err),
-}) as any;
+export const sessionStore = new MemorySessionStore({
+  checkPeriod: 86_400_000, // prune expired entries once per day
+});
