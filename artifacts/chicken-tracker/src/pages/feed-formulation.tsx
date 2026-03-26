@@ -206,54 +206,173 @@ export default function FeedFormulationPage() {
       </div>
 
       {/* ── Mix formula table ─────────────────────────────────────────────── */}
-      <div className="table-container overflow-x-auto">
-        <table className="w-full min-w-[1000px]">
-          <thead>
-            <tr>
-              <th className="sticky left-0 bg-muted/95 backdrop-blur-md z-10 shadow-[1px_0_0_0_hsl(var(--border))]">Ingredient</th>
-              <th>Price/kg (UGX)</th>
-              {phaseLabels.map(label => <th key={label} className="text-center">{label}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {ingredients.map((ing, i) => (
-              <tr key={ing.name}>
-                <td className="sticky left-0 bg-card z-10 shadow-[1px_0_0_0_hsl(var(--border))] font-medium">{ing.name}</td>
-                <td>
-                  <input
-                    type="number"
-                    value={ing.pricePerKgUgx || ''}
-                    onChange={(e) => handleChange(i, 'pricePerKgUgx', e.target.value)}
-                    disabled={isUser}
-                    className={`w-24 px-2 py-1 border border-border rounded text-sm outline-none ${isUser ? "opacity-60 cursor-not-allowed bg-muted" : "focus:border-primary"}`}
+      {(() => {
+        // Map each phase key → its group theme (safe to do inline since PHASE_DEFS is stable)
+        const phaseTheme = (key: PhaseKey) => GROUP_THEME[PHASE_DEFS.find(p => p.key === key)!.group];
+
+        // Build group spans for the top header row: [{ group, label, count }]
+        type GroupSpan = { group: StageGroup; label: string; count: number };
+        const groupSpans = phases.reduce<GroupSpan[]>((acc, key) => {
+          const g = PHASE_DEFS.find(p => p.key === key)!.group;
+          if (acc.length > 0 && acc[acc.length - 1].group === g) {
+            acc[acc.length - 1].count++;
+          } else {
+            acc.push({ group: g, label: GROUP_THEME[g].label, count: 1 });
+          }
+          return acc;
+        }, []);
+
+        return (
+          <div className="overflow-x-auto rounded-2xl border border-border shadow-sm">
+            <table className="w-full min-w-[1000px] border-collapse text-sm">
+              <thead>
+                {/* Group header row */}
+                <tr>
+                  <th
+                    colSpan={2}
+                    className="sticky left-0 z-10 bg-muted/95 backdrop-blur-md border-b border-border px-4 py-2 text-left text-xs font-semibold text-muted-foreground"
+                    style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
                   />
-                </td>
-                {phases.map(phase => (
-                  <td key={phase} className="text-center">
-                    <input
-                      type="number"
-                      value={ing[phase] || ''}
-                      onChange={(e) => handleChange(i, phase, e.target.value)}
-                      disabled={isUser}
-                      className={`w-16 px-2 py-1 text-center border border-transparent rounded text-sm outline-none transition-colors ${isUser ? "opacity-60 cursor-not-allowed bg-muted" : "hover:border-border focus:border-primary focus:bg-primary/5"}`}
-                      placeholder="-"
-                    />
-                  </td>
+                  {groupSpans.map(({ group, label, count }) => {
+                    const t = GROUP_THEME[group];
+                    return (
+                      <th
+                        key={group}
+                        colSpan={count}
+                        className="text-center text-xs font-bold uppercase tracking-widest px-2 py-2 border-b border-x"
+                        style={{
+                          background: t.pillBg,
+                          color: t.pillText,
+                          borderColor: t.pillBorder,
+                        }}
+                      >
+                        <span
+                          className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle"
+                          style={{ background: t.borderColor }}
+                        />
+                        {label}
+                      </th>
+                    );
+                  })}
+                </tr>
+
+                {/* Column header row */}
+                <tr className="border-b-2 border-border">
+                  <th
+                    className="sticky left-0 z-10 bg-muted/95 backdrop-blur-md text-left px-4 py-3 font-bold text-foreground"
+                    style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                  >
+                    Ingredient
+                  </th>
+                  <th className="px-3 py-3 text-center font-semibold text-muted-foreground whitespace-nowrap bg-muted/40">
+                    Price / kg<br /><span className="font-normal text-xs">(UGX)</span>
+                  </th>
+                  {PHASE_DEFS.map(p => {
+                    const t = GROUP_THEME[p.group];
+                    return (
+                      <th
+                        key={p.key}
+                        className="px-3 py-3 text-center font-bold whitespace-nowrap border-x"
+                        style={{
+                          background: t.pillBg,
+                          color: t.pillText,
+                          borderColor: `${t.pillBorder}88`,
+                          borderBottomWidth: '3px',
+                          borderBottomColor: t.borderColor,
+                        }}
+                      >
+                        {p.label}
+                        <div className="text-xs font-normal opacity-70">Wk {p.startWeek}–{p.endWeek}</div>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+
+              <tbody>
+                {ingredients.map((ing, i) => (
+                  <tr key={ing.name} className="border-b border-border/50 hover:bg-muted/10 transition-colors">
+                    <td
+                      className="sticky left-0 z-10 bg-card px-4 py-3 font-semibold text-foreground"
+                      style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                    >
+                      {ing.name}
+                    </td>
+                    <td className="px-3 py-3 text-center bg-muted/20">
+                      <input
+                        type="number"
+                        value={ing.pricePerKgUgx || ''}
+                        onChange={(e) => handleChange(i, 'pricePerKgUgx', e.target.value)}
+                        disabled={isUser}
+                        className={`w-24 px-2 py-1 border border-border rounded text-sm outline-none text-center ${isUser ? "opacity-60 cursor-not-allowed bg-muted" : "focus:border-primary bg-background"}`}
+                      />
+                    </td>
+                    {phases.map(phase => {
+                      const t = phaseTheme(phase);
+                      const val = ing[phase] ?? 0;
+                      return (
+                        <td
+                          key={phase}
+                          className="px-2 py-3 text-center border-x"
+                          style={{
+                            background: val > 0 ? t.rowBg : 'transparent',
+                            borderColor: `${t.pillBorder}44`,
+                          }}
+                        >
+                          <input
+                            type="number"
+                            value={val || ''}
+                            onChange={(e) => handleChange(i, phase, e.target.value)}
+                            disabled={isUser}
+                            className={`w-16 px-2 py-1 text-center border rounded text-sm outline-none transition-colors font-medium ${
+                              isUser
+                                ? "opacity-60 cursor-not-allowed bg-muted border-transparent"
+                                : val > 0
+                                  ? "border-transparent focus:border-current"
+                                  : "border-transparent hover:border-border focus:border-primary"
+                            }`}
+                            style={val > 0 && !isUser ? { color: t.feedColor } : {}}
+                            placeholder="—"
+                          />
+                        </td>
+                      );
+                    })}
+                  </tr>
                 ))}
-              </tr>
-            ))}
-            <tr className="bg-muted/30 font-bold border-t-2 border-border">
-              <td className="sticky left-0 bg-muted/95 z-10 shadow-[1px_0_0_0_hsl(var(--border))] py-4">Total Mix Size (kg)</td>
-              <td></td>
-              {phases.map(phase => (
-                <td key={phase} className="text-center py-4">
-                  {ingredients.reduce((s, ing) => s + (ing[phase] || 0), 0)}
-                </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+
+                {/* Totals row */}
+                <tr className="border-t-2 border-border font-bold">
+                  <td
+                    className="sticky left-0 z-10 bg-muted/95 px-4 py-4 text-foreground"
+                    style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                  >
+                    Total Mix Size
+                    <div className="text-xs font-normal text-muted-foreground">kg per batch</div>
+                  </td>
+                  <td className="bg-muted/40" />
+                  {phases.map(phase => {
+                    const t = phaseTheme(phase);
+                    const total = ingredients.reduce((s, ing) => s + (ing[phase] || 0), 0);
+                    return (
+                      <td
+                        key={phase}
+                        className="px-3 py-4 text-center border-x text-base"
+                        style={{
+                          background: t.pillBg,
+                          color: t.feedColor,
+                          borderColor: `${t.pillBorder}88`,
+                        }}
+                      >
+                        {total > 0 ? total : <span className="text-muted-foreground/40 text-sm font-normal">—</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        );
+      })()}
 
       {/* ── Feed Requirements by Growth Stage ────────────────────────────── */}
       <div className="mt-14">
