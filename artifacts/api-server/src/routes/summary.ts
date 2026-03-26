@@ -10,14 +10,14 @@ const router: IRouter = Router();
 export const summaryCache = new TtlCache<unknown>(30_000);
 
 function getFeedPhase(ageWeeks: number): string {
-  if (ageWeeks < 1) return "Pre Starter";
-  if (ageWeeks < 4) return "Starter";
-  if (ageWeeks < 8) return "Grower";
-  if (ageWeeks < 12) return "Developer";
-  if (ageWeeks < 16) return "Pre Layer";
-  if (ageWeeks < 18) return "Pre Peak";
-  if (ageWeeks < 40) return "Layer 1";
-  return "Layer 2";
+  if (ageWeeks < 1)  return "Pre Starter"; // day 0–7
+  if (ageWeeks < 6)  return "Starter";     // day 8–41
+  if (ageWeeks < 10) return "Grower";      // day 42–69
+  if (ageWeeks < 17) return "Developer";   // day 70–118
+  if (ageWeeks < 19) return "Pre Layer";   // day 119–132
+  if (ageWeeks < 28) return "Pre Peak";    // day 133–195
+  if (ageWeeks < 45) return "Layer 1";     // day 196–314
+  return "Layer 2";                        // day 315+
 }
 
 function getFeedPerBirdKg(ageWeeks: number): number {
