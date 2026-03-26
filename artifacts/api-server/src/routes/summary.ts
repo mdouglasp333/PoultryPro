@@ -92,7 +92,13 @@ router.get("/summary", async (req, res): Promise<void> => {
   if (flock) {
     const startDate = new Date(flock.startDate);
     const now = new Date();
-    const daysPassed = Math.max(0, Math.floor((now.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
+    // Compute daysPassed using East Africa Time (UTC+3) calendar dates
+    const EAT_MS = 3 * 60 * 60 * 1000;
+    const nowEAT   = new Date(now.getTime()       + EAT_MS);
+    const startEAT = new Date(startDate.getTime() + EAT_MS);
+    const nowDay   = Date.UTC(nowEAT.getUTCFullYear(),   nowEAT.getUTCMonth(),   nowEAT.getUTCDate());
+    const startDay = Date.UTC(startEAT.getUTCFullYear(), startEAT.getUTCMonth(), startEAT.getUTCDate());
+    const daysPassed = Math.max(0, Math.floor((nowDay - startDay) / (1000 * 60 * 60 * 24)));
     flockAgeWeeks = daysPassed / 7;
 
     const totalDead = dailyRows.reduce((sum, r) => sum + (r.deadBirdsToday ?? 0), 0);
