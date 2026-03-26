@@ -2,12 +2,13 @@ import {
   useGetFeedFormulation, 
   useUpdateFeedFormulation,
   useGetFlock,
+  useGetSummary,
   FeedIngredient
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useState, useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Save, AlertCircle, FlaskConical } from "lucide-react";
+import { Save, AlertCircle, FlaskConical, Bird } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
 // ── Feed intake per bird per day (kg) — mirrors summary.ts ──────────────────
@@ -27,12 +28,10 @@ function getFeedPerBirdKg(ageWeeks: number): number {
   return 0.110;
 }
 
-// Total feed consumed per bird across [startWeek, endWeek) in kg
+// Total feed consumed per bird across [startWeek, endWeek)
 function phaseFeedPerBird(startWeek: number, endWeek: number): number {
   let total = 0;
-  for (let w = startWeek; w < endWeek; w++) {
-    total += getFeedPerBirdKg(w) * 7;
-  }
+  for (let w = startWeek; w < endWeek; w++) total += getFeedPerBirdKg(w) * 7;
   return total;
 }
 
@@ -42,28 +41,77 @@ const fmt = (n: number) =>
     : n.toLocaleString("en-UG", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 type PhaseKey = 'preStarter' | 'starter' | 'grower' | 'developer' | 'preLayer' | 'prePeak' | 'layer1' | 'layer2';
+type StageGroup = 'chick' | 'growth' | 'prelay' | 'production';
 
 interface PhaseDef {
   key:       PhaseKey;
   label:     string;
   startWeek: number;
   endWeek:   number;
+  group:     StageGroup;
 }
+
+// ── Visual theme per stage group ─────────────────────────────────────────────
+const GROUP_THEME: Record<StageGroup, {
+  label:       string;
+  rowBg:       string;   // inline style bg colour
+  borderColor: string;   // left border accent
+  pillBg:      string;   // badge bg
+  pillText:    string;   // badge text
+  pillBorder:  string;   // badge border
+  feedColor:   string;   // total feed cell colour
+}> = {
+  chick: {
+    label:       'Chick Phase',
+    rowBg:       'rgba(251,191,36,0.07)',
+    borderColor: '#F59E0B',
+    pillBg:      '#FEF3C7',
+    pillText:    '#92400E',
+    pillBorder:  '#FCD34D',
+    feedColor:   '#D97706',
+  },
+  growth: {
+    label:       'Growth Phase',
+    rowBg:       'rgba(59,130,246,0.06)',
+    borderColor: '#3B82F6',
+    pillBg:      '#EFF6FF',
+    pillText:    '#1E40AF',
+    pillBorder:  '#93C5FD',
+    feedColor:   '#2563EB',
+  },
+  prelay: {
+    label:       'Pre-Lay Phase',
+    rowBg:       'rgba(139,92,246,0.06)',
+    borderColor: '#8B5CF6',
+    pillBg:      '#F5F3FF',
+    pillText:    '#5B21B6',
+    pillBorder:  '#C4B5FD',
+    feedColor:   '#7C3AED',
+  },
+  production: {
+    label:       'Production Phase',
+    rowBg:       'rgba(61,107,80,0.07)',
+    borderColor: '#3d6b50',
+    pillBg:      '#ECFDF5',
+    pillText:    '#064E3B',
+    pillBorder:  '#6EE7B7',
+    feedColor:   '#3d6b50',
+  },
+};
 
 export default function FeedFormulationPage() {
   const { data: formulation, isLoading } = useGetFeedFormulation();
-  const { data: flock } = useGetFlock();
-  const updateMutation = useUpdateFeedFormulation();
-  const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { data: flock }                  = useGetFlock();
+  const { data: summary }                = useGetSummary();
+  const updateMutation                   = useUpdateFeedFormulation();
+  const queryClient                      = useQueryClient();
+  const { user }                         = useAuth();
   const isUser = user?.role === "user";
 
   const [ingredients, setIngredients] = useState<FeedIngredient[]>([]);
 
   useEffect(() => {
-    if (formulation?.ingredients) {
-      setIngredients(formulation.ingredients);
-    }
+    if (formulation?.ingredients) setIngredients(formulation.ingredients);
   }, [formulation]);
 
   const handleChange = (index: number, field: keyof FeedIngredient, value: string) => {
@@ -91,63 +139,48 @@ export default function FeedFormulationPage() {
   const phases: PhaseKey[] = ['preStarter', 'starter', 'grower', 'developer', 'preLayer', 'prePeak', 'layer1', 'layer2'];
   const phaseLabels = ['Pre Starter', 'Starter', 'Grower', 'Developer', 'Pre Layer', 'Pre Peak', 'Layer 1', 'Layer 2'];
 
-  // ── Requirements table data ─────────────────────────────────────────────────
+  // ── Live birds (auto-updates from summary) ───────────────────────────────
+  const liveBirds     = summary?.currentLiveBirds ?? flock?.numberOfBirds ?? 0;
+  const initialBirds  = flock?.numberOfBirds ?? 0;
+  const deaths        = initialBirds - liveBirds;
   const endOfCycleWeek = flock?.endOfCycleWeek ?? 80;
-  const numberOfBirds  = flock?.numberOfBirds  ?? 0;
 
+  // ── Phase definitions ─────────────────────────────────────────────────────
   const PHASE_DEFS = useMemo<PhaseDef[]>(() => [
-    { key: 'preStarter', label: 'Pre Starter', startWeek:  0, endWeek:  1 },
-    { key: 'starter',    label: 'Starter',     startWeek:  1, endWeek:  6 },
-    { key: 'grower',     label: 'Grower',      startWeek:  6, endWeek: 10 },
-    { key: 'developer',  label: 'Developer',   startWeek: 10, endWeek: 17 },
-    { key: 'preLayer',   label: 'Pre Layer',   startWeek: 17, endWeek: 19 },
-    { key: 'prePeak',    label: 'Pre Peak',    startWeek: 19, endWeek: 28 },
-    { key: 'layer1',     label: 'Layer 1',     startWeek: 28, endWeek: 45 },
-    { key: 'layer2',     label: 'Layer 2',     startWeek: 45, endWeek: endOfCycleWeek },
+    { key: 'preStarter', label: 'Pre Starter', startWeek:  0, endWeek:  1,              group: 'chick'      },
+    { key: 'starter',    label: 'Starter',     startWeek:  1, endWeek:  6,              group: 'chick'      },
+    { key: 'grower',     label: 'Grower',      startWeek:  6, endWeek: 10,              group: 'growth'     },
+    { key: 'developer',  label: 'Developer',   startWeek: 10, endWeek: 17,              group: 'growth'     },
+    { key: 'preLayer',   label: 'Pre Layer',   startWeek: 17, endWeek: 19,              group: 'prelay'     },
+    { key: 'prePeak',    label: 'Pre Peak',    startWeek: 19, endWeek: 28,              group: 'prelay'     },
+    { key: 'layer1',     label: 'Layer 1',     startWeek: 28, endWeek: 45,              group: 'production' },
+    { key: 'layer2',     label: 'Layer 2',     startWeek: 45, endWeek: endOfCycleWeek, group: 'production' },
   ], [endOfCycleWeek]);
 
-  // For each phase: { totalFeedKg, ingredients: { name, kg }[] }
+  // ── Requirements calculation ──────────────────────────────────────────────
   const reqRows = useMemo(() => {
     return PHASE_DEFS.map((phase) => {
-      const feedPerBird  = phaseFeedPerBird(phase.startWeek, phase.endWeek);
-      const totalFeedKg  = feedPerBird * numberOfBirds;
+      const feedPerBird   = phaseFeedPerBird(phase.startWeek, phase.endWeek);
+      const totalFeedKg   = feedPerBird * liveBirds;
       const weeksDuration = phase.endWeek - phase.startWeek;
-      const daysDuration  = weeksDuration * 7;
-
-      // Mix total for this phase (sum of all ingredient amounts)
-      const mixTotal = ingredients.reduce((sum, ing) => sum + (ing[phase.key] ?? 0), 0);
-
-      // Per-ingredient totals
-      const ingBreakdown = ingredients.map((ing) => {
-        const fraction = mixTotal > 0 ? (ing[phase.key] ?? 0) / mixTotal : 0;
-        return {
-          name:  ing.name,
-          kg:    fraction * totalFeedKg,
-          inMix: ing[phase.key] ?? 0,
-        };
-      });
-
-      return {
-        phase,
-        weeksDuration,
-        daysDuration,
-        totalFeedKg,
-        ingBreakdown,
-        mixTotal,
-      };
+      const mixTotal      = ingredients.reduce((s, ing) => s + (ing[phase.key] ?? 0), 0);
+      const ingBreakdown  = ingredients.map((ing) => ({
+        name:  ing.name,
+        kg:    mixTotal > 0 ? ((ing[phase.key] ?? 0) / mixTotal) * totalFeedKg : 0,
+        inMix: ing[phase.key] ?? 0,
+      }));
+      return { phase, weeksDuration, totalFeedKg, ingBreakdown, mixTotal };
     });
-  }, [PHASE_DEFS, ingredients, numberOfBirds]);
+  }, [PHASE_DEFS, ingredients, liveBirds]);
 
-  // Grand totals
   const grandTotalFeed = reqRows.reduce((s, r) => s + r.totalFeedKg, 0);
-  const grandIngTotals = ingredients.map((_, i) =>
-    reqRows.reduce((s, r) => s + r.ingBreakdown[i].kg, 0)
-  );
+  const grandIngTotals = ingredients.map((_, i) => reqRows.reduce((s, r) => s + r.ingBreakdown[i].kg, 0));
 
   if (isLoading) return <Layout><div className="p-8 text-center">Loading formulation...</div></Layout>;
 
   return (
     <Layout>
+      {/* ── Page header ───────────────────────────────────────────────────── */}
       <div className="flex justify-between items-end mb-8">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground">Feed Formulation</h1>
@@ -172,7 +205,7 @@ export default function FeedFormulationPage() {
         </p>
       </div>
 
-      {/* ── Formulation mix table ─────────────────────────────────────────── */}
+      {/* ── Mix formula table ─────────────────────────────────────────────── */}
       <div className="table-container overflow-x-auto">
         <table className="w-full min-w-[1000px]">
           <thead>
@@ -185,13 +218,11 @@ export default function FeedFormulationPage() {
           <tbody>
             {ingredients.map((ing, i) => (
               <tr key={ing.name}>
-                <td className="sticky left-0 bg-card z-10 shadow-[1px_0_0_0_hsl(var(--border))] font-medium">
-                  {ing.name}
-                </td>
+                <td className="sticky left-0 bg-card z-10 shadow-[1px_0_0_0_hsl(var(--border))] font-medium">{ing.name}</td>
                 <td>
-                  <input 
-                    type="number" 
-                    value={ing.pricePerKgUgx || ''} 
+                  <input
+                    type="number"
+                    value={ing.pricePerKgUgx || ''}
                     onChange={(e) => handleChange(i, 'pricePerKgUgx', e.target.value)}
                     disabled={isUser}
                     className={`w-24 px-2 py-1 border border-border rounded text-sm outline-none ${isUser ? "opacity-60 cursor-not-allowed bg-muted" : "focus:border-primary"}`}
@@ -199,9 +230,9 @@ export default function FeedFormulationPage() {
                 </td>
                 {phases.map(phase => (
                   <td key={phase} className="text-center">
-                    <input 
-                      type="number" 
-                      value={ing[phase] || ''} 
+                    <input
+                      type="number"
+                      value={ing[phase] || ''}
                       onChange={(e) => handleChange(i, phase, e.target.value)}
                       disabled={isUser}
                       className={`w-16 px-2 py-1 text-center border border-transparent rounded text-sm outline-none transition-colors ${isUser ? "opacity-60 cursor-not-allowed bg-muted" : "hover:border-border focus:border-primary focus:bg-primary/5"}`}
@@ -211,121 +242,197 @@ export default function FeedFormulationPage() {
                 ))}
               </tr>
             ))}
-            
-            {/* Mix totals row */}
             <tr className="bg-muted/30 font-bold border-t-2 border-border">
               <td className="sticky left-0 bg-muted/95 z-10 shadow-[1px_0_0_0_hsl(var(--border))] py-4">Total Mix Size (kg)</td>
               <td></td>
-              {phases.map(phase => {
-                const total = ingredients.reduce((sum, ing) => sum + (ing[phase] || 0), 0);
-                return <td key={phase} className="text-center py-4">{total}</td>;
-              })}
+              {phases.map(phase => (
+                <td key={phase} className="text-center py-4">
+                  {ingredients.reduce((s, ing) => s + (ing[phase] || 0), 0)}
+                </td>
+              ))}
             </tr>
           </tbody>
         </table>
       </div>
 
       {/* ── Feed Requirements by Growth Stage ────────────────────────────── */}
-      <div className="mt-12">
-        <div className="flex items-start gap-3 mb-2">
-          <FlaskConical className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
-          <div>
-            <h2 className="text-xl font-display font-bold text-foreground">Total Feed Requirements by Growth Stage</h2>
-            <p className="text-sm text-muted-foreground mt-0.5">
-              Projected total feed and ingredient quantities for the full cycle based on{" "}
-              <span className="font-semibold text-foreground">{numberOfBirds.toLocaleString()} birds</span>.
-              Ingredient totals are proportional to the mix formula above.
-            </p>
+      <div className="mt-14">
+
+        {/* Section header */}
+        <div className="flex items-start justify-between gap-4 mb-5">
+          <div className="flex items-start gap-3">
+            <FlaskConical className="w-6 h-6 text-primary mt-1 flex-shrink-0" />
+            <div>
+              <h2 className="text-xl font-display font-bold text-foreground">
+                Total Feed Requirements by Growth Stage
+              </h2>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                Full-cycle feed and ingredient projections based on live bird count.
+                Updates automatically as birds are recorded.
+              </p>
+            </div>
+          </div>
+
+          {/* Live birds badge */}
+          <div className="flex-shrink-0 bg-primary/8 border border-primary/20 rounded-xl px-4 py-2.5 text-right min-w-[140px]">
+            <div className="flex items-center justify-end gap-1.5 mb-0.5">
+              <Bird className="w-3.5 h-3.5 text-primary" />
+              <span className="text-xs font-medium text-primary uppercase tracking-wide">Live Birds</span>
+            </div>
+            <div className="text-2xl font-extrabold text-primary">{liveBirds.toLocaleString()}</div>
+            {deaths > 0 && (
+              <div className="text-xs text-muted-foreground mt-0.5">
+                {deaths} lost · {initialBirds.toLocaleString()} initial
+              </div>
+            )}
           </div>
         </div>
 
-        {numberOfBirds === 0 ? (
-          <div className="mt-4 bg-muted/40 border border-border rounded-xl p-6 text-center text-muted-foreground text-sm">
+        {/* Legend */}
+        <div className="flex flex-wrap gap-2 mb-4">
+          {(Object.entries(GROUP_THEME) as [StageGroup, typeof GROUP_THEME[StageGroup]][]).map(([key, t]) => (
+            <span
+              key={key}
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border"
+              style={{ background: t.pillBg, color: t.pillText, borderColor: t.pillBorder }}
+            >
+              <span className="w-2 h-2 rounded-full inline-block" style={{ background: t.borderColor }} />
+              {t.label}
+            </span>
+          ))}
+        </div>
+
+        {liveBirds === 0 ? (
+          <div className="bg-muted/40 border border-border rounded-xl p-6 text-center text-muted-foreground text-sm">
             Configure your flock in Settings to see feed requirement projections.
           </div>
         ) : (
-          <div className="mt-4 overflow-x-auto rounded-2xl border border-border shadow-sm">
-            <table className="w-full min-w-[900px] text-sm">
+          <div className="overflow-x-auto rounded-2xl border border-border shadow-sm">
+            <table className="w-full min-w-[900px] text-sm border-collapse">
               <thead>
-                <tr className="bg-muted/60 border-b border-border">
-                  <th className="sticky left-0 bg-muted/95 backdrop-blur-md z-10 text-left px-4 py-3 font-semibold text-foreground">
+                <tr style={{ background: '#f8f8f6' }} className="border-b-2 border-border">
+                  <th className="sticky left-0 z-10 text-left px-4 py-3.5 font-bold text-foreground border-b-2 border-border"
+                      style={{ background: '#f8f8f6' }}>
                     Growth Stage
                   </th>
-                  <th className="px-3 py-3 text-center font-semibold text-foreground whitespace-nowrap">Duration</th>
-                  <th className="px-3 py-3 text-center font-semibold text-primary whitespace-nowrap">Total Feed (kg)</th>
+                  <th className="px-3 py-3.5 text-center font-bold text-foreground whitespace-nowrap">Duration</th>
+                  <th className="px-4 py-3.5 text-center font-bold text-foreground whitespace-nowrap">
+                    Total Feed (kg)
+                  </th>
                   {ingredients.map(ing => (
-                    <th key={ing.name} className="px-3 py-3 text-center font-semibold text-foreground whitespace-nowrap">
-                      {ing.name} (kg)
+                    <th key={ing.name} className="px-3 py-3.5 text-center font-semibold text-foreground whitespace-nowrap">
+                      {ing.name}
+                      <div className="text-xs font-normal text-muted-foreground">(kg)</div>
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {reqRows.map((row, ri) => {
-                  const isLayerPhase = row.phase.key === 'layer1' || row.phase.key === 'layer2';
+                  const theme = GROUP_THEME[row.phase.group];
+                  const isFirstInGroup = ri === 0 || reqRows[ri - 1].phase.group !== row.phase.group;
                   return (
-                    <tr
-                      key={row.phase.key}
-                      className={[
-                        ri % 2 === 0 ? "bg-card" : "bg-muted/20",
-                        isLayerPhase ? "border-l-2 border-l-primary/40" : "",
-                        "border-b border-border/50 hover:bg-primary/5 transition-colors",
-                      ].join(" ")}
-                    >
-                      {/* Stage name */}
-                      <td className={`sticky left-0 z-10 px-4 py-3 font-medium ${ri % 2 === 0 ? "bg-card" : "bg-muted/20"}`}>
-                        <div className="flex items-center gap-2">
-                          {isLayerPhase && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block flex-shrink-0" />
-                          )}
-                          {row.phase.label}
-                        </div>
-                        <div className="text-xs text-muted-foreground font-normal">
-                          Wk {row.phase.startWeek}–{row.phase.endWeek}
-                        </div>
-                      </td>
+                    <>
+                      {/* Group separator label row */}
+                      {isFirstInGroup && (
+                        <tr key={`sep-${row.phase.group}`}>
+                          <td
+                            colSpan={3 + ingredients.length}
+                            className="px-4 py-1.5 text-xs font-bold uppercase tracking-widest border-b border-t"
+                            style={{
+                              background: theme.pillBg,
+                              color: theme.pillText,
+                              borderColor: theme.pillBorder,
+                            }}
+                          >
+                            <span
+                              className="inline-block w-2 h-2 rounded-full mr-2"
+                              style={{ background: theme.borderColor }}
+                            />
+                            {theme.label}
+                          </td>
+                        </tr>
+                      )}
 
-                      {/* Duration */}
-                      <td className="px-3 py-3 text-center text-muted-foreground">
-                        <span className="font-medium text-foreground">{row.weeksDuration}</span> wks
-                        <div className="text-xs text-muted-foreground">{row.daysDuration} days</div>
-                      </td>
-
-                      {/* Total feed */}
-                      <td className="px-3 py-3 text-center">
-                        <span className="font-bold text-primary text-base">{fmt(row.totalFeedKg)}</span>
-                      </td>
-
-                      {/* Per-ingredient */}
-                      {row.ingBreakdown.map((ing) => (
-                        <td key={ing.name} className="px-3 py-3 text-center text-foreground">
-                          {ing.inMix === 0 ? (
-                            <span className="text-muted-foreground/40">—</span>
-                          ) : (
-                            <span className="font-medium">{fmt(ing.kg)}</span>
-                          )}
+                      {/* Data row */}
+                      <tr
+                        key={row.phase.key}
+                        className="border-b transition-all hover:brightness-95"
+                        style={{
+                          background: theme.rowBg,
+                          borderColor: `${theme.borderColor}22`,
+                          borderLeftWidth: '4px',
+                          borderLeftColor: theme.borderColor,
+                          borderLeftStyle: 'solid',
+                        }}
+                      >
+                        {/* Stage name */}
+                        <td
+                          className="sticky left-0 z-10 px-4 py-3.5 font-semibold"
+                          style={{ background: theme.rowBg, borderLeftWidth: '4px', borderLeftColor: theme.borderColor, borderLeftStyle: 'solid' }}
+                        >
+                          <div>{row.phase.label}</div>
+                          <div className="text-xs font-normal mt-0.5" style={{ color: theme.pillText }}>
+                            Wk {row.phase.startWeek}–{row.phase.endWeek}
+                          </div>
                         </td>
-                      ))}
-                    </tr>
+
+                        {/* Duration */}
+                        <td className="px-3 py-3.5 text-center">
+                          <span className="font-semibold text-foreground">{row.weeksDuration}</span>
+                          <span className="text-muted-foreground"> wks</span>
+                          <div className="text-xs text-muted-foreground">{row.weeksDuration * 7} days</div>
+                        </td>
+
+                        {/* Total feed */}
+                        <td className="px-4 py-3.5 text-center">
+                          <span
+                            className="font-extrabold text-base"
+                            style={{ color: theme.feedColor }}
+                          >
+                            {fmt(row.totalFeedKg)}
+                          </span>
+                        </td>
+
+                        {/* Per-ingredient */}
+                        {row.ingBreakdown.map((ing) => (
+                          <td key={ing.name} className="px-3 py-3.5 text-center">
+                            {ing.inMix === 0 ? (
+                              <span className="text-muted-foreground/30 text-base">—</span>
+                            ) : (
+                              <span className="font-medium text-foreground">{fmt(ing.kg)}</span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    </>
                   );
                 })}
 
                 {/* Grand total row */}
-                <tr className="bg-primary/8 border-t-2 border-primary/30 font-bold">
-                  <td className="sticky left-0 bg-primary/8 z-10 px-4 py-4 text-foreground">
+                <tr className="border-t-2 border-border" style={{ background: 'rgba(61,107,80,0.06)' }}>
+                  <td
+                    className="sticky left-0 z-10 px-4 py-4 font-black text-foreground text-sm border-l-4 border-primary"
+                    style={{ background: 'rgba(61,107,80,0.06)' }}
+                  >
                     FULL CYCLE TOTAL
-                    <div className="text-xs font-normal text-muted-foreground">Wk 0 – Wk {endOfCycleWeek}</div>
-                  </td>
-                  <td className="px-3 py-4 text-center text-muted-foreground">
-                    <span className="font-medium text-foreground">{endOfCycleWeek}</span> wks
-                    <div className="text-xs">{endOfCycleWeek * 7} days</div>
+                    <div className="text-xs font-normal text-muted-foreground mt-0.5">
+                      Wk 0 – Wk {endOfCycleWeek} · {liveBirds.toLocaleString()} live birds
+                    </div>
                   </td>
                   <td className="px-3 py-4 text-center">
-                    <span className="text-primary text-lg font-extrabold">{fmt(grandTotalFeed)}</span>
+                    <span className="font-bold text-foreground">{endOfCycleWeek}</span>
+                    <span className="text-muted-foreground"> wks</span>
+                    <div className="text-xs text-muted-foreground">{endOfCycleWeek * 7} days</div>
+                  </td>
+                  <td className="px-4 py-4 text-center">
+                    <span className="text-primary text-xl font-black">{fmt(grandTotalFeed)}</span>
+                    <div className="text-xs text-muted-foreground font-normal">kg total</div>
                   </td>
                   {grandIngTotals.map((kg, i) => (
                     <td key={i} className="px-3 py-4 text-center font-bold text-foreground">
                       {fmt(kg)}
+                      <div className="text-xs text-muted-foreground font-normal">kg</div>
                     </td>
                   ))}
                 </tr>
@@ -335,8 +442,9 @@ export default function FeedFormulationPage() {
         )}
 
         <p className="text-xs text-muted-foreground mt-3 pl-1">
-          * Feed intake curve: Pre-Starter 11g/bird/day → Layer 110g/bird/day, ramping weekly per industry standard.
-          Ingredient totals assume no mortality and mix formula as defined above.
+          * Feed intake ramps from 11 g/bird/day (Pre Starter) to 110 g/bird/day (Layer) following industry
+          standard weekly curves. Ingredient totals are proportional to the mix formula above.
+          Figures auto-update when daily mortality records change.
         </p>
       </div>
 
