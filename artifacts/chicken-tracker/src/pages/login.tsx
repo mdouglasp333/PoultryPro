@@ -44,7 +44,7 @@ async function gatherDebugInfo(): Promise<string> {
   // SW cache
   if ("caches" in window) {
     try {
-      const cache = await caches.open("spf-v2");
+      const cache = await caches.open("spf-v3");
       const keys  = await cache.keys();
       const meKey = keys.find(k => k.url.includes("/api/auth/me"));
       lines.push(`sw-cache: ${meKey ? "HAS /api/auth/me" : `no me (${keys.length} entries)`}`);
