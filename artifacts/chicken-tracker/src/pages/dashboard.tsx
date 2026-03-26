@@ -11,7 +11,7 @@ import {
   LineChart, Line, Legend, Area, AreaChart
 } from "recharts";
 import { 
-  TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing,
+  TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
   Wheat, Scale, CircleDollarSign
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";

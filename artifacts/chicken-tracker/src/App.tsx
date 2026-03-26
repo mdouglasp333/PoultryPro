@@ -1,6 +1,6 @@
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
-import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQueryClient, QueryCache, MutationCache } from "@tanstack/react-query";
 import Dashboard from "./pages/dashboard";
 import DailyRecords from "./pages/daily-records";
 import Report from "./pages/report";
@@ -17,7 +17,21 @@ import { FlockProvider } from "./lib/flock-context";
 import { OfflineProvider } from "./lib/offline-context";
 import { playBell } from "./lib/sounds";
 
+function dispatchUnauthorized() {
+  window.dispatchEvent(new Event("spf:unauthorized"));
+}
+
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error) => {
+      if ((error as any)?.status === 401) dispatchUnauthorized();
+    },
+  }),
+  mutationCache: new MutationCache({
+    onError: (error) => {
+      if ((error as any)?.status === 401) dispatchUnauthorized();
+    },
+  }),
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,

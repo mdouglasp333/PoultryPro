@@ -233,6 +233,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { fetchMe(); }, []);
 
+  // If any API query returns 401, immediately clear the user so the login
+  // page is shown instead of a blank / broken screen.
+  useEffect(() => {
+    const handle = () => setUser(null);
+    window.addEventListener("spf:unauthorized", handle);
+    return () => window.removeEventListener("spf:unauthorized", handle);
+  }, []);
+
   const verifyOffline = async (username: string, password: string): Promise<void> => {
     // Layer 1: IndexedDB / localStorage
     const cached = await loadCache();
