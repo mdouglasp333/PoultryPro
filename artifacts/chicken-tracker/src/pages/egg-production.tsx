@@ -38,7 +38,7 @@ export default function EggProductionPage() {
 
   // Build chart data — only weeks with production (18+)
   const layingWeeks = production?.filter(p => p.productionPct > 0) ?? [];
-  const currentWeek = Math.floor(summary?.flockAgeWeeks ?? 0);
+  const currentWeek = Math.floor(summary?.flockAgeWeeks ?? 0) + 1;
 
   const chartData = layingWeeks.map(row => ({
     week: row.week,

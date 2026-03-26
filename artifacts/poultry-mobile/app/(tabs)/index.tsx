@@ -120,7 +120,7 @@ export default function DashboardScreen() {
             <StatCard
               icon="clock"
               label="Age"
-              value={summary?.flockAgeWeeks != null ? `Wk ${summary.flockAgeWeeks}` : "—"}
+              value={summary?.flockAgeWeeks != null ? `Wk ${Math.floor(summary.flockAgeWeeks) + 1}` : "—"}
               sub={summary?.currentFeedPhase ?? undefined}
               color="#7C3AED"
               bg="#EDE9FE"
