@@ -94,15 +94,22 @@ export default function Report() {
     }
   }
 
-  const getFlockStartDate = () => summary ? null : null; // summary has flockAgeWeeks
-  // We'll compute day offset from the daily record date vs flock start
-  // We don't have flock start in summary, but we can infer from age and today's date
-  const today = new Date();
-  const flockAgeWeeks = summary?.flockAgeWeeks ?? 0;
-  const flockStartMs = today.getTime() - flockAgeWeeks * 7 * 24 * 60 * 60 * 1000;
+  // Use the actual flock start date from the summary (accurate, no time-of-day drift)
+  // Fall back to computing from flockAgeWeeks only if startDate isn't available yet
+  const flockStartMs = (() => {
+    if (summary?.flockStartDate) {
+      // Parse as UTC midnight to avoid timezone shifts
+      return new Date(summary.flockStartDate + "T00:00:00Z").getTime();
+    }
+    // Fallback: snap to midnight to avoid time-of-day drift
+    const approx = new Date().getTime() - (summary?.flockAgeWeeks ?? 0) * 7 * 24 * 60 * 60 * 1000;
+    const d = new Date(approx);
+    d.setUTCHours(0, 0, 0, 0);
+    return d.getTime();
+  })();
 
   function feedCostForRecord(date: string, feedKg: number): number {
-    const recordDate = new Date(date).getTime();
+    const recordDate = new Date(date + "T00:00:00Z").getTime();
     const dayOffset = (recordDate - flockStartMs) / (1000 * 60 * 60 * 24);
     const weekOffset = Math.max(0, dayOffset / 7);
     const phase = getFeedPhase(weekOffset);
@@ -111,7 +118,7 @@ export default function Report() {
   }
 
   function phaseForRecord(date: string): string {
-    const recordDate = new Date(date).getTime();
+    const recordDate = new Date(date + "T00:00:00Z").getTime();
     const dayOffset = (recordDate - flockStartMs) / (1000 * 60 * 60 * 24);
     const weekOffset = Math.max(0, dayOffset / 7);
     return getFeedPhase(weekOffset);
@@ -169,6 +176,7 @@ export default function Report() {
           feedCostForRecord={feedCostForRecord}
           phaseForRecord={phaseForRecord}
           costPerKgForPhase={costPerKgForPhase}
+          currentFeedPhase={summary?.currentFeedPhase}
           deleteRecord={(id) => {
             if (confirm("Delete this record?")) {
               deleteRecord.mutate({ id }, {
@@ -249,12 +257,14 @@ function DailyTab({
   feedCostForRecord,
   phaseForRecord,
   costPerKgForPhase,
+  currentFeedPhase,
   deleteRecord,
 }: {
   records: any[];
   feedCostForRecord: (date: string, kg: number) => number;
   phaseForRecord: (date: string) => string;
   costPerKgForPhase: (phase: string) => number;
+  currentFeedPhase?: string;
   deleteRecord: (id: number) => void;
 }) {
   const todayStr = new Date().toISOString().split("T")[0];
@@ -343,9 +353,13 @@ function DailyTab({
     phaseMap[phase].cost += cost;
     phaseMap[phase].days += 1;
   }
+  // Always include the current active phase so the transition shows immediately
+  if (currentFeedPhase && !phaseMap[currentFeedPhase]) {
+    phaseMap[currentFeedPhase] = { kg: 0, cost: 0, days: 0 };
+  }
   const phaseBreakdown = PHASE_ORDER
     .filter((p) => phaseMap[p])
-    .map((p) => ({ phase: p, ...phaseMap[p] }));
+    .map((p) => ({ phase: p, ...phaseMap[p], isCurrent: p === currentFeedPhase }));
   const maxKg = Math.max(...phaseBreakdown.map((p) => p.kg), 1);
 
   const totalFeed = records.reduce((s, r) => s + (r.feedConsumedKg ?? 0), 0);
@@ -382,26 +396,33 @@ function DailyTab({
               </p>
             </div>
             <span className="text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
-              {phaseBreakdown.length} stage{phaseBreakdown.length !== 1 ? "s" : ""} active
+              {phaseBreakdown.length} stage{phaseBreakdown.length !== 1 ? "s" : ""}
             </span>
           </div>
           <div className="space-y-3">
-            {phaseBreakdown.map(({ phase, kg, cost, days }) => {
+            {phaseBreakdown.map(({ phase, kg, cost, days, isCurrent }) => {
               const barPct = Math.round((kg / maxKg) * 100);
               const colorCls = PHASE_COLORS[phase] ?? "bg-muted border-border text-foreground";
               const barCls = PHASE_BAR_COLORS[phase] ?? "bg-primary";
               const costPerKg = costPerKgForPhase(phase);
               return (
-                <div key={phase} className={`rounded-xl border px-4 py-3 ${colorCls}`}>
+                <div key={phase} className={`rounded-xl border px-4 py-3 ${colorCls} ${isCurrent ? "ring-2 ring-offset-1 ring-current" : ""}`}>
                   <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-3">
                       <span className="text-sm font-bold">{phase}</span>
-                      <span className="text-xs opacity-70">{days} day{days !== 1 ? "s" : ""}</span>
+                      {isCurrent && (
+                        <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-current/10 border border-current/30">
+                          Current Phase
+                        </span>
+                      )}
+                      {days > 0 && (
+                        <span className="text-xs opacity-70">{days} day{days !== 1 ? "s" : ""}</span>
+                      )}
                     </div>
                     <div className="flex items-center gap-4 text-right">
                       <div>
                         <p className="text-xs opacity-60 uppercase tracking-wide font-medium">Feed</p>
-                        <p className="font-display font-bold text-sm">{kg.toFixed(1)} kg</p>
+                        <p className="font-display font-bold text-sm">{kg > 0 ? kg.toFixed(1) + " kg" : "—"}</p>
                       </div>
                       <div>
                         <p className="text-xs opacity-60 uppercase tracking-wide font-medium">Cost/kg</p>
@@ -409,7 +430,7 @@ function DailyTab({
                       </div>
                       <div>
                         <p className="text-xs opacity-60 uppercase tracking-wide font-medium">Subtotal</p>
-                        <p className="font-display font-bold text-sm">{ugx(Math.round(cost))}</p>
+                        <p className="font-display font-bold text-sm">{cost > 0 ? ugx(Math.round(cost)) : "—"}</p>
                       </div>
                     </div>
                   </div>

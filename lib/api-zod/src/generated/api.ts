@@ -363,6 +363,7 @@ export const GetSummaryResponse = zod.object({
   mortalityRate: zod.number().optional(),
   currentLiveBirds: zod.number().optional(),
   flockAgeWeeks: zod.number().optional(),
+  flockStartDate: zod.string().optional(),
   currentFeedPhase: zod.string().optional(),
   dailyFeedRequirementKg: zod.number().optional(),
   projectedEggsPerDay: zod.number().optional(),

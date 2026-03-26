@@ -89,10 +89,15 @@ export default function DailyRecords() {
   const currentPricePerBird = flock?.expectedSalePriceSpentHen ?? 12000;
 
   const calcFeedCost = (date: string, feedKg: number): number => {
-    if (!formulation?.ingredients || !summary?.flockAgeWeeks) return 0;
-    const todayMs = new Date().getTime();
-    const flockStartMs = todayMs - summary.flockAgeWeeks * 7 * 24 * 60 * 60 * 1000;
-    const recordMs = new Date(date).getTime();
+    if (!formulation?.ingredients || !summary) return 0;
+    // Use the actual flock start date from summary (no time-of-day drift)
+    const flockStartMs = summary.flockStartDate
+      ? new Date(summary.flockStartDate + "T00:00:00Z").getTime()
+      : (() => {
+          const approx = new Date().getTime() - (summary.flockAgeWeeks ?? 0) * 7 * 24 * 60 * 60 * 1000;
+          const d = new Date(approx); d.setUTCHours(0, 0, 0, 0); return d.getTime();
+        })();
+    const recordMs = new Date(date + "T00:00:00Z").getTime();
     const dayOffset = (recordMs - flockStartMs) / (1000 * 60 * 60 * 24);
     const weekOffset = Math.max(0, dayOffset / 7);
     const phase = getFeedPhase(weekOffset);

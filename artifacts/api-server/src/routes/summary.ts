@@ -257,6 +257,7 @@ router.get("/summary", async (req, res): Promise<void> => {
     mortalityRate,
     currentLiveBirds,
     flockAgeWeeks,
+    flockStartDate: flock?.startDate ?? null,
     currentFeedPhase,
     dailyFeedRequirementKg,
     projectedEggsPerDay,
