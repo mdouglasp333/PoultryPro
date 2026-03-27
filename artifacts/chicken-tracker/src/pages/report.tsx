@@ -285,6 +285,7 @@ export default function Report() {
           phaseForRecord={phaseForRecord}
           costPerKgForPhase={costPerKgForPhase}
           currentFeedPhase={summary?.currentFeedPhase}
+          flockAgeWeeks={summary?.flockAgeWeeks ?? 0}
           deleteRecord={(id) => {
             if (confirm("Delete this record?")) {
               deleteRecord.mutate({ id }, {
@@ -360,12 +361,25 @@ const PHASE_BAR_COLORS: Record<string, string> = {
   "Layer 2":     "bg-pink-400",
 };
 
+// Days elapsed since each phase started (based on getFeedPhase thresholds)
+const PHASE_START_DAYS: Record<string, number> = {
+  "Pre Starter": 0,
+  "Starter":     Math.round(1  * 7),  // ageWeeks=1  → day 7
+  "Grower":      Math.round(6  * 7),  // ageWeeks=6  → day 42
+  "Developer":   Math.round(10 * 7),  // ageWeeks=10 → day 70
+  "Pre Layer":   Math.round(17 * 7),  // ageWeeks=17 → day 119
+  "Pre Peak":    Math.round(19 * 7),  // ageWeeks=19 → day 133
+  "Layer 1":     Math.round(28 * 7),  // ageWeeks=28 → day 196
+  "Layer 2":     Math.round(45 * 7),  // ageWeeks=45 → day 315
+};
+
 function DailyTab({
   records,
   feedCostForRecord,
   phaseForRecord,
   costPerKgForPhase,
   currentFeedPhase,
+  flockAgeWeeks,
   deleteRecord,
 }: {
   records: any[];
@@ -373,6 +387,7 @@ function DailyTab({
   phaseForRecord: (date: string) => string;
   costPerKgForPhase: (phase: string) => number;
   currentFeedPhase?: string;
+  flockAgeWeeks: number;
   deleteRecord: (id: number) => void;
 }) {
   const todayStr = new Date().toISOString().split("T")[0];
@@ -464,6 +479,14 @@ function DailyTab({
   // Always include the current active phase so the transition shows immediately
   if (currentFeedPhase && !phaseMap[currentFeedPhase]) {
     phaseMap[currentFeedPhase] = { kg: 0, cost: 0, days: 0 };
+  }
+  // For the current active phase, use actual calendar days elapsed (not just record count)
+  // so days in phase is accurate even if today's record hasn't been entered yet.
+  if (currentFeedPhase && currentFeedPhase in PHASE_START_DAYS) {
+    const todayDaysPassed = Math.round(flockAgeWeeks * 7);
+    const phaseStartDay   = PHASE_START_DAYS[currentFeedPhase];
+    const daysElapsed     = Math.max(1, todayDaysPassed - phaseStartDay + 1);
+    phaseMap[currentFeedPhase].days = Math.max(phaseMap[currentFeedPhase].days, daysElapsed);
   }
   const phaseBreakdown = PHASE_ORDER
     .filter((p) => phaseMap[p])
