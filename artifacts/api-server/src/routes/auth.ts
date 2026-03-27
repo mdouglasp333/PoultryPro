@@ -90,7 +90,8 @@ router.post("/auth/users", requireAuth, requireRole("admin"), async (req, res): 
     return;
   }
 
-  const user = await createUser(username, password, role as UserRole, displayName);
+  // Assign the new user to the same farm as the admin creating them
+  const user = await createUser(username, password, role as UserRole, displayName, req.user?.farmId ?? null);
   res.status(201).json({
     id: user.id,
     username: user.username,
