@@ -182,8 +182,9 @@ router.get("/summary", async (req, res): Promise<void> => {
   const totalCullRevenue = dailyRows.reduce((sum, r) => sum + (r.cullRevenueUgx ?? 0), 0);
   const totalPooRevenue = dailyRows.reduce((sum, r) => sum + (r.pooRevenueUgx ?? 0), 0);
   const totalRevenue = totalEggRevenue + totalCullRevenue + totalPooRevenue;
-  // totalExpenses includes both actual feed cost and other recorded expenses
-  const totalExpenses = totalFeedCost + totalOtherExpenses;
+  // Ingredient purchases are already captured in Other Expenses, so totalExpenses
+  // uses only the recorded expenses to avoid double-counting feed ingredients
+  const totalExpenses = totalOtherExpenses;
   const netProfit = totalRevenue - totalExpenses;
   const totalActualEggs = dailyRows.reduce((sum, r) => sum + (r.eggsCollected ?? 0), 0);
 
