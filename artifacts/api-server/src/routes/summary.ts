@@ -182,7 +182,8 @@ router.get("/summary", async (req, res): Promise<void> => {
   const totalCullRevenue = dailyRows.reduce((sum, r) => sum + (r.cullRevenueUgx ?? 0), 0);
   const totalPooRevenue = dailyRows.reduce((sum, r) => sum + (r.pooRevenueUgx ?? 0), 0);
   const totalRevenue = totalEggRevenue + totalCullRevenue + totalPooRevenue;
-  const totalExpenses = totalOtherExpenses;
+  // totalExpenses includes both actual feed cost and other recorded expenses
+  const totalExpenses = totalFeedCost + totalOtherExpenses;
   const netProfit = totalRevenue - totalExpenses;
   const totalActualEggs = dailyRows.reduce((sum, r) => sum + (r.eggsCollected ?? 0), 0);
 
@@ -214,7 +215,9 @@ router.get("/summary", async (req, res): Promise<void> => {
       "layer1": "layer1", "layer2": "layer2",
     };
     for (let w = 1; w <= endWeek; w++) {
-      const ageWeeks = w;
+      // Use midpoint of display week w (w-0.5 backend ageWeeks) for accurate
+      // phase classification: week 1 → Pre Starter, week 2 → Starter, etc.
+      const ageWeeks = w - 0.5;
       const feedPerBirdDay = getFeedPerBirdKg(ageWeeks);
       const weekFeed = feedPerBirdDay * currentLiveBirds * 7;
       const phase = getFeedPhase(ageWeeks);
