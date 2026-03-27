@@ -215,8 +215,7 @@ export default function Dashboard() {
           66:1925,67:1925,68:1925,69:1925,70:1925,71:1930,72:1930,73:1930,
           74:1935,75:1935,76:1940,77:1940,78:1940,79:1940,80:1940,
         };
-        const weeks = data.flockAgeWeeks || 0;
-        const wKey = Math.min(Math.round(weeks), 80);
+        const wKey = Math.min(ageWeeks, 80);
         const birdWeight = weightByWeek[wKey] ?? weightByWeek[80];
 
         const glanceStats = [
