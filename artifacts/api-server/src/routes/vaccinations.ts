@@ -11,7 +11,7 @@ import { TtlCache } from "../lib/cache";
 const router: IRouter = Router();
 
 /** Cache vaccination schedule per flockId for 5 minutes (changes rarely). */
-const vaccinationCache = new TtlCache<unknown>(5 * 60_000);
+export const vaccinationCache = new TtlCache<unknown>(5 * 60_000);
 
 const DEFAULT_VACCINATIONS = [
   {

@@ -8,6 +8,8 @@ import {
 } from "@workspace/api-zod";
 import { requireRole } from "../middlewares/authMiddleware";
 import { ensureDefaultFeedIngredients } from "../lib/seed";
+import { vaccinationCache } from "./vaccinations";
+import { summaryCache } from "./summary";
 
 const router: IRouter = Router();
 
@@ -200,6 +202,11 @@ router.put("/flock", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Flock not found" });
     return;
   }
+
+  // Invalidate caches that depend on flock settings (e.g. startDate changes affect vaccination due dates)
+  const cacheKey = String(flockId);
+  vaccinationCache.delete(cacheKey);
+  summaryCache.delete(cacheKey);
 
   res.json(UpdateFlockResponse.parse(row));
 });

@@ -57,6 +57,7 @@ export default function Settings() {
           queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
           queryClient.invalidateQueries({ queryKey: ["/api/flocks"] });
           queryClient.invalidateQueries({ queryKey: ["/api/active-flock"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/vaccination-schedule"] });
           alert("Settings updated successfully. Dashboard will recalculate.");
         }
       }
