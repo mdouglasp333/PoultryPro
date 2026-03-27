@@ -231,16 +231,17 @@ router.get("/summary", async (req, res): Promise<void> => {
   }
 
   const profitMarginPct = flock?.profitMarginPct ?? 0.3;
-  const projectedTotalCost = fullCycleProjectedFeedCost + totalOtherExpenses;
-  const projectedCostPerEgg = fullCycleProjectedEggs > 0 ? projectedTotalCost / fullCycleProjectedEggs : 0;
-  const projectedBreakEvenPerTray = projectedCostPerEgg * 30;
-  const projectedSuggestedPricePerTray = projectedBreakEvenPerTray * (1 + profitMarginPct);
 
+  // Pricing is based entirely on actual recorded expenses:
+  // - Before eggs arrive: actual expenses ÷ projected egg count (early estimate)
+  // - Once eggs are collected: actual expenses ÷ actual eggs (real cost per egg)
   const totalProjectedEggs = fullCycleProjectedEggs;
-  const costPerEgg = totalActualEggs > 0 ? totalExpenses / totalActualEggs : projectedCostPerEgg;
+  const costPerEgg = totalActualEggs > 0
+    ? totalExpenses / totalActualEggs
+    : (fullCycleProjectedEggs > 0 ? totalExpenses / fullCycleProjectedEggs : 0);
   const suggestedPricePerEgg = costPerEgg * (1 + profitMarginPct);
-  const suggestedPricePerTray = projectedSuggestedPricePerTray;
-  const breakEvenPricePerTray = projectedBreakEvenPerTray;
+  const breakEvenPricePerTray = costPerEgg * 30;
+  const suggestedPricePerTray = breakEvenPricePerTray * (1 + profitMarginPct);
 
   const marketPricePerTray = flock?.avgMarketEggPriceTray ?? 12000;
   const marketVsSuggestedDiff = marketPricePerTray - suggestedPricePerTray;
