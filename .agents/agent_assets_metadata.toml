@@ -6,3 +6,9 @@ id = "uIubE2i1WYyzle3MS3eXt"
 uri = "file://artifacts/chicken-tracker/public/images/spf-logo.png"
 type = "image"
 title = "Stephens Poultry Farm — Logo (transparent background)"
+
+[[outputs]]
+id = "YaQkpkpl2BY2fXWj4DVJM"
+uri = "file://artifacts/chicken-tracker/public/icons/icon-512.png"
+type = "image"
+title = "Stephens Poultry Farm Logo (512×512 PNG)"

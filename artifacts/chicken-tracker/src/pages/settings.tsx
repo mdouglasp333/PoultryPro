@@ -8,7 +8,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { Settings as SettingsIcon, Save } from "lucide-react";
+import { Settings as SettingsIcon, Save, Download } from "lucide-react";
 import { useEffect } from "react";
 
 const flockSchema = z.object({
@@ -127,6 +127,33 @@ export default function Settings() {
         </div>
 
       </form>
+
+      {/* Brand Assets */}
+      <div className="max-w-4xl mt-8">
+        <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
+          <h3 className="text-lg font-bold font-display mb-1 border-b border-border/50 pb-2">Brand Assets</h3>
+          <p className="text-sm text-muted-foreground mb-6 mt-3">Download the official farm logo for use on documents, labels, and marketing materials.</p>
+          <div className="flex items-center gap-6">
+            <img
+              src={`${import.meta.env.BASE_URL}icons/icon-512.png`}
+              alt="Stephens Poultry Farm Logo"
+              className="w-24 h-24 rounded-full shadow-md border-2 border-border"
+            />
+            <div>
+              <p className="font-semibold text-foreground">Stephens Poultry Farm Logo</p>
+              <p className="text-sm text-muted-foreground mb-3">512 × 512 px · PNG · Transparent background</p>
+              <a
+                href={`${import.meta.env.BASE_URL}icons/icon-512.png`}
+                download="StephensPoultryFarm-Logo.png"
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold text-sm shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
+              >
+                <Download className="w-4 h-4" />
+                Download Logo (PNG)
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <style>{`
         .input-styled {
