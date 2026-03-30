@@ -10,6 +10,11 @@ import Scene5CTA from '@/scenes/Scene5CTA';
 const TOTAL_SCENES = 6;
 const MIN_SCENE_MS = [4000, 5000, 5000, 18000, 4000, 5000];
 
+// Exact narration durations (ms) used when ?headless=1 so Playwright
+// recording advances scenes in sync with the audio files.
+const NARRATION_MS = [6360, 11520, 9504, 46056, 8448, 8256];
+const IS_HEADLESS  = new URLSearchParams(window.location.search).has('headless');
+
 const NARRATION_SRCS = [
   'scene0.mp3', 'scene1.mp3', 'scene2.mp3',
   'scene3.mp3', 'scene4.mp3', 'scene5.mp3',
@@ -59,6 +64,13 @@ export default function VideoTemplate() {
   }, []);
 
   useEffect(() => {
+    // Headless recording mode: advance scenes on exact narration durations (no audio)
+    if (IS_HEADLESS) {
+      const t = setTimeout(() => advanceScene(currentScene), NARRATION_MS[currentScene]);
+      return () => clearTimeout(t);
+    }
+
+    // Normal mode: audio-driven advancement
     const narrations = narrationRef.current;
     if (!narrations.length) return;
 
@@ -169,8 +181,8 @@ export default function VideoTemplate() {
           )}
         </AnimatePresence>
 
-        {/* Mute toggle */}
-        <button
+        {/* Mute toggle — hidden during headless recording */}
+        {!IS_HEADLESS && <button
           className="absolute top-4 right-4 z-50 w-9 h-9 bg-black/50 backdrop-blur-sm rounded-full flex items-center justify-center border border-white/20 hover:bg-black/70 transition-colors"
           onClick={e => {
             e.stopPropagation();
@@ -187,11 +199,11 @@ export default function VideoTemplate() {
           }}
         >
           <span className="text-base leading-none">{muted ? '🔇' : '🔊'}</span>
-        </button>
+        </button>}
       </div>
 
-      {/* ── Bottom toolbar ── */}
-      <div className="absolute bottom-0 left-0 right-0 flex items-center justify-center gap-3 px-4 pb-4 pt-3 bg-gradient-to-t from-black/80 to-transparent z-50">
+      {/* ── Bottom toolbar — hidden during headless recording ── */}
+      {!IS_HEADLESS && <div className="absolute bottom-0 left-0 right-0 flex items-center justify-center gap-3 px-4 pb-4 pt-3 bg-gradient-to-t from-black/80 to-transparent z-50">
         <button
           onClick={e => { e.stopPropagation(); resetToStart(); }}
           className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2 rounded-full border border-white/20 transition-colors"
@@ -217,7 +229,7 @@ export default function VideoTemplate() {
         >
           ↗ Full Screen
         </a>
-      </div>
+      </div>}
     </div>
   );
 }
