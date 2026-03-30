@@ -16,23 +16,16 @@ const NARRATION_SRCS = [
 ];
 const AMBIENT_SRC    = 'chicken-ambient.mp3';
 const AMBIENT_VOLUME = 0.22;
-const VIDEO_DURATION_MS = 64000; // full loop + small buffer
-
-type RecordState = 'idle' | 'waiting' | 'recording' | 'done';
 
 export default function VideoTemplate() {
-  const [currentScene, setCurrentScene]       = useState(0);
-  const [muted, setMuted]                     = useState(true);
-  const [recordState, setRecordState]         = useState<RecordState>('idle');
-  const [recordProgress, setRecordProgress]   = useState(0); // 0–1
+  const [currentScene, setCurrentScene] = useState(0);
+  const [muted, setMuted]               = useState(true);
 
-  const narrationRef  = useRef<HTMLAudioElement[]>([]);
-  const ambientRef    = useRef<HTMLAudioElement | null>(null);
-  const sceneStartMs  = useRef<number>(Date.now());
-  const pendingTimer  = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const initialized   = useRef(false);
-  const mediaStream   = useRef<MediaStream | null>(null);
-  const recorder      = useRef<MediaRecorder | null>(null);
+  const narrationRef = useRef<HTMLAudioElement[]>([]);
+  const ambientRef   = useRef<HTMLAudioElement | null>(null);
+  const sceneStartMs = useRef<number>(Date.now());
+  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initialized  = useRef(false);
 
   // ── Init audio ─────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -76,8 +69,8 @@ export default function VideoTemplate() {
     sceneStartMs.current = Date.now();
 
     const onEnded = () => {
-      const elapsed    = Date.now() - sceneStartMs.current;
-      const remaining  = MIN_SCENE_MS[currentScene] - elapsed;
+      const elapsed   = Date.now() - sceneStartMs.current;
+      const remaining = MIN_SCENE_MS[currentScene] - elapsed;
       pendingTimer.current = setTimeout(
         () => advanceScene(currentScene),
         Math.max(remaining, 0)
@@ -98,44 +91,38 @@ export default function VideoTemplate() {
     };
   }, [currentScene]);
 
-  // ── Mute sync (state propagation only — no play() calls here) ────────────
+  // ── Mute state sync ────────────────────────────────────────────────────────
   useEffect(() => {
     narrationRef.current.forEach(a => { a.muted = muted; });
     if (ambientRef.current) ambientRef.current.muted = muted;
   }, [muted]);
 
-  // ── Tap to unmute — play() must be called inside the gesture handler ──────
-  const handleTap = useCallback(() => {
+  // ── Tap to unmute: play() inside user-gesture context ─────────────────────
+  const unmute = useCallback(() => {
     if (!muted) return;
     setMuted(false);
 
-    // Unmute + start ambient directly inside the user-gesture callback
     const ambient = ambientRef.current;
     if (ambient) {
-      ambient.muted   = false;
-      ambient.volume  = AMBIENT_VOLUME;
+      ambient.muted  = false;
+      ambient.volume = AMBIENT_VOLUME;
       ambient.currentTime = 0;
       ambient.play().catch(() => {});
     }
 
-    // Restart current narration track (may have been blocked by autoplay)
     const track = narrationRef.current[currentScene];
     if (track) {
       track.muted = false;
-      if (track.paused) {
-        track.currentTime = 0;
-        track.play().catch(() => {});
-      }
+      if (track.paused) { track.currentTime = 0; track.play().catch(() => {}); }
     }
   }, [muted, currentScene]);
 
-  // ── Reset video to start ───────────────────────────────────────────────────
+  // ── Restart ────────────────────────────────────────────────────────────────
   const resetToStart = useCallback(() => {
     narrationRef.current.forEach(a => { a.pause(); a.currentTime = 0; });
     if (pendingTimer.current) clearTimeout(pendingTimer.current);
     setCurrentScene(0);
     setMuted(false);
-    // Play ambient directly inside this user-gesture callback
     const ambient = ambientRef.current;
     if (ambient) {
       ambient.currentTime = 0;
@@ -145,80 +132,12 @@ export default function VideoTemplate() {
     }
   }, []);
 
-  // ── Download via screen capture ────────────────────────────────────────────
-  const handleDownload = useCallback(async () => {
-    setRecordState('waiting');
-    try {
-      const stream = await (navigator.mediaDevices as any).getDisplayMedia({
-        video: { width: 1920, height: 1080, frameRate: 30 },
-        audio: true,
-        preferCurrentTab: true,
-        selfBrowserSurface: 'include',
-      });
-      mediaStream.current = stream;
-
-      // Prefer MP4, fall back to WebM
-      const mimeType = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm']
-        .find(t => MediaRecorder.isTypeSupported(t)) ?? 'video/webm';
-
-      const rec = new MediaRecorder(stream, { mimeType });
-      recorder.current = rec;
-      const chunks: Blob[] = [];
-
-      rec.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-      rec.onstop = () => {
-        stream.getTracks().forEach(t => t.stop());
-        const blob = new Blob(chunks, { type: mimeType });
-        const url  = URL.createObjectURL(blob);
-        const a    = document.createElement('a');
-        const ext  = mimeType.includes('mp4') ? 'mp4' : 'webm';
-        a.href     = url;
-        a.download = `PoultryPro-Promo.${ext}`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
-        setRecordState('done');
-        setTimeout(() => setRecordState('idle'), 4000);
-        setRecordProgress(0);
-      };
-
-      // Reset + start video then record
-      resetToStart();
-      rec.start(200);
-      setRecordState('recording');
-      setRecordProgress(0);
-
-      const startTime = Date.now();
-      const progressId = setInterval(() => {
-        const p = Math.min((Date.now() - startTime) / VIDEO_DURATION_MS, 1);
-        setRecordProgress(p);
-      }, 300);
-
-      setTimeout(() => {
-        clearInterval(progressId);
-        if (rec.state !== 'inactive') rec.stop();
-        setRecordProgress(1);
-      }, VIDEO_DURATION_MS);
-
-    } catch (err: any) {
-      if (err.name !== 'NotAllowedError') console.error('Recording error:', err);
-      setRecordState('idle');
-    }
-  }, [resetToStart]);
-
-  const stopRecording = useCallback(() => {
-    if (recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
-    mediaStream.current?.getTracks().forEach(t => t.stop());
-    setRecordState('idle');
-    setRecordProgress(0);
-  }, []);
-
-  const isRecording = recordState === 'recording';
-  const pct = Math.round(recordProgress * 100);
+  const base = import.meta.env.BASE_URL;
 
   return (
     <div
       className="relative w-full h-full overflow-hidden bg-black flex flex-col items-center justify-center font-sans text-white"
-      onClick={isRecording ? undefined : handleTap}
+      onClick={unmute}
     >
       {/* ── Video player ── */}
       <div className="relative w-full h-full max-w-[56.25vh] aspect-[9/16] bg-black overflow-hidden shadow-2xl">
@@ -231,9 +150,9 @@ export default function VideoTemplate() {
           {currentScene === 5 && <Scene5CTA key="scene5" />}
         </AnimatePresence>
 
-        {/* Tap-to-unmute */}
+        {/* Tap-to-unmute hint */}
         <AnimatePresence>
-          {muted && !isRecording && (
+          {muted && (
             <motion.div
               key="unmute"
               initial={{ opacity: 0, y: 8 }}
@@ -269,89 +188,35 @@ export default function VideoTemplate() {
         >
           <span className="text-base leading-none">{muted ? '🔇' : '🔊'}</span>
         </button>
-
-        {/* ── Recording progress overlay ── */}
-        <AnimatePresence>
-          {isRecording && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 z-40 pointer-events-none flex flex-col items-center justify-end pb-6 px-4"
-            >
-              {/* Red REC dot */}
-              <div className="absolute top-4 left-4 flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
-                <span className="text-white text-[10px] font-bold uppercase tracking-widest">Recording</span>
-              </div>
-              {/* Progress bar */}
-              <div className="w-full bg-white/20 rounded-full h-1 mb-2">
-                <motion.div
-                  className="bg-red-500 h-1 rounded-full"
-                  animate={{ width: `${pct}%` }}
-                  transition={{ duration: 0.3, ease: 'linear' }}
-                />
-              </div>
-              <p className="text-white/80 text-[10px] font-mono">{pct}% — auto-saves when done</p>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
 
       {/* ── Bottom toolbar ── */}
       <div className="absolute bottom-0 left-0 right-0 flex items-center justify-center gap-3 px-4 pb-4 pt-3 bg-gradient-to-t from-black/80 to-transparent z-50">
-        {recordState === 'idle' && (
-          <>
-            <button
-              onClick={e => { e.stopPropagation(); resetToStart(); }}
-              className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2 rounded-full border border-white/20 transition-colors"
-            >
-              ↺ Restart
-            </button>
-            <button
-              onClick={e => { e.stopPropagation(); handleDownload(); }}
-              className="flex items-center gap-1.5 bg-[#2d6a4f] hover:bg-[#52b788] text-white text-xs font-bold px-5 py-2 rounded-full shadow-lg transition-colors"
-            >
-              ⬇ Download Video
-            </button>
-            <a
-              href={window.location.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={e => e.stopPropagation()}
-              className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2 rounded-full border border-white/20 transition-colors"
-            >
-              ↗ Full Screen
-            </a>
-          </>
-        )}
+        <button
+          onClick={e => { e.stopPropagation(); resetToStart(); }}
+          className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2 rounded-full border border-white/20 transition-colors"
+        >
+          ↺ Restart
+        </button>
 
-        {recordState === 'waiting' && (
-          <div className="text-white text-xs text-center px-4">
-            <p className="font-bold mb-0.5">Select this tab in the sharing dialog</p>
-            <p className="text-white/60">Then click Share to start recording</p>
-          </div>
-        )}
+        <a
+          href={`${base}PoultryPro-Promo.mp4`}
+          download="PoultryPro-Promo.mp4"
+          onClick={e => e.stopPropagation()}
+          className="flex items-center gap-1.5 bg-[#2d6a4f] hover:bg-[#52b788] text-white text-xs font-bold px-5 py-2 rounded-full shadow-lg transition-colors"
+        >
+          ⬇ Download MP4
+        </a>
 
-        {recordState === 'recording' && (
-          <button
-            onClick={e => { e.stopPropagation(); stopRecording(); }}
-            className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-5 py-2 rounded-full shadow-lg transition-colors"
-          >
-            <span className="w-2 h-2 bg-white rounded-full animate-pulse" />
-            Stop Recording ({pct}%)
-          </button>
-        )}
-
-        {recordState === 'done' && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="flex items-center gap-2 bg-[#2d6a4f] text-white text-xs font-bold px-5 py-2 rounded-full"
-          >
-            ✓ Saved! Check your Downloads folder
-          </motion.div>
-        )}
+        <a
+          href={window.location.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={e => e.stopPropagation()}
+          className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2 rounded-full border border-white/20 transition-colors"
+        >
+          ↗ Full Screen
+        </a>
       </div>
     </div>
   );
