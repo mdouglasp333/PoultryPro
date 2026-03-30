@@ -17,7 +17,7 @@ export default function Scene1Problem() {
         transition={{ duration: 7, ease: "easeOut" }}
       >
         <img 
-          src="/images/exhausted_farmer.png" 
+          src={`${import.meta.env.BASE_URL}images/exhausted_farmer.png`} 
           alt="Exhausted farmer" 
           className="w-full h-full object-cover object-top"
         />

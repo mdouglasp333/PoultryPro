@@ -30,7 +30,7 @@ export default function Scene5CTA() {
           animate={{ scale: 1, rotate: 0 }}
           transition={{ delay: 0.5, type: "spring", stiffness: 200, damping: 20 }}
         >
-          <img src="/images/logo.png" alt="PoultryPro Logo" className="w-full h-full object-contain" />
+          <img src={`${import.meta.env.BASE_URL}images/logo.png`} alt="PoultryPro Logo" className="w-full h-full object-contain" />
         </motion.div>
 
         <motion.h1 

@@ -17,7 +17,7 @@ export default function Scene2Reveal() {
         transition={{ duration: 7, ease: "easeOut" }}
       >
         <img 
-          src="/images/sunrise_farm.png" 
+          src={`${import.meta.env.BASE_URL}images/sunrise_farm.png`} 
           alt="Sunrise farm" 
           className="w-full h-full object-cover"
         />
@@ -39,7 +39,7 @@ export default function Scene2Reveal() {
           animate={{ opacity: 1, scale: 1, rotate: 0, y: 0 }}
           transition={{ delay: 1.5, type: "spring", stiffness: 200, damping: 20 }}
         >
-          <img src="/images/logo.png" alt="PoultryPro Logo" className="w-full h-full object-contain relative z-10" />
+          <img src={`${import.meta.env.BASE_URL}images/logo.png`} alt="PoultryPro Logo" className="w-full h-full object-contain relative z-10" />
           <motion.div 
             className="absolute inset-0 bg-gradient-to-tr from-brand-100 to-transparent z-0"
             animate={{ rotate: 360 }}

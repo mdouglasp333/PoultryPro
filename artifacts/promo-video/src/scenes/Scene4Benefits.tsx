@@ -19,7 +19,7 @@ export default function Scene4Benefits() {
         transition={{ delay: 3, duration: 2, ease: "easeInOut" }}
       >
         <img 
-          src="/images/chicken_house.png" 
+          src={`${import.meta.env.BASE_URL}images/chicken_house.png`} 
           alt="Clean modern poultry house" 
           className="w-full h-full object-cover object-center"
         />
@@ -34,7 +34,7 @@ export default function Scene4Benefits() {
         transition={{ delay: 3, duration: 2, ease: "easeInOut" }}
       >
         <img 
-          src="/images/happy_farmer.png" 
+          src={`${import.meta.env.BASE_URL}images/happy_farmer.png`} 
           alt="Happy farmer using app" 
           className="w-full h-full object-cover object-center"
         />

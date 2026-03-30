@@ -18,7 +18,7 @@ export default function Scene0Hook() {
         transition={{ duration: 8, ease: "linear" }}
       >
         <img 
-          src="/images/stressed_farmer.png" 
+          src={`${import.meta.env.BASE_URL}images/stressed_farmer.png`} 
           alt="Stressed farmer" 
           className="w-full h-full object-cover"
         />
