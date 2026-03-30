@@ -15,7 +15,7 @@ const NARRATION_SRCS = [
   'scene3.mp3', 'scene4.mp3', 'scene5.mp3',
 ];
 const AMBIENT_SRC    = 'chicken-ambient.mp3';
-const AMBIENT_VOLUME = 0.12;
+const AMBIENT_VOLUME = 0.22;
 const VIDEO_DURATION_MS = 64000; // full loop + small buffer
 
 type RecordState = 'idle' | 'waiting' | 'recording' | 'done';
@@ -98,24 +98,51 @@ export default function VideoTemplate() {
     };
   }, [currentScene]);
 
-  // ── Mute sync ─────────────────────────────────────────────────────────────
+  // ── Mute sync (state propagation only — no play() calls here) ────────────
   useEffect(() => {
     narrationRef.current.forEach(a => { a.muted = muted; });
-    if (ambientRef.current) {
-      ambientRef.current.muted = muted;
-      if (!muted) ambientRef.current.play().catch(() => {});
-    }
+    if (ambientRef.current) ambientRef.current.muted = muted;
   }, [muted]);
 
-  const handleTap = useCallback(() => { setMuted(false); }, []);
+  // ── Tap to unmute — play() must be called inside the gesture handler ──────
+  const handleTap = useCallback(() => {
+    if (!muted) return;
+    setMuted(false);
+
+    // Unmute + start ambient directly inside the user-gesture callback
+    const ambient = ambientRef.current;
+    if (ambient) {
+      ambient.muted   = false;
+      ambient.volume  = AMBIENT_VOLUME;
+      ambient.currentTime = 0;
+      ambient.play().catch(() => {});
+    }
+
+    // Restart current narration track (may have been blocked by autoplay)
+    const track = narrationRef.current[currentScene];
+    if (track) {
+      track.muted = false;
+      if (track.paused) {
+        track.currentTime = 0;
+        track.play().catch(() => {});
+      }
+    }
+  }, [muted, currentScene]);
 
   // ── Reset video to start ───────────────────────────────────────────────────
   const resetToStart = useCallback(() => {
     narrationRef.current.forEach(a => { a.pause(); a.currentTime = 0; });
-    if (ambientRef.current) { ambientRef.current.pause(); ambientRef.current.currentTime = 0; }
     if (pendingTimer.current) clearTimeout(pendingTimer.current);
     setCurrentScene(0);
     setMuted(false);
+    // Play ambient directly inside this user-gesture callback
+    const ambient = ambientRef.current;
+    if (ambient) {
+      ambient.currentTime = 0;
+      ambient.muted  = false;
+      ambient.volume = AMBIENT_VOLUME;
+      ambient.play().catch(() => {});
+    }
   }, []);
 
   // ── Download via screen capture ────────────────────────────────────────────
@@ -226,7 +253,19 @@ export default function VideoTemplate() {
         {/* Mute toggle */}
         <button
           className="absolute top-4 right-4 z-50 w-9 h-9 bg-black/50 backdrop-blur-sm rounded-full flex items-center justify-center border border-white/20 hover:bg-black/70 transition-colors"
-          onClick={e => { e.stopPropagation(); setMuted(m => !m); }}
+          onClick={e => {
+            e.stopPropagation();
+            const goingUnmuted = muted;
+            setMuted(m => !m);
+            if (goingUnmuted) {
+              const ambient = ambientRef.current;
+              if (ambient) { ambient.muted = false; ambient.volume = AMBIENT_VOLUME; ambient.play().catch(() => {}); }
+              const track = narrationRef.current[currentScene];
+              if (track) { track.muted = false; if (track.paused) { track.currentTime = 0; track.play().catch(() => {}); } }
+            } else {
+              ambientRef.current?.pause();
+            }
+          }}
         >
           <span className="text-base leading-none">{muted ? '🔇' : '🔊'}</span>
         </button>
