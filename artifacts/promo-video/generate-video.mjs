@@ -30,12 +30,12 @@ const SEGMENTS = [
   ['stressed_farmer',   6.360],   // 0 – Hook
   ['exhausted_farmer', 11.520],   // 1 – Problem
   ['sunrise_farm',      9.504],   // 2 – Reveal
-  ['chicken_house',     7.676],   // 3a – Dashboard
-  ['eggs_collection',   7.676],   // 3b – Daily Records
-  ['stressed_farmer',   7.676],   // 3c – Feed Formula
-  ['exhausted_farmer',  7.676],   // 3d – Egg Production
-  ['chicken_house',     7.676],   // 3e – Expenses
-  ['happy_farmer',      7.756],   // 3f – Reports  (slightly longer to match 46.056)
+  ['feature-0',         7.676],   // 3a – Dashboard      (actual UI screenshot)
+  ['feature-1',         7.676],   // 3b – Daily Records  (actual UI screenshot)
+  ['feature-2',         7.676],   // 3c – Feed Formula   (actual UI screenshot)
+  ['feature-3',         7.676],   // 3d – Egg Production (actual UI screenshot)
+  ['feature-4',         7.676],   // 3e – Expenses       (actual UI screenshot)
+  ['feature-5',         7.756],   // 3f – Reports        (actual UI screenshot)
   ['happy_farmer',      8.448],   // 4 – Benefits
   ['sunrise_farm',      8.256],   // 5 – CTA
 ];
