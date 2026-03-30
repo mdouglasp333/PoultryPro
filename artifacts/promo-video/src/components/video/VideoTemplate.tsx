@@ -221,6 +221,15 @@ export default function VideoTemplate() {
         </a>
 
         <a
+          href={`${base}PoultryPro-Logo.png`}
+          download="PoultryPro-Logo.png"
+          onClick={e => e.stopPropagation()}
+          className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2 rounded-full border border-white/20 transition-colors"
+        >
+          ⬇ Logo
+        </a>
+
+        <a
           href={window.location.href}
           target="_blank"
           rel="noopener noreferrer"
