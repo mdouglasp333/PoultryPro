@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PhoneMockup } from '../components/PhoneMockup';
-import { LayoutDashboard, Bird, Wheat, Egg, Stethoscope, TrendingUp } from 'lucide-react';
+import { LayoutDashboard, Bird, Egg, Stethoscope, Wallet, TrendingUp, AlertCircle, Syringe, Calendar, CheckCircle2 } from 'lucide-react';
 
 export default function Scene3Features() {
   const [activeFeature, setActiveFeature] = useState(0);
@@ -16,18 +16,19 @@ export default function Scene3Features() {
 
   const features = [
     { title: "Dashboard", icon: LayoutDashboard, Component: DashboardMock },
-    { title: "Bird Inventory", icon: Bird, Component: InventoryMock },
-    { title: "Feed Management", icon: Wheat, Component: FeedMock },
+    { title: "Flock Management", icon: Bird, Component: FlockMock },
     { title: "Egg Production", icon: Egg, Component: EggMock },
-    { title: "Health & Vax", icon: Stethoscope, Component: HealthMock },
-    { title: "Profit Report", icon: TrendingUp, Component: ProfitMock }
+    { title: "Vaccination", icon: Stethoscope, Component: VaccineMock },
+    { title: "Expenses", icon: Wallet, Component: ExpensesMock },
+    { title: "Financial Report", icon: TrendingUp, Component: FinancialMock }
   ];
 
   const CurrentMock = features[activeFeature].Component;
 
+  // Real App Colors: Green #2d6a4f, #52b788
   return (
     <motion.div 
-      className="absolute inset-0 bg-brand-50 overflow-hidden flex flex-col items-center justify-between py-12"
+      className="absolute inset-0 bg-[#f4fbf7] overflow-hidden flex flex-col items-center justify-between py-12"
       initial={{ opacity: 0, scale: 0.9 }}
       animate={{ opacity: 1, scale: 1 }}
       exit={{ opacity: 0, y: "-10%" }}
@@ -35,7 +36,7 @@ export default function Scene3Features() {
     >
       {/* Dynamic background shapes */}
       <motion.div 
-        className="absolute -top-[20%] -right-[20%] w-[140%] h-[60%] bg-brand-500 rounded-b-full opacity-10 z-0"
+        className="absolute -top-[20%] -right-[20%] w-[140%] h-[60%] bg-[#52b788] rounded-b-full opacity-10 z-0"
         animate={{ rotate: activeFeature * 10, scale: 1 + (activeFeature * 0.05) }}
         transition={{ duration: 2, ease: "easeInOut" }}
       />
@@ -49,9 +50,9 @@ export default function Scene3Features() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 20, opacity: 0 }}
             transition={{ duration: 0.4 }}
-            className="flex items-center gap-3 bg-white px-6 py-3 rounded-full shadow-lg border border-brand-100"
+            className="flex items-center gap-3 bg-white px-6 py-3 rounded-full shadow-lg border border-[#52b788]/20"
           >
-            {React.createElement(features[activeFeature].icon, { className: "text-brand-600 w-6 h-6" })}
+            {React.createElement(features[activeFeature].icon, { className: "text-[#2d6a4f] w-6 h-6" })}
             <h3 className="text-xl font-bold text-neutral-800">{features[activeFeature].title}</h3>
           </motion.div>
         </AnimatePresence>
@@ -63,7 +64,7 @@ export default function Scene3Features() {
           <AnimatePresence mode="wait">
             <motion.div 
               key={activeFeature}
-              className="w-full h-full bg-neutral-50 overflow-hidden"
+              className="w-full h-full bg-white overflow-hidden"
               initial={{ opacity: 0, x: 50 }}
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -50 }}
@@ -84,103 +85,82 @@ function DashboardMock() {
     <div className="p-4 flex flex-col h-full bg-neutral-50 pt-8">
       <div className="flex justify-between items-center mb-6">
         <div>
-          <p className="text-xs text-neutral-500 font-medium uppercase">Overview</p>
-          <h2 className="text-lg font-bold text-neutral-800">Today</h2>
+          <h2 className="text-xl font-bold text-neutral-800">Dashboard</h2>
+          <p className="text-xs text-neutral-500 font-medium">Farm Overview</p>
         </div>
-        <div className="w-8 h-8 bg-brand-100 rounded-full flex items-center justify-center border border-brand-200">
-          <Bird className="w-4 h-4 text-brand-600" />
+        <div className="w-8 h-8 bg-[#52b788]/20 rounded-full flex items-center justify-center border border-[#52b788]/30">
+          <LayoutDashboard className="w-4 h-4 text-[#2d6a4f]" />
         </div>
       </div>
       
       <div className="grid grid-cols-2 gap-3 mb-4">
         <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white p-3 rounded-2xl shadow-sm border border-neutral-100">
-          <p className="text-xs text-neutral-500 mb-1">Total Birds</p>
-          <p className="text-xl font-bold text-brand-600">1,248</p>
+          <p className="text-xs text-neutral-500 mb-1">Live Birds</p>
+          <p className="text-xl font-bold text-[#2d6a4f]">1,248</p>
         </motion.div>
         <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.3 }} className="bg-white p-3 rounded-2xl shadow-sm border border-neutral-100">
-          <p className="text-xs text-neutral-500 mb-1">Health Rate</p>
-          <p className="text-xl font-bold text-green-500">87%</p>
+          <p className="text-xs text-neutral-500 mb-1">Mortality Rate</p>
+          <p className="text-xl font-bold text-red-500">1.2%</p>
         </motion.div>
         <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4 }} className="bg-white p-3 rounded-2xl shadow-sm border border-neutral-100">
           <p className="text-xs text-neutral-500 mb-1">Eggs Today</p>
-          <p className="text-xl font-bold text-orange-500">2,340</p>
+          <p className="text-xl font-bold text-[#52b788]">2,340</p>
         </motion.div>
         <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }} className="bg-white p-3 rounded-2xl shadow-sm border border-neutral-100">
-          <p className="text-xs text-neutral-500 mb-1">Revenue</p>
-          <p className="text-sm font-bold text-neutral-800">UGX 1.85M</p>
+          <p className="text-xs text-neutral-500 mb-1">Expected Eggs/Day</p>
+          <p className="text-sm font-bold text-neutral-800">2,400</p>
         </motion.div>
       </div>
 
-      <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6 }} className="mt-2 bg-brand-600 p-4 rounded-2xl text-white shadow-md">
-        <p className="text-xs text-brand-100 mb-1">Profit Trend</p>
+      <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6 }} className="mt-2 bg-[#2d6a4f] p-4 rounded-2xl text-white shadow-md">
+        <p className="text-xs text-[#52b788] mb-1">Net Profit</p>
         <div className="flex items-end gap-2">
-          <p className="text-2xl font-bold">+14%</p>
-          <p className="text-xs text-brand-200 pb-1">this month</p>
+          <p className="text-2xl font-bold">UGX 2,450,000</p>
         </div>
       </motion.div>
     </div>
   );
 }
 
-function InventoryMock() {
+function FlockMock() {
   return (
     <div className="p-4 flex flex-col h-full bg-neutral-50 pt-8">
-      <h2 className="text-lg font-bold text-neutral-800 mb-4">Active Flocks</h2>
+      <h2 className="text-xl font-bold text-neutral-800 mb-4">Flock Management</h2>
       
       <div className="space-y-3">
         <motion.div initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white p-4 rounded-2xl shadow-sm border border-neutral-100">
-          <div className="flex justify-between items-center mb-2">
-            <h3 className="font-bold text-neutral-800">Layer Birds</h3>
-            <span className="bg-green-100 text-green-700 text-[10px] font-bold px-2 py-1 rounded-full">GOOD</span>
+          <div className="flex justify-between items-start mb-2">
+            <div>
+              <h3 className="font-bold text-neutral-800 text-lg">Batch A</h3>
+              <p className="text-xs font-medium text-[#52b788]">Layer Hens</p>
+            </div>
+            <span className="bg-[#e9f5ef] text-[#2d6a4f] text-[10px] font-bold px-2 py-1 rounded-full">ACTIVE</span>
           </div>
-          <p className="text-sm text-neutral-500 mb-2">650 birds • 28 weeks old</p>
-          <div className="w-full bg-neutral-100 rounded-full h-1.5 mt-2">
-            <motion.div initial={{ width: 0 }} animate={{ width: "80%" }} transition={{ delay: 0.5, duration: 1 }} className="bg-brand-500 h-1.5 rounded-full" />
+          
+          <div className="grid grid-cols-2 gap-2 mt-4">
+            <div>
+              <p className="text-[10px] text-neutral-400">Started</p>
+              <p className="text-xs font-semibold">Jan 2026</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-neutral-400">Age</p>
+              <p className="text-xs font-semibold">Week 12</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-neutral-400">Phase</p>
+              <p className="text-xs font-semibold text-[#2d6a4f]">Grower</p>
+            </div>
+            <div>
+              <p className="text-[10px] text-neutral-400">Total Birds</p>
+              <p className="text-xs font-semibold">1,250</p>
+            </div>
           </div>
-        </motion.div>
 
-        <motion.div initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.4 }} className="bg-white p-4 rounded-2xl shadow-sm border border-neutral-100">
-          <div className="flex justify-between items-center mb-2">
-            <h3 className="font-bold text-neutral-800">Broilers</h3>
-            <span className="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-1 rounded-full">GROWING</span>
-          </div>
-          <p className="text-sm text-neutral-500 mb-2">598 birds • 6 weeks old</p>
-          <div className="w-full bg-neutral-100 rounded-full h-1.5 mt-2">
-            <motion.div initial={{ width: 0 }} animate={{ width: "40%" }} transition={{ delay: 0.7, duration: 1 }} className="bg-blue-500 h-1.5 rounded-full" />
+          <div className="w-full bg-neutral-100 rounded-full h-1.5 mt-4">
+            <motion.div initial={{ width: 0 }} animate={{ width: "65%" }} transition={{ delay: 0.5, duration: 1 }} className="bg-[#52b788] h-1.5 rounded-full" />
           </div>
         </motion.div>
       </div>
-    </div>
-  );
-}
-
-function FeedMock() {
-  return (
-    <div className="p-4 flex flex-col h-full bg-neutral-50 pt-8">
-      <h2 className="text-lg font-bold text-neutral-800 mb-4">Feed Tracker</h2>
-      
-      <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white p-5 rounded-2xl shadow-sm border border-neutral-100 mb-4 flex flex-col items-center">
-        <div className="w-24 h-24 rounded-full border-4 border-brand-100 flex items-center justify-center mb-2 relative">
-          <svg className="absolute inset-0 w-full h-full -rotate-90">
-            <motion.circle cx="48" cy="48" r="44" stroke="currentColor" strokeWidth="8" fill="none" className="text-brand-500" initial={{ strokeDasharray: "276", strokeDashoffset: "276" }} animate={{ strokeDashoffset: "100" }} transition={{ delay: 0.5, duration: 1 }} />
-          </svg>
-          <div className="text-center">
-            <p className="text-xl font-bold text-neutral-800">180</p>
-            <p className="text-[10px] text-neutral-500">kg used</p>
-          </div>
-        </div>
-        <p className="text-sm font-medium text-neutral-600 mt-2">Today's Consumption</p>
-      </motion.div>
-
-      <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }} className="bg-red-50 border border-red-200 p-3 rounded-xl flex items-start gap-3">
-        <div className="bg-red-100 p-2 rounded-lg text-red-600">
-          <Wheat className="w-4 h-4" />
-        </div>
-        <div>
-          <p className="text-sm font-bold text-red-800">Low Stock Alert</p>
-          <p className="text-xs text-red-600">Starter mash below 50kg. Restock soon.</p>
-        </div>
-      </motion.div>
     </div>
   );
 }
@@ -188,20 +168,21 @@ function FeedMock() {
 function EggMock() {
   return (
     <div className="p-4 flex flex-col h-full bg-neutral-50 pt-8">
-      <h2 className="text-lg font-bold text-neutral-800 mb-4">Production & Sales</h2>
+      <h2 className="text-xl font-bold text-neutral-800 mb-4">Egg Production</h2>
       
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white p-4 rounded-2xl shadow-sm border border-neutral-100 mb-4">
         <div className="flex justify-between items-end mb-4">
-          <p className="text-sm text-neutral-500">Collection</p>
-          <p className="text-lg font-bold text-brand-600">74 trays</p>
+          <p className="text-sm text-neutral-500">Collected Today</p>
+          <p className="text-xl font-bold text-[#2d6a4f]">2,340 eggs</p>
         </div>
         
-        {/* Simple Bar Chart */}
-        <div className="flex items-end justify-between h-20 gap-1 mt-2">
-          {[40, 55, 60, 45, 70, 65, 85].map((h, i) => (
+        {/* Layer Phase Production Chart Mock */}
+        <p className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider mb-2">Production Week 18 - 45</p>
+        <div className="flex items-end justify-between h-24 gap-1 mt-2">
+          {[10, 30, 55, 75, 88, 92, 90, 89].map((h, i) => (
             <div key={i} className="w-full flex flex-col items-center gap-1">
               <motion.div 
-                className="w-full bg-brand-400 rounded-t-sm"
+                className="w-full bg-[#52b788] rounded-t-sm"
                 initial={{ height: 0 }}
                 animate={{ height: `${h}%` }}
                 transition={{ delay: 0.3 + i * 0.1, duration: 0.5 }}
@@ -212,17 +193,16 @@ function EggMock() {
       </motion.div>
 
       <div className="space-y-2">
-        <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Recent Sales</p>
         {[
-          { buyer: "Kato Supermarket", amount: "UGX 450,000", trays: 45 },
-          { buyer: "Mirembe Hotel", amount: "UGX 200,000", trays: 20 }
-        ].map((sale, i) => (
+          { date: "Yesterday", eggs: 2320, pct: "92%" },
+          { date: "Tuesday", eggs: 2315, pct: "91%" }
+        ].map((record, i) => (
           <motion.div key={i} initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.6 + i * 0.2 }} className="bg-white p-3 rounded-xl shadow-sm border border-neutral-100 flex justify-between items-center">
             <div>
-              <p className="text-sm font-bold text-neutral-800">{sale.buyer}</p>
-              <p className="text-xs text-neutral-500">{sale.trays} trays</p>
+              <p className="text-sm font-bold text-neutral-800">{record.date}</p>
+              <p className="text-xs text-neutral-500">Production: {record.pct}</p>
             </div>
-            <p className="text-sm font-bold text-green-600">{sale.amount}</p>
+            <p className="text-sm font-bold text-[#2d6a4f]">{record.eggs}</p>
           </motion.div>
         ))}
       </div>
@@ -230,35 +210,83 @@ function EggMock() {
   );
 }
 
-function HealthMock() {
+function VaccineMock() {
   return (
     <div className="p-4 flex flex-col h-full bg-neutral-50 pt-8">
-      <h2 className="text-lg font-bold text-neutral-800 mb-4">Health Status</h2>
+      <h2 className="text-xl font-bold text-neutral-800 mb-4">Vaccinations</h2>
       
-      <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-green-50 p-4 rounded-2xl border border-green-200 mb-4 flex items-center gap-3">
-        <div className="bg-green-500 text-white p-2 rounded-full">
-          <Stethoscope className="w-5 h-5" />
-        </div>
-        <div>
-          <p className="font-bold text-green-800">All Flocks Healthy</p>
-          <p className="text-xs text-green-600">No disease outbreaks detected</p>
-        </div>
+      <div className="space-y-3">
+        <motion.div initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-l-red-500 border-y border-r border-neutral-100 flex items-start gap-3">
+          <div className="bg-red-50 p-2 rounded-full text-red-500 mt-1">
+            <AlertCircle className="w-4 h-4" />
+          </div>
+          <div className="flex-1">
+            <div className="flex justify-between">
+              <p className="text-sm font-bold text-neutral-800">Gumboro</p>
+              <span className="text-[10px] font-bold text-white bg-red-500 px-2 py-0.5 rounded-full">OVERDUE</span>
+            </div>
+            <p className="text-xs text-neutral-500 mt-1">Batch A • 2 days late</p>
+          </div>
+        </motion.div>
+
+        <motion.div initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.4 }} className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-l-orange-400 border-y border-r border-neutral-100 flex items-start gap-3">
+          <div className="bg-orange-50 p-2 rounded-full text-orange-500 mt-1">
+            <Calendar className="w-4 h-4" />
+          </div>
+          <div className="flex-1">
+            <div className="flex justify-between">
+              <p className="text-sm font-bold text-neutral-800">Newcastle</p>
+              <span className="text-[10px] font-bold text-orange-600 bg-orange-100 px-2 py-0.5 rounded-full">UPCOMING</span>
+            </div>
+            <p className="text-xs text-neutral-500 mt-1">Due in 3 days</p>
+          </div>
+        </motion.div>
+        
+        <motion.div initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.6 }} className="bg-white p-4 rounded-xl shadow-sm border-l-4 border-l-[#52b788] border-y border-r border-neutral-100 flex items-start gap-3 opacity-60">
+          <div className="bg-[#e9f5ef] p-2 rounded-full text-[#2d6a4f] mt-1">
+            <CheckCircle2 className="w-4 h-4" />
+          </div>
+          <div className="flex-1">
+            <div className="flex justify-between">
+              <p className="text-sm font-bold text-neutral-800">Marek's</p>
+              <span className="text-[10px] font-bold text-[#2d6a4f] bg-[#e9f5ef] px-2 py-0.5 rounded-full">DONE</span>
+            </div>
+            <p className="text-xs text-neutral-500 mt-1">Completed last week</p>
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
+function ExpensesMock() {
+  return (
+    <div className="p-4 flex flex-col h-full bg-neutral-50 pt-8">
+      <h2 className="text-xl font-bold text-neutral-800 mb-4">Expenses</h2>
+      
+      <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.2 }} className="bg-white p-5 rounded-3xl shadow-sm border border-neutral-100 mb-6 flex flex-col items-center justify-center">
+        <p className="text-xs text-neutral-500 mb-1 uppercase tracking-widest font-semibold">Total Expenses</p>
+        <p className="text-2xl font-black text-red-500">UGX 3,200,000</p>
       </motion.div>
 
-      <h3 className="text-sm font-bold text-neutral-800 mb-2 mt-4">Vaccination Schedule</h3>
       <div className="space-y-3">
         {[
-          { name: "Newcastle Disease", flock: "Broilers (Wk 2)", status: "done" },
-          { name: "Fowl Pox", flock: "Layers (Wk 8)", status: "pending", days: "2 days left" }
-        ].map((vax, i) => (
-          <motion.div key={i} initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.4 + i * 0.2 }} className="bg-white p-3 rounded-xl shadow-sm border border-neutral-100 flex items-center gap-3">
-            <div className={`w-4 h-4 rounded-full flex-shrink-0 ${vax.status === 'done' ? 'bg-green-500' : 'bg-orange-400 border-2 border-orange-200'}`} />
+          { category: "Feed", amount: "1,800,000", pct: "56%", color: "bg-[#2d6a4f]" },
+          { category: "Medicine", amount: "450,000", pct: "14%", color: "bg-[#52b788]" },
+          { category: "Labor", amount: "620,000", pct: "19%", color: "bg-orange-400" },
+          { category: "Other", amount: "330,000", pct: "10%", color: "bg-neutral-400" }
+        ].map((item, i) => (
+          <motion.div key={i} initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ delay: 0.3 + i * 0.15 }} className="flex items-center gap-3">
+            <div className={`w-3 h-3 rounded-full ${item.color}`} />
             <div className="flex-1">
-              <p className="text-sm font-bold text-neutral-800">{vax.name}</p>
-              <p className="text-xs text-neutral-500">{vax.flock}</p>
+              <div className="flex justify-between items-center mb-1">
+                <p className="text-sm font-semibold text-neutral-700">{item.category}</p>
+                <p className="text-sm font-bold text-neutral-900">{item.amount}</p>
+              </div>
+              <div className="w-full bg-neutral-200 rounded-full h-1">
+                <motion.div initial={{ width: 0 }} animate={{ width: item.pct }} transition={{ delay: 0.6 + i * 0.1, duration: 0.8 }} className={`h-1 rounded-full ${item.color}`} />
+              </div>
             </div>
-            {vax.status === 'pending' && <span className="text-xs font-bold text-orange-500 bg-orange-50 px-2 py-1 rounded-md">{vax.days}</span>}
-            {vax.status === 'done' && <span className="text-xs font-bold text-green-500 bg-green-50 px-2 py-1 rounded-md">Done</span>}
           </motion.div>
         ))}
       </div>
@@ -266,58 +294,34 @@ function HealthMock() {
   );
 }
 
-function ProfitMock() {
+function FinancialMock() {
   return (
     <div className="p-4 flex flex-col h-full bg-neutral-50 pt-8">
-      <h2 className="text-lg font-bold text-neutral-800 mb-2">Financial Report</h2>
-      <p className="text-xs text-neutral-500 mb-4">Last 30 Days</p>
+      <h2 className="text-xl font-bold text-neutral-800 mb-6">Financial Report</h2>
       
-      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.2 }} className="bg-brand-600 p-5 rounded-3xl text-white shadow-lg shadow-brand-500/30 mb-6">
-        <p className="text-brand-100 text-sm mb-1">Net Profit</p>
-        <p className="text-2xl font-black mb-4">UGX 2,450,000</p>
-        
-        <div className="flex justify-between text-xs border-t border-brand-500 pt-3">
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="bg-[#2d6a4f] p-5 rounded-3xl text-white shadow-lg shadow-[#2d6a4f]/30 mb-4">
+        <p className="text-[#52b788] text-xs font-semibold mb-1 uppercase tracking-wider">Pricing Analysis</p>
+        <div className="mt-4 space-y-4">
           <div>
-            <p className="text-brand-200">Previous</p>
-            <p className="font-bold">UGX 850,000</p>
+            <p className="text-xs text-neutral-300">Break-even Price</p>
+            <p className="text-lg font-bold">UGX 1,890 <span className="text-xs font-normal opacity-70">/ tray</span></p>
           </div>
-          <div className="text-right">
-            <p className="text-brand-200">Growth</p>
-            <p className="font-bold text-brand-100 flex items-center gap-1 justify-end"><TrendingUp className="w-3 h-3"/> +188%</p>
+          <div className="border-t border-[#52b788]/30 pt-4">
+            <p className="text-xs text-[#52b788]">Suggested Price</p>
+            <p className="text-2xl font-black text-white">UGX 2,457 <span className="text-sm font-normal opacity-70">/ tray</span></p>
           </div>
         </div>
       </motion.div>
 
-      {/* Line chart mock */}
-      <div className="bg-white p-4 rounded-2xl shadow-sm border border-neutral-100 flex-1 relative">
-         <p className="text-xs font-bold text-neutral-400 uppercase mb-2">Profit Trend</p>
-         <div className="absolute bottom-4 left-4 right-4 h-24">
-            <svg className="w-full h-full" preserveAspectRatio="none" viewBox="0 0 100 100">
-              <motion.path 
-                d="M0,80 Q20,70 40,60 T70,30 T100,10" 
-                fill="none" 
-                stroke="#22c55e" 
-                strokeWidth="4"
-                strokeLinecap="round"
-                initial={{ pathLength: 0 }}
-                animate={{ pathLength: 1 }}
-                transition={{ delay: 0.5, duration: 1.5, ease: "easeOut" }}
-              />
-              <motion.path 
-                d="M0,80 Q20,70 40,60 T70,30 T100,10 L100,100 L0,100 Z" 
-                fill="url(#grad)" 
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 1.5, duration: 0.5 }}
-              />
-              <defs>
-                <linearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#22c55e" stopOpacity="0.2" />
-                  <stop offset="100%" stopColor="#22c55e" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-            </svg>
-         </div>
+      <div className="grid grid-cols-2 gap-3 mt-4">
+         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.4 }} className="bg-white p-4 rounded-2xl shadow-sm border border-neutral-100">
+           <p className="text-[10px] font-bold text-neutral-400 uppercase">Projected Eggs</p>
+           <p className="text-lg font-bold text-neutral-800 mt-1">62,400</p>
+         </motion.div>
+         <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.5 }} className="bg-white p-4 rounded-2xl shadow-sm border border-neutral-100">
+           <p className="text-[10px] font-bold text-neutral-400 uppercase">Profit Margin</p>
+           <p className="text-lg font-bold text-[#52b788] mt-1">30%</p>
+         </motion.div>
       </div>
     </div>
   );

@@ -11,11 +11,27 @@ export default function Scene4Benefits() {
       exit={{ opacity: 0, scale: 0.95 }}
       transition={{ duration: 0.8 }}
     >
+      {/* Background 1: Chicken House */}
       <motion.div 
         className="absolute inset-0 z-0"
-        initial={{ scale: 1.1, x: -20 }}
-        animate={{ scale: 1, x: 0 }}
-        transition={{ duration: 7, ease: "easeOut" }}
+        initial={{ opacity: 1, scale: 1.1, x: -20 }}
+        animate={{ opacity: 0, scale: 1, x: 0 }}
+        transition={{ delay: 3, duration: 2, ease: "easeInOut" }}
+      >
+        <img 
+          src="/images/chicken_house.png" 
+          alt="Clean modern poultry house" 
+          className="w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
+      </motion.div>
+
+      {/* Background 2: Happy Farmer */}
+      <motion.div 
+        className="absolute inset-0 z-0"
+        initial={{ opacity: 0, scale: 1.1, x: 20 }}
+        animate={{ opacity: 1, scale: 1, x: 0 }}
+        transition={{ delay: 3, duration: 2, ease: "easeInOut" }}
       >
         <img 
           src="/images/happy_farmer.png" 
