@@ -130,7 +130,7 @@ function BrowserMockup({ children, activeNav }: { children: React.ReactNode; act
         </div>
         <div className="flex-1 bg-white rounded-full px-3 py-0.5 text-[9px] text-neutral-400 font-mono border border-neutral-200 flex items-center gap-1">
           <span className="text-[#2d6a4f]">🔒</span>
-          <span>spf.replit.app{activeNav === '/' ? '' : activeNav}</span>
+          <span style={{ filter: 'blur(3px)', userSelect: 'none' }}>spf.replit.app{activeNav === '/' ? '' : activeNav}</span>
         </div>
       </div>
 
