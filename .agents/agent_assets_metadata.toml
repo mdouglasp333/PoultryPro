@@ -12,3 +12,9 @@ id = "YaQkpkpl2BY2fXWj4DVJM"
 uri = "file://artifacts/chicken-tracker/public/icons/icon-512.png"
 type = "image"
 title = "Stephens Poultry Farm Logo (512×512 PNG)"
+
+[[outputs]]
+id = "dLi6XeFnD-j58O1kuilau"
+uri = "file://attached_assets/generated_images/poultrypro-logo-v1.png"
+type = "image"
+title = "PoultryPro Logo (1024×1024 PNG)"

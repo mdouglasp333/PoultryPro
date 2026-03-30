@@ -133,23 +133,46 @@ export default function Settings() {
         <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
           <h3 className="text-lg font-bold font-display mb-1 border-b border-border/50 pb-2">Brand Assets</h3>
           <p className="text-sm text-muted-foreground mb-6 mt-3">Download the official farm logo for use on documents, labels, and marketing materials.</p>
-          <div className="flex items-center gap-6">
-            <img
-              src={`${import.meta.env.BASE_URL}icons/icon-512.png`}
-              alt="Stephens Poultry Farm Logo"
-              className="w-24 h-24 rounded-full shadow-md border-2 border-border"
-            />
-            <div>
-              <p className="font-semibold text-foreground">Stephens Poultry Farm Logo</p>
-              <p className="text-sm text-muted-foreground mb-3">512 × 512 px · PNG · Transparent background</p>
-              <a
-                href={`${import.meta.env.BASE_URL}icons/icon-512.png`}
-                download="StephensPoultryFarm-Logo.png"
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold text-sm shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
-              >
-                <Download className="w-4 h-4" />
-                Download Logo (PNG)
-              </a>
+          <div className="flex flex-col sm:flex-row gap-6">
+            {/* Farm badge */}
+            <div className="flex items-center gap-4 flex-1 p-4 rounded-xl border border-border bg-background/40">
+              <img
+                src={`${import.meta.env.BASE_URL}icons/icon-512.png`}
+                alt="Stephens Poultry Farm Logo"
+                className="w-20 h-20 rounded-full shadow-md border-2 border-border flex-shrink-0"
+              />
+              <div>
+                <p className="font-semibold text-foreground">Farm Badge</p>
+                <p className="text-xs text-muted-foreground mb-3">Stephens Poultry Farm circular seal</p>
+                <a
+                  href={`${import.meta.env.BASE_URL}icons/icon-512.png`}
+                  download="StephensPoultryFarm-Logo.png"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-xl font-semibold text-xs shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download (PNG)
+                </a>
+              </div>
+            </div>
+            {/* PoultryPro logo */}
+            <div className="flex items-center gap-4 flex-1 p-4 rounded-xl border border-border bg-background/40">
+              <img
+                src={`${import.meta.env.BASE_URL}images/poultrypro-logo.png`}
+                alt="PoultryPro Logo"
+                className="w-20 h-20 rounded-full shadow-md border-2 border-border flex-shrink-0"
+              />
+              <div>
+                <p className="font-semibold text-foreground">PoultryPro Logo</p>
+                <p className="text-xs text-muted-foreground mb-3">App brand mark — hen + growth chart icon</p>
+                <a
+                  href={`${import.meta.env.BASE_URL}images/poultrypro-logo.png`}
+                  download="PoultryPro-Logo.png"
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-xl font-semibold text-xs shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download (PNG)
+                </a>
+              </div>
             </div>
           </div>
         </div>
