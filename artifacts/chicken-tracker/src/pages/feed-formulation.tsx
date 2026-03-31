@@ -289,19 +289,23 @@ function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBird
     setFlockAgeDays(Math.max(0, Math.floor((today.getTime() - start.getTime()) / 86400000)));
   }, [flock?.startDate]);
 
-  const birds = liveBirds || flock?.numberOfBirds || 0;
+  const startingBirds = flock?.numberOfBirds || 0;
+  const currentBirds  = liveBirds || startingBirds;
 
   const phaseReqs = BROILER_PHASES.map(ph => {
+    const isDone     = flockAgeDays > ph.dayEnd;
+    const inPhaseNow = flockAgeDays >= ph.dayStart && flockAgeDays <= ph.dayEnd;
+    // Completed phases are frozen to the starting-flock count so historical
+    // feed estimates don't shift when birds are later lost or sold.
+    const birdsForPhase  = isDone ? startingBirds : currentBirds;
     const totalGPerBird = BROILER_DAILY_INTAKE
       .filter(d => d.day >= ph.dayStart && d.day <= ph.dayEnd)
       .reduce((s, d) => s + d.g, 0);
-    const totalKgFlock = (totalGPerBird / 1000) * birds;
-    const inPhaseNow = flockAgeDays >= ph.dayStart && flockAgeDays <= ph.dayEnd;
-    const isDone = flockAgeDays > ph.dayEnd;
+    const totalKgFlock = (totalGPerBird / 1000) * birdsForPhase;
     const todayGrams = inPhaseNow
       ? (BROILER_DAILY_INTAKE.find(d => d.day === flockAgeDays)?.g ?? ph.avgFeedGPerBirdDay)
       : null;
-    return { ...ph, totalGPerBird, totalKgFlock, inPhaseNow, isDone, todayGrams };
+    return { ...ph, totalGPerBird, totalKgFlock, inPhaseNow, isDone, todayGrams, birdsForPhase };
   });
 
   const grandTotalKg = phaseReqs.reduce((s, r) => s + r.totalKgFlock, 0);
@@ -320,7 +324,7 @@ function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBird
             </div>
             <h1 className="text-3xl font-display font-bold text-foreground">Broiler Feed Formulation</h1>
             <p className="text-muted-foreground mt-1">
-              Standard Ugachick / Koudijs / Hendrix broiler rations — {birds.toLocaleString()} birds
+              Standard Ugachick / Koudijs / Hendrix broiler rations — {currentBirds.toLocaleString()} live birds
             </p>
           </div>
           {/* Formula selector */}
@@ -359,10 +363,15 @@ function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBird
               <p className="text-2xl font-display font-bold text-foreground mb-0.5">
                 {ph.totalKgFlock > 0 ? `${Math.round(ph.totalKgFlock).toLocaleString()} kg` : "—"}
               </p>
-              <p className="text-xs text-muted-foreground">for {birds.toLocaleString()} birds</p>
+              <p className="text-xs text-muted-foreground">
+                for {ph.birdsForPhase.toLocaleString()} birds
+                {ph.isDone && startingBirds !== currentBirds && (
+                  <span className="ml-1 text-amber-600">(locked at start)</span>
+                )}
+              </p>
               {ph.todayGrams != null && (
                 <div className="mt-3 pt-3 border-t border-border/50">
-                  <p className="text-xs font-semibold text-orange-700">Today (Day {flockAgeDays}): {ph.todayGrams}g/bird = {Math.round((ph.todayGrams / 1000) * birds).toLocaleString()} kg total</p>
+                  <p className="text-xs font-semibold text-orange-700">Today (Day {flockAgeDays}): {ph.todayGrams}g/bird = {Math.round((ph.todayGrams / 1000) * ph.birdsForPhase).toLocaleString()} kg total</p>
                 </div>
               )}
               <div className="mt-3 space-y-0.5 text-xs text-muted-foreground">
@@ -378,11 +387,15 @@ function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBird
         <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 mb-8 flex items-center justify-between">
           <div>
             <p className="text-sm font-semibold text-orange-800">Total Feed for Full Cycle (Day 1–42)</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Based on {birds.toLocaleString()} live birds</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {startingBirds !== currentBirds
+                ? `Completed phases: ${startingBirds.toLocaleString()} birds (start) · Active/future: ${currentBirds.toLocaleString()} birds (live)`
+                : `Based on ${currentBirds.toLocaleString()} birds`}
+            </p>
           </div>
           <div className="text-right">
             <p className="text-2xl font-display font-bold text-orange-700">{Math.round(grandTotalKg).toLocaleString()} kg</p>
-            <p className="text-xs text-muted-foreground">{(grandTotalKg / birds).toFixed(2)} kg/bird</p>
+            <p className="text-xs text-muted-foreground">{currentBirds > 0 ? (grandTotalKg / currentBirds).toFixed(2) : "—"} kg/bird (live)</p>
           </div>
         </div>
 
@@ -420,7 +433,7 @@ function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBird
                   </div>
                   <div className="text-right">
                     <p className="text-2xl font-display font-bold text-amber-700">{UGX(grandTotalFeedCost)}</p>
-                    <p className="text-xs text-muted-foreground">{birds > 0 ? `${UGX(grandTotalFeedCost / birds)}/bird` : ""}</p>
+                    <p className="text-xs text-muted-foreground">{currentBirds > 0 ? `${UGX(grandTotalFeedCost / currentBirds)}/bird (live)` : ""}</p>
                   </div>
                 </div>
               )}
@@ -599,7 +612,7 @@ function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBird
                         className="sticky left-0 z-10 px-4 py-2 text-xs font-medium text-muted-foreground bg-muted/20"
                         style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
                       >
-                        Total feed for flock ({birds.toLocaleString()} birds)
+                        Total feed for flock (per-phase counts)
                       </td>
                       <td className="px-3 py-2 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
                       {phaseCosts.map(ph => (
