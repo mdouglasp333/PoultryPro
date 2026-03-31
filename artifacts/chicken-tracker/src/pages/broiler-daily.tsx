@@ -3,7 +3,8 @@ import { Layout } from "@/components/layout";
 import { useFlock } from "@/lib/flock-context";
 import { useAuth } from "@/lib/auth";
 import { customFetch } from "@workspace/api-client-react";
-import { Scale, Flame, Wheat, Skull, Save, ChevronLeft, ChevronRight, TrendingUp, AlertCircle } from "lucide-react";
+import { Scale, Flame, Wheat, Skull, Save, ChevronLeft, ChevronRight, TrendingUp, AlertCircle, ArrowRight, Layers } from "lucide-react";
+import { Link } from "wouter";
 import type { BroilerDailyRecord } from "@workspace/api-zod";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
@@ -136,10 +137,24 @@ export default function BroilerDailyPage() {
   if ((activeFlock as any).birdType !== "broiler") {
     return (
       <Layout>
-        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground text-center px-4">
-          <AlertCircle className="w-12 h-12 mb-4 text-amber-500 opacity-70" />
-          <p className="text-lg font-semibold text-foreground mb-2">This module is for Broiler flocks</p>
-          <p>The active flock "{activeFlock.name}" is a <strong>layer</strong> flock. Switch to a broiler flock or create a new broiler flock from Manage Flocks.</p>
+        <div className="flex flex-col items-center justify-center py-20 text-center px-4">
+          <div className="w-16 h-16 rounded-2xl bg-amber-50 flex items-center justify-center mb-5">
+            <Flame className="w-8 h-8 text-amber-500" />
+          </div>
+          <h2 className="text-xl font-display font-bold text-foreground mb-2">Broiler Records</h2>
+          <p className="text-muted-foreground max-w-sm mb-6">
+            The active flock <strong className="text-foreground">"{activeFlock.name}"</strong> is a{" "}
+            <strong className="text-emerald-600">Layer</strong> flock. Switch to a broiler flock to use this module.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <Link href="/flocks">
+              <button className="flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold text-sm shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all">
+                <Layers className="w-4 h-4" />
+                Manage Flocks
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </Link>
+          </div>
         </div>
       </Layout>
     );

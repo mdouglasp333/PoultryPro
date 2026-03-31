@@ -46,6 +46,7 @@ export interface FlockSummary {
   startDate: string;
   isActive: boolean;
   createdAt: string;
+  birdType?: string;
 }
 
 /** Input for creating a new flock */

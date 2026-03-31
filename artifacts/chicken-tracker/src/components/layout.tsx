@@ -54,7 +54,7 @@ const layerNavItems = [
 
 const broilerNavItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/broiler", label: "Daily Records", icon: Flame },
+  { href: "/broiler", label: "Broiler Records", icon: Flame },
   { href: "/expenses", label: "Expenses", icon: Receipt },
   { href: "/feed", label: "Feed Formula", icon: TestTube },
   { href: "/report", label: "Reports", icon: FileBarChart2 },
@@ -85,17 +85,37 @@ function FlockSwitcher() {
 
   if (flocks.length === 0) return null;
 
+  const activeIsBroiler = (activeFlock as any)?.birdType === "broiler";
+
   return (
     <div ref={ref} className="px-3 pb-3 border-b border-border relative">
       <button
         onClick={() => setOpen(v => !v)}
         disabled={isSwitching}
-        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-primary/5 hover:bg-primary/10 border border-primary/10 hover:border-primary/20 transition-all text-sm group"
+        className={cn(
+          "w-full flex items-center gap-2 px-3 py-2 rounded-xl border transition-all text-sm group",
+          activeIsBroiler
+            ? "bg-orange-50 hover:bg-orange-100 border-orange-200 hover:border-orange-300"
+            : "bg-primary/5 hover:bg-primary/10 border-primary/10 hover:border-primary/20"
+        )}
       >
-        <Layers className="w-4 h-4 text-primary flex-shrink-0" />
+        {activeIsBroiler
+          ? <Flame className="w-4 h-4 text-orange-500 flex-shrink-0" />
+          : <Egg className="w-4 h-4 text-primary flex-shrink-0" />
+        }
         <span className="flex-1 text-left font-medium text-foreground truncate">
           {activeFlock?.name ?? "No flock active"}
         </span>
+        {activeFlock && (
+          <span className={cn(
+            "text-[10px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0 uppercase tracking-wide",
+            activeIsBroiler
+              ? "bg-orange-200 text-orange-700"
+              : "bg-primary/15 text-primary"
+          )}>
+            {activeIsBroiler ? "Broiler" : "Layer"}
+          </span>
+        )}
         <ChevronDown className={cn(
           "w-4 h-4 text-muted-foreground transition-transform flex-shrink-0",
           open && "rotate-180"
@@ -107,25 +127,37 @@ function FlockSwitcher() {
           <div className="px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider border-b border-border">
             Switch Flock
           </div>
-          {flocks.map(flock => (
-            <button
-              key={flock.id}
-              onClick={() => { switchFlock(flock.id); setOpen(false); }}
-              className={cn(
-                "w-full text-left px-3 py-2.5 text-sm flex items-center gap-2 hover:bg-muted transition-colors",
-                activeFlock?.id === flock.id && "bg-primary/5 text-primary font-medium"
-              )}
-            >
-              <Layers className="w-3.5 h-3.5 flex-shrink-0 opacity-60" />
-              <span className="flex-1 truncate">{flock.name}</span>
-              <span className="text-xs text-muted-foreground flex-shrink-0">
-                {flock.numberOfBirds.toLocaleString()} birds
-              </span>
-              {!flock.isActive && (
-                <span className="text-xs text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full">archived</span>
-              )}
-            </button>
-          ))}
+          {flocks.map(flock => {
+            const isBroiler = (flock as any).birdType === "broiler";
+            const isSelected = activeFlock?.id === flock.id;
+            return (
+              <button
+                key={flock.id}
+                onClick={() => { switchFlock(flock.id); setOpen(false); }}
+                className={cn(
+                  "w-full text-left px-3 py-2.5 text-sm flex items-center gap-2 hover:bg-muted transition-colors",
+                  isSelected && "bg-primary/5 font-medium"
+                )}
+              >
+                {isBroiler
+                  ? <Flame className={cn("w-3.5 h-3.5 flex-shrink-0", isSelected ? "text-orange-500" : "text-orange-400")} />
+                  : <Egg className={cn("w-3.5 h-3.5 flex-shrink-0", isSelected ? "text-primary" : "text-muted-foreground opacity-60")} />
+                }
+                <span className={cn("flex-1 truncate", isSelected && (isBroiler ? "text-orange-700" : "text-primary"))}>
+                  {flock.name}
+                </span>
+                <span className={cn(
+                  "text-[10px] font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0",
+                  isBroiler ? "bg-orange-50 text-orange-500" : "bg-emerald-50 text-emerald-600"
+                )}>
+                  {isBroiler ? "Broiler" : "Layer"}
+                </span>
+                {!flock.isActive && (
+                  <span className="text-xs text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full">archived</span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

@@ -12,11 +12,13 @@ import {
 } from "recharts";
 import { 
   TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
-  Wheat, Scale, CircleDollarSign
+  Wheat, Scale, CircleDollarSign, Flame, ArrowRight
 } from "lucide-react";
+import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
+import { useFlock } from "@/lib/flock-context";
 
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetSummary();
@@ -24,7 +26,9 @@ export default function Dashboard() {
   const updateVaccine = useUpdateVaccinationEntry();
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const { activeFlock } = useFlock();
   const isUser = user?.role === "user";
+  const isBroilerFlock = (activeFlock as any)?.birdType === "broiler";
 
   const handleToggleVaccine = (id: number, currentStatus: boolean) => {
     updateVaccine.mutate(
@@ -112,6 +116,20 @@ export default function Dashboard() {
 
   return (
     <Layout>
+      {isBroilerFlock && (
+        <div className="mb-5 flex items-center gap-3 px-4 py-3 rounded-2xl bg-orange-50 border border-orange-200">
+          <Flame className="w-5 h-5 text-orange-500 flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-orange-800">Broiler Flock Active</p>
+            <p className="text-xs text-orange-600">This overview shows general financials. Use Broiler Records for daily weight, FCR, and harvest projections.</p>
+          </div>
+          <Link href="/broiler">
+            <button className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-500 text-white text-xs font-semibold rounded-lg hover:bg-orange-600 transition-colors flex-shrink-0">
+              Broiler Records <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </Link>
+        </div>
+      )}
       <div className="mb-8 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
         <div>
           <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground">Farm Overview</h1>
