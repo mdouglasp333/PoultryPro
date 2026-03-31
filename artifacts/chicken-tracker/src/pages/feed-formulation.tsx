@@ -386,85 +386,12 @@ function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBird
           </div>
         </div>
 
-        {/* Formula tables per phase */}
-        <div className="space-y-6">
-          {BROILER_PHASES.map(ph => {
-            const formula = BROILER_FORMULAS[ph.key];
-            const req = phaseReqs.find(r => r.key === ph.key)!;
-            return (
-              <div key={ph.key} className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
-                <div className="px-6 py-4 border-b border-border flex items-center justify-between" style={{ background: ph.bg }}>
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full" style={{ background: ph.pillBg, color: ph.pillText }}>
-                      {ph.label} — {ph.days}
-                    </span>
-                    <span className="text-sm font-semibold text-foreground">CP: {ph.cpTarget}%  ·  ME: {ph.meTarget} kcal/kg</span>
-                  </div>
-                  <span className="text-sm font-bold" style={{ color: ph.color }}>
-                    {Math.round(req.totalKgFlock).toLocaleString()} kg needed
-                  </span>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border bg-muted/30">
-                        <th className="px-4 py-2.5 text-left font-semibold text-muted-foreground">Ingredient</th>
-                        <th className="px-4 py-2.5 text-right font-semibold text-muted-foreground">
-                          {selectedFormula === "ugachick" ? "Ugachick" : selectedFormula === "koudijs" ? "Koudijs" : "Hendrix"} (kg/100kg)
-                        </th>
-                        <th className="px-4 py-2.5 text-right font-semibold text-muted-foreground">% of Mix</th>
-                        <th className="px-4 py-2.5 text-right font-semibold text-muted-foreground">For Flock (kg)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {formula.map(row => {
-                        const kgPer100 = row[selectedFormula];
-                        const pct = kgPer100;
-                        const forFlock = (kgPer100 / 100) * req.totalKgFlock;
-                        return (
-                          <tr key={row.ingredient} className="border-b border-border/50 last:border-0 hover:bg-muted/20 transition-colors">
-                            <td className="px-4 py-2.5 font-medium text-foreground">{row.ingredient}</td>
-                            <td className="px-4 py-2.5 text-right font-semibold text-foreground">{kgPer100.toFixed(1)}</td>
-                            <td className="px-4 py-2.5 text-right text-muted-foreground">
-                              <div className="flex items-center justify-end gap-2">
-                                <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden hidden sm:block">
-                                  <div className="h-full rounded-full" style={{ width: `${pct}%`, background: ph.color, opacity: 0.7 }} />
-                                </div>
-                                <span>{pct.toFixed(1)}%</span>
-                              </div>
-                            </td>
-                            <td className="px-4 py-2.5 text-right font-semibold" style={{ color: ph.color }}>
-                              {forFlock > 0 ? `${Math.round(forFlock).toLocaleString()} kg` : "—"}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                    <tfoot>
-                      <tr className="bg-muted/20 border-t-2 border-border">
-                        <td className="px-4 py-2.5 font-bold text-foreground">Total</td>
-                        <td className="px-4 py-2.5 text-right font-bold text-foreground">
-                          {formula.reduce((s, r) => s + r[selectedFormula], 0).toFixed(1)} kg
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-bold text-foreground">100%</td>
-                        <td className="px-4 py-2.5 text-right font-bold" style={{ color: ph.color }}>
-                          {Math.round(req.totalKgFlock).toLocaleString()} kg
-                        </td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Ingredient Cost Calculator */}
+        {/* Unified formula + cost table */}
         {(() => {
           const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
+          const anyPriced = BROILER_INGREDIENTS.some(ing => Number(ingredientPrices[ing]) > 0);
           const allPriced = BROILER_INGREDIENTS.every(ing => Number(ingredientPrices[ing]) > 0);
 
-          // Cost per 100kg batch per phase
           const phaseCosts = BROILER_PHASES.map(ph => {
             const formula = BROILER_FORMULAS[ph.key];
             const costPer100kg = formula.reduce((sum, row) => {
@@ -479,141 +406,213 @@ function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBird
           });
 
           const grandTotalFeedCost = phaseCosts.reduce((s, p) => s + p.totalPhaseCost, 0);
-          const anyPriced = BROILER_INGREDIENTS.some(ing => Number(ingredientPrices[ing]) > 0);
 
           return (
-            <div className="mt-8 bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
-              <div className="px-6 py-4 border-b border-border flex items-center gap-3" style={{ background: "rgba(251,191,36,0.06)" }}>
-                <FlaskConical className="w-5 h-5 text-amber-600" />
-                <div>
-                  <h3 className="font-display font-bold text-foreground">Ingredient Cost Calculator</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">Enter current market prices per kg to estimate feed costs. Prices are saved locally on this device.</p>
-                </div>
-              </div>
-
-              {/* Price inputs grid */}
-              <div className="p-6 border-b border-border">
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {BROILER_INGREDIENTS.map(ing => (
-                    <div key={ing}>
-                      <label className="block text-xs font-semibold text-muted-foreground mb-1">{ing}</label>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs text-muted-foreground shrink-0">UGX/kg</span>
-                        <input
-                          type="number"
-                          min={0}
-                          placeholder="e.g. 1200"
-                          value={ingredientPrices[ing] ?? ""}
-                          onChange={e => updatePrice(ing, e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-amber-400/30 focus:border-amber-400"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Cost results */}
-              {anyPriced && (
-                <div className="p-6 space-y-4">
-                  {/* Phase cost summary cards */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {phaseCosts.map(ph => (
-                      <div key={ph.key} className="rounded-2xl border p-4" style={{ background: ph.bg, borderColor: ph.costPer100kg > 0 ? ph.color + "40" : undefined }}>
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ background: ph.pillBg, color: ph.pillText }}>{ph.label}</span>
-                        </div>
-                        {ph.costPer100kg > 0 ? (
-                          <div className="space-y-1">
-                            <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">Per 100kg batch</span>
-                              <span className="font-semibold text-foreground">{UGX(ph.costPer100kg)}</span>
-                            </div>
-                            <div className="flex justify-between text-xs">
-                              <span className="text-muted-foreground">Per kg feed</span>
-                              <span className="font-semibold text-foreground">{UGX(ph.costPerKg)}</span>
-                            </div>
-                            <div className="flex justify-between text-xs border-t border-border/50 pt-1 mt-1">
-                              <span className="text-muted-foreground">Flock total ({Math.round(ph.totalKgFlock).toLocaleString()} kg)</span>
-                              <span className="font-bold" style={{ color: ph.color }}>{UGX(ph.totalPhaseCost)}</span>
-                            </div>
-                          </div>
-                        ) : (
-                          <p className="text-xs text-muted-foreground/60 italic mt-1">Enter prices above</p>
-                        )}
-                      </div>
-                    ))}
+            <>
+              {/* Grand total cost banner when all prices entered */}
+              {allPriced && grandTotalFeedCost > 0 && (
+                <div className="flex items-center justify-between px-5 py-4 rounded-2xl bg-amber-50 border border-amber-200">
+                  <div>
+                    <p className="text-sm font-bold text-amber-800">Estimated Total Feed Cost (Full Cycle)</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {selectedFormula === "ugachick" ? "Ugachick" : selectedFormula === "koudijs" ? "Koudijs" : "Hendrix"} formula · {Math.round(grandTotalKg).toLocaleString()} kg total feed
+                    </p>
                   </div>
-
-                  {/* Grand total */}
-                  {allPriced && grandTotalFeedCost > 0 && (
-                    <div className="flex items-center justify-between px-5 py-4 rounded-2xl bg-amber-50 border border-amber-200">
-                      <div>
-                        <p className="text-sm font-bold text-amber-800">Estimated Total Feed Cost (Full Cycle)</p>
-                        <p className="text-xs text-muted-foreground mt-0.5">Based on {selectedFormula === "ugachick" ? "Ugachick" : selectedFormula === "koudijs" ? "Koudijs" : "Hendrix"} formula · {Math.round(grandTotalKg).toLocaleString()} kg total feed</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-2xl font-display font-bold text-amber-700">{UGX(grandTotalFeedCost)}</p>
-                        <p className="text-xs text-muted-foreground">{birds > 0 ? `${UGX(grandTotalFeedCost / birds)}/bird` : ""}</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Per-ingredient cost breakdown table for selected formula/phase */}
-                  <div className="bg-muted/30 rounded-2xl border border-border overflow-hidden">
-                    <div className="px-5 py-3 border-b border-border">
-                      <p className="text-sm font-semibold text-foreground">Ingredient Cost Breakdown — All Phases</p>
-                      <p className="text-xs text-muted-foreground mt-0.5">{selectedFormula === "ugachick" ? "Ugachick" : selectedFormula === "koudijs" ? "Koudijs" : "Hendrix"} formula · cost per 100 kg batch</p>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="border-b border-border bg-muted/30">
-                            <th className="px-4 py-2 text-left font-semibold text-muted-foreground text-xs">Ingredient</th>
-                            <th className="px-4 py-2 text-right font-semibold text-muted-foreground text-xs">Price/kg</th>
-                            {BROILER_PHASES.map(ph => (
-                              <th key={ph.key} className="px-4 py-2 text-right font-semibold text-xs" style={{ color: ph.color }}>{ph.label}</th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {BROILER_INGREDIENTS.map(ing => {
-                            const pricePerKg = Number(ingredientPrices[ing]) || 0;
-                            return (
-                              <tr key={ing} className="border-b border-border/40 last:border-0 hover:bg-muted/20">
-                                <td className="px-4 py-2 font-medium text-foreground text-xs">{ing}</td>
-                                <td className="px-4 py-2 text-right text-xs text-muted-foreground">{pricePerKg > 0 ? UGX(pricePerKg) : "—"}</td>
-                                {BROILER_PHASES.map(ph => {
-                                  const row = BROILER_FORMULAS[ph.key].find(r => r.ingredient === ing);
-                                  const kg = row ? row[selectedFormula] : 0;
-                                  const cost = pricePerKg > 0 ? kg * pricePerKg : 0;
-                                  return (
-                                    <td key={ph.key} className="px-4 py-2 text-right text-xs font-medium text-foreground">
-                                      {cost > 0 ? UGX(cost) : pricePerKg > 0 ? "—" : <span className="text-muted-foreground/40">—</span>}
-                                    </td>
-                                  );
-                                })}
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                        <tfoot>
-                          <tr className="bg-muted/30 border-t-2 border-border">
-                            <td className="px-4 py-2 font-bold text-foreground text-xs">Total per 100kg</td>
-                            <td className="px-4 py-2" />
-                            {phaseCosts.map(ph => (
-                              <td key={ph.key} className="px-4 py-2 text-right font-bold text-xs" style={{ color: ph.color }}>
-                                {ph.costPer100kg > 0 ? UGX(ph.costPer100kg) : "—"}
-                              </td>
-                            ))}
-                          </tr>
-                        </tfoot>
-                      </table>
-                    </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-display font-bold text-amber-700">{UGX(grandTotalFeedCost)}</p>
+                    <p className="text-xs text-muted-foreground">{birds > 0 ? `${UGX(grandTotalFeedCost / birds)}/bird` : ""}</p>
                   </div>
                 </div>
               )}
-            </div>
+
+              {/* Single unified table */}
+              <div className="overflow-x-auto rounded-2xl border border-border shadow-sm">
+                <table className="w-full min-w-[700px] border-collapse text-sm">
+                  <thead>
+                    {/* Group header row */}
+                    <tr>
+                      <th
+                        colSpan={2}
+                        className="sticky left-0 z-[35] bg-card border-b border-border px-4 py-2 text-left text-xs font-semibold text-muted-foreground"
+                        style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                      />
+                      {BROILER_PHASES.map(ph => (
+                        <th
+                          key={ph.key}
+                          className="text-center text-xs font-bold uppercase tracking-widest px-3 py-2 border-b border-x"
+                          style={{ background: ph.pillBg, color: ph.pillText, borderColor: ph.pillBg, zIndex: 24 }}
+                        >
+                          <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle" style={{ background: ph.color }} />
+                          {ph.label}
+                          <div className="text-xs font-normal opacity-70 normal-case tracking-normal">{ph.days}</div>
+                        </th>
+                      ))}
+                    </tr>
+                    {/* Column header row */}
+                    <tr className="border-b-2 border-border">
+                      <th
+                        className="sticky left-0 z-[35] bg-card text-left px-4 py-3 font-bold text-foreground"
+                        style={{ boxShadow: '1px 0 6px 0 hsl(var(--border))' }}
+                      >
+                        Ingredient
+                      </th>
+                      <th
+                        className="z-[24] px-3 py-3 text-center font-semibold text-muted-foreground whitespace-nowrap"
+                        style={{ background: 'hsl(var(--muted))', boxShadow: '0 3px 8px -2px rgba(0,0,0,0.12)' }}
+                      >
+                        Price / kg<br /><span className="font-normal text-xs">(UGX)</span>
+                      </th>
+                      {BROILER_PHASES.map(ph => (
+                        <th
+                          key={ph.key}
+                          className="z-[24] px-3 py-3 text-center font-bold whitespace-nowrap border-x"
+                          style={{
+                            background: ph.pillBg,
+                            color: ph.pillText,
+                            borderColor: `${ph.color}40`,
+                            borderBottomWidth: '3px',
+                            borderBottomColor: ph.color,
+                            boxShadow: '0 3px 8px -2px rgba(0,0,0,0.12)',
+                          }}
+                        >
+                          kg / 100 kg mix
+                          <div className="text-xs font-normal opacity-60">
+                            {selectedFormula === "ugachick" ? "Ugachick" : selectedFormula === "koudijs" ? "Koudijs" : "Hendrix"}
+                          </div>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {BROILER_INGREDIENTS.map((ing, i) => {
+                      const ingColor = ING_COLORS[i % ING_COLORS.length];
+                      const pricePerKg = Number(ingredientPrices[ing]) || 0;
+                      const isEven = i % 2 === 0;
+                      const rowBaseBg = isEven ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.18)';
+                      return (
+                        <tr key={ing} className="border-b border-border/40 transition-colors hover:brightness-95">
+                          <td
+                            className="sticky left-0 z-10 px-4 py-3 font-semibold text-foreground"
+                            style={{
+                              background: rowBaseBg,
+                              borderLeft: `4px solid ${ingColor}`,
+                              boxShadow: '1px 0 0 0 hsl(var(--border))',
+                            }}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: ingColor }} />
+                              {ing}
+                            </div>
+                          </td>
+                          <td
+                            className="px-3 py-3 text-center"
+                            style={{ background: 'hsl(var(--muted) / 0.25)' }}
+                          >
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="0"
+                              value={ingredientPrices[ing] ?? ""}
+                              onChange={e => updatePrice(ing, e.target.value)}
+                              className="w-28 px-2 py-1 border border-border rounded-lg text-sm outline-none text-center focus:border-amber-400 bg-background"
+                            />
+                          </td>
+                          {BROILER_PHASES.map(ph => {
+                            const row = BROILER_FORMULAS[ph.key].find(r => r.ingredient === ing);
+                            const kgPer100 = row ? row[selectedFormula] : 0;
+                            const cost = pricePerKg > 0 && kgPer100 > 0 ? kgPer100 * pricePerKg : null;
+                            return (
+                              <td
+                                key={ph.key}
+                                className="px-3 py-2.5 text-center border-x"
+                                style={{ background: kgPer100 > 0 ? ph.bg : 'transparent', borderColor: `${ph.color}22` }}
+                              >
+                                <div className="font-bold text-foreground text-sm">{kgPer100 > 0 ? `${kgPer100.toFixed(1)} kg` : "—"}</div>
+                                {cost !== null && (
+                                  <div className="text-xs mt-0.5" style={{ color: ph.color }}>{UGX(cost)}</div>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+
+                  <tfoot>
+                    {/* Total kg/100kg row */}
+                    <tr className="bg-muted/30 border-t-2 border-border font-bold">
+                      <td
+                        className="sticky left-0 z-10 px-4 py-3 font-bold text-foreground bg-muted/30"
+                        style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                      >
+                        Total (kg / 100 kg)
+                      </td>
+                      <td className="px-3 py-3 text-center text-muted-foreground" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                      {BROILER_PHASES.map(ph => {
+                        const total = BROILER_FORMULAS[ph.key].reduce((s, r) => s + r[selectedFormula], 0);
+                        return (
+                          <td key={ph.key} className="px-3 py-3 text-center border-x font-bold" style={{ color: ph.color, borderColor: `${ph.color}22` }}>
+                            {total.toFixed(1)} kg
+                          </td>
+                        );
+                      })}
+                    </tr>
+                    {/* Cost per 100kg row */}
+                    {anyPriced && (
+                      <tr className="border-t border-border/60" style={{ background: 'rgba(251,191,36,0.06)' }}>
+                        <td
+                          className="sticky left-0 z-10 px-4 py-2.5 text-sm font-semibold text-amber-800 bg-amber-50/60"
+                          style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                        >
+                          Cost / 100 kg batch
+                        </td>
+                        <td className="px-3 py-2.5 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                        {phaseCosts.map(ph => (
+                          <td key={ph.key} className="px-3 py-2.5 text-center border-x font-bold text-amber-700 text-sm" style={{ borderColor: `${ph.color}22` }}>
+                            {ph.costPer100kg > 0 ? UGX(ph.costPer100kg) : "—"}
+                          </td>
+                        ))}
+                      </tr>
+                    )}
+                    {/* Cost per kg of feed */}
+                    {anyPriced && (
+                      <tr className="border-t border-border/40" style={{ background: 'rgba(251,191,36,0.04)' }}>
+                        <td
+                          className="sticky left-0 z-10 px-4 py-2 text-xs font-medium text-amber-700 bg-amber-50/40 italic"
+                          style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                        >
+                          Cost / kg of feed
+                        </td>
+                        <td className="px-3 py-2 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                        {phaseCosts.map(ph => (
+                          <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-medium text-amber-600 italic" style={{ borderColor: `${ph.color}22` }}>
+                            {ph.costPerKg > 0 ? UGX(ph.costPerKg) : "—"}
+                          </td>
+                        ))}
+                      </tr>
+                    )}
+                    {/* Flock total kg row */}
+                    <tr className="border-t border-border/60 bg-muted/20">
+                      <td
+                        className="sticky left-0 z-10 px-4 py-2 text-xs font-medium text-muted-foreground bg-muted/20"
+                        style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                      >
+                        Total feed for flock ({birds.toLocaleString()} birds)
+                      </td>
+                      <td className="px-3 py-2 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                      {phaseCosts.map(ph => (
+                        <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-semibold text-muted-foreground" style={{ borderColor: `${ph.color}22` }}>
+                          {Math.round(ph.totalKgFlock).toLocaleString()} kg
+                          {ph.totalPhaseCost > 0 && <div className="text-amber-600 font-bold">{UGX(ph.totalPhaseCost)}</div>}
+                        </td>
+                      ))}
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </>
           );
         })()}
 
