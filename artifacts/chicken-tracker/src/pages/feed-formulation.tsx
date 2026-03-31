@@ -613,6 +613,19 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                         </td>
                         <td className="px-3 py-2 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
                         {KOUDIJS_PHASES.map(ph => {
+                          // Pre-starter: Galdus at 134 g/bird × starting birds
+                          if (ph.key === "preStarter") {
+                            const totalKg = (134 / 1000) * startingBirds;
+                            const priceGaldus = Number(ingredientPrices["Galdus Pre-Starter"]) || 0;
+                            const totalCost = priceGaldus > 0 ? totalKg * priceGaldus : null;
+                            return (
+                              <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-semibold text-muted-foreground" style={{ borderColor: `${ph.color}22` }}>
+                                <div>{totalKg.toFixed(1)} kg</div>
+                                <div className="text-violet-500 text-[10px] mt-0.5">{startingBirds.toLocaleString()} birds × 134 g</div>
+                                {totalCost != null && <div className="text-amber-600 font-bold mt-0.5">{UGX(totalCost)}</div>}
+                              </td>
+                            );
+                          }
                           const req = phaseReqs.find(r => r.key === ph.key);
                           const bc = koudijsBagCosts.find(b => b.key === ph.key);
                           const totalKg = req?.totalKgFlock ?? null;
