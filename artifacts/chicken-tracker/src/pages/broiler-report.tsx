@@ -573,7 +573,9 @@ export default function BroilerReport() {
               {netProfitUgx >= 0 ? "+" : ""}{UGX(netProfitUgx)}
             </p>
             <p className="text-xs text-muted-foreground">
-              {hasSales ? "Actual revenue minus all costs (feed + other expenses)" : "Estimated revenue minus all costs — record sales in the Revenue tab for actual profit"}
+              {hasSales
+                ? "Actual sales revenue minus recorded expenses. Feed cost is reference only — actual ingredient costs are in expenses."
+                : "Estimated revenue minus recorded expenses. Record bird sales for actual profit. Feed cost is reference only."}
             </p>
           </div>
 
@@ -609,16 +611,8 @@ export default function BroilerReport() {
                 </>
               )}
               <div className="flex justify-between py-2.5 border-b border-border/50">
-                <span className="text-sm text-muted-foreground">Feed Cost</span>
-                <span className="font-semibold text-red-600">— {UGX(data.totalFeedCostUgx)}</span>
-              </div>
-              <div className="flex justify-between py-2.5 border-b border-border/50">
-                <span className="text-sm text-muted-foreground">Other Expenses ({expenses.length} entries)</span>
+                <span className="text-sm text-muted-foreground">Recorded Expenses ({expenses.length} entries)</span>
                 <span className="font-semibold text-red-600">— {UGX(totalOtherExpensesUgx)}</span>
-              </div>
-              <div className="flex justify-between py-2.5 border-b border-border/50">
-                <span className="text-sm font-semibold text-foreground">Total Costs</span>
-                <span className="font-bold text-foreground">{UGX(totalCostUgx)}</span>
               </div>
               <div className={`flex justify-between py-3 px-4 rounded-xl ${netProfitUgx >= 0 ? "bg-emerald-50" : "bg-red-50"}`}>
                 <span className="font-bold text-foreground">Net Profit / Loss</span>
@@ -626,6 +620,15 @@ export default function BroilerReport() {
                   {netProfitUgx >= 0 ? "+" : ""}{UGX(netProfitUgx)}
                 </span>
               </div>
+              {data.totalFeedCostUgx > 0 && (
+                <div className="flex justify-between py-2 px-3 rounded-xl bg-amber-50 border border-amber-100 mt-1">
+                  <span className="text-xs text-amber-700 flex items-center gap-1.5">
+                    <Wheat className="w-3.5 h-3.5" />
+                    Feed Cost (reference only — not deducted)
+                  </span>
+                  <span className="text-xs font-semibold text-amber-700">{UGX(data.totalFeedCostUgx)}</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -637,14 +640,14 @@ export default function BroilerReport() {
             </h3>
             <div className="space-y-3">
               {[
-                { label: "Total Feed Cost", value: data.totalFeedCostUgx },
-                { label: "Feed Cost per Bird", value: data.birdsStart > 0 ? data.totalFeedCostUgx / data.birdsStart : 0 },
-                { label: "Feed Cost per kg Produced", value: hasRecords && data.latestWeightG > 0 ? data.totalFeedCostUgx / (data.birdsAlive * (data.latestWeightG / 1000)) : 0 },
-                { label: "Total Cost per Bird (all expenses)", value: data.birdsStart > 0 ? totalCostUgx / data.birdsStart : 0 },
+                { label: "Total Recorded Expenses", value: totalOtherExpensesUgx },
+                { label: "Expense Cost per Bird", value: data.birdsStart > 0 ? totalOtherExpensesUgx / data.birdsStart : 0 },
+                { label: "Feed Cost (reference — not in P&L)", value: data.totalFeedCostUgx, ref: true },
+                { label: "Feed Cost per Bird (reference)", value: data.birdsStart > 0 ? data.totalFeedCostUgx / data.birdsStart : 0, ref: true },
               ].map(row => (
-                <div key={row.label} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
+                <div key={row.label} className={`flex items-center justify-between py-2 border-b border-border/50 last:border-0 ${(row as any).ref ? "opacity-60" : ""}`}>
                   <span className="text-sm text-muted-foreground">{row.label}</span>
-                  <span className="font-semibold text-foreground">{row.value ? UGX(row.value) : "—"}</span>
+                  <span className={`font-semibold ${(row as any).ref ? "text-amber-700" : "text-foreground"}`}>{row.value ? UGX(row.value) : "—"}</span>
                 </div>
               ))}
             </div>

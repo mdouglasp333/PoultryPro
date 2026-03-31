@@ -79,13 +79,15 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
     feedCostUgx: r.feedCostUgx ?? 0,
   }));
 
-  // Expenses
+  // Expenses (recorded in expenses table — feed cost is reference only, not in P&L)
   const totalOtherExpensesUgx = expenses.reduce((s, e) => s + (e.amountUgx ?? 0), 0);
+  // totalCostUgx kept as reference (feed + expenses) but NOT used for net profit
   const totalCostUgx = totalFeedCostUgx + totalOtherExpensesUgx;
 
-  // Net profit: use actual revenue if any sales recorded, else estimated
+  // Net profit: actual revenue (sales) minus recorded expenses only
+  // Feed cost is excluded — actual feed ingredient costs are captured in expenses
   const revenueForProfit = hasSales ? totalActualRevenueUgx : estimatedRevenueUgx;
-  const netProfitUgx = revenueForProfit - totalCostUgx;
+  const netProfitUgx = revenueForProfit - totalOtherExpensesUgx;
 
   // Expense breakdown by category
   const expensesByCategory: Record<string, number> = {};
