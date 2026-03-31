@@ -230,6 +230,43 @@ const BROILER_FORMULAS: Record<string, Array<{ ingredient: string; ugachick: num
   ],
 };
 
+// ── Koudijs KBC30/35 Broken formula (per bag) ───────────────────────────────
+const KOUDIJS_PHASES = [
+  { key: "preStarter", label: "Pre-Starter",  days: "0 – 7 Days",  color: "#8B5CF6", bg: "rgba(139,92,246,0.07)", pillBg: "#EDE9FE", pillText: "#4C1D95" },
+  { key: "starter",    label: "Starter",       days: "8 – 17 Days", color: "#F59E0B", bg: "rgba(251,191,36,0.07)", pillBg: "#FEF3C7", pillText: "#92400E" },
+  { key: "grower",     label: "Grower",        days: "18 – 32 Days",color: "#3B82F6", bg: "rgba(59,130,246,0.06)", pillBg: "#EFF6FF", pillText: "#1E40AF" },
+  { key: "finisher",   label: "Finisher",      days: "33 Days–End", color: "#10B981", bg: "rgba(16,185,129,0.06)", pillBg: "#ECFDF5", pillText: "#064E3B" },
+];
+const KOUDIJS_FORMULA: Record<string, { ingredient: string; kg: number | null; note?: string }[]> = {
+  preStarter: [
+    { ingredient: "Galdus Pre-Starter", kg: null, note: "134 g / bird" },
+    { ingredient: "KBC 30",             kg: null },
+    { ingredient: "Broken Maize",       kg: null },
+    { ingredient: "Bran",               kg: null },
+  ],
+  starter: [
+    { ingredient: "Galdus Pre-Starter", kg: null },
+    { ingredient: "KBC 30",             kg: 50 },
+    { ingredient: "Broken Maize",       kg: 100 },
+    { ingredient: "Bran",               kg: null },
+  ],
+  grower: [
+    { ingredient: "Galdus Pre-Starter", kg: null },
+    { ingredient: "KBC 30",             kg: 50 },
+    { ingredient: "Broken Maize",       kg: 120 },
+    { ingredient: "Bran",               kg: null },
+  ],
+  finisher: [
+    { ingredient: "Galdus Pre-Starter", kg: null },
+    { ingredient: "KBC 30",             kg: 50 },
+    { ingredient: "Broken Maize",       kg: 135 },
+    { ingredient: "Bran",               kg: null },
+  ],
+};
+const KOUDIJS_INGREDIENTS = ["KBC 30", "Broken Maize"];
+const KOUDIJS_BAG_TOTALS: Record<string, number | null> = { preStarter: null, starter: 150, grower: 170, finisher: 185 };
+// ─────────────────────────────────────────────────────────────────────────────
+
 // Ugachick daily broiler feed intake schedule (g/bird/day)
 const BROILER_DAILY_INTAKE = [
   { day: 1, g: 10 }, { day: 2, g: 12 }, { day: 3, g: 15 }, { day: 4, g: 18 }, { day: 5, g: 20 },
@@ -418,6 +455,175 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
         {/* Unified formula + cost table */}
         {(() => {
           const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
+
+          // ── Koudijs-specific table ──────────────────────────────────────────
+          if (selectedFormula === "koudijs") {
+            const ingList = ["Galdus Pre-Starter", "KBC 30", "Broken Maize", "Bran"];
+            const anyPricedK = KOUDIJS_INGREDIENTS.some(ing => Number(ingredientPrices[ing]) > 0);
+            const ingColors = ["#8B5CF6", "#F59E0B", "#F97316", "#6B7280"];
+
+            // Cost per bag (for phases that have a bag total)
+            const koudijsBagCosts = KOUDIJS_PHASES.map(ph => {
+              const bagTotal = KOUDIJS_BAG_TOTALS[ph.key];
+              if (!bagTotal) return { ...ph, bagTotal: null, costPerBag: null, costPerKg: null };
+              const rows = KOUDIJS_FORMULA[ph.key];
+              const costPerBag = rows.reduce((sum, r) => {
+                if (r.kg == null) return sum;
+                const price = Number(ingredientPrices[r.ingredient]) || 0;
+                return sum + r.kg * price;
+              }, 0);
+              const costPerKg = costPerBag / bagTotal;
+              return { ...ph, bagTotal, costPerBag, costPerKg };
+            });
+
+            return (
+              <>
+                {/* Pre-Starter callout */}
+                <div className="flex items-start gap-3 bg-violet-50 border border-violet-200 rounded-2xl px-5 py-4 mb-6">
+                  <span className="text-violet-500 text-lg mt-0.5">💊</span>
+                  <div>
+                    <p className="text-sm font-bold text-violet-800">Pre-Starter (Day 0 – 7)</p>
+                    <p className="text-xs text-violet-700 mt-0.5">
+                      Use <span className="font-semibold">Galdus Pre-Starter</span> at <span className="font-semibold">134 g / bird</span> for the first 7 days.
+                      Switch to Starter mix (KBC 30 + Broken Maize) from Day 8.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Koudijs formula table */}
+                <div className="overflow-x-auto rounded-2xl border border-border shadow-sm mb-6">
+                  <table className="w-full min-w-[600px] border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b-2 border-border">
+                        <th className="sticky left-0 z-[35] bg-card text-left px-4 py-3 font-bold text-foreground" style={{ boxShadow: '1px 0 6px 0 hsl(var(--border))' }}>
+                          Ingredients
+                        </th>
+                        <th className="px-3 py-3 text-center font-semibold text-muted-foreground whitespace-nowrap" style={{ background: 'hsl(var(--muted))', minWidth: 100 }}>
+                          Price / kg<br /><span className="font-normal text-xs">(UGX)</span>
+                        </th>
+                        {KOUDIJS_PHASES.map(ph => (
+                          <th
+                            key={ph.key}
+                            className="text-center text-xs font-bold uppercase tracking-wide px-3 py-3 border-x"
+                            style={{ background: ph.pillBg, color: ph.pillText, borderColor: `${ph.color}40`, borderBottomWidth: 3, borderBottomColor: ph.color, minWidth: 110 }}
+                          >
+                            <span className="inline-block w-2 h-2 rounded-full mr-1.5 align-middle" style={{ background: ph.color }} />
+                            {ph.label}
+                            <div className="text-xs font-normal opacity-70 normal-case tracking-normal mt-0.5">{ph.days}</div>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {ingList.map((ing, i) => {
+                        const ingColor = ingColors[i];
+                        const pricePerKg = Number(ingredientPrices[ing]) || 0;
+                        const isEven = i % 2 === 0;
+                        const rowBg = isEven ? 'hsl(var(--card))' : 'hsl(var(--muted) / 0.18)';
+                        return (
+                          <tr key={ing} className="border-b border-border/40 hover:brightness-95">
+                            <td className="sticky left-0 z-10 px-4 py-3 font-semibold text-foreground" style={{ background: rowBg, borderLeft: `4px solid ${ingColor}`, boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
+                              <div className="flex items-center gap-2">
+                                <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: ingColor }} />
+                                {ing}
+                              </div>
+                            </td>
+                            <td className="px-3 py-3 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>
+                              {KOUDIJS_INGREDIENTS.includes(ing) ? (
+                                <input
+                                  type="number" min={0} placeholder="0"
+                                  value={ingredientPrices[ing] ?? ""}
+                                  onChange={e => updatePrice(ing, e.target.value)}
+                                  className="w-28 px-2 py-1 border border-border rounded-lg text-sm outline-none text-center focus:border-amber-400 bg-background"
+                                />
+                              ) : <span className="text-muted-foreground">—</span>}
+                            </td>
+                            {KOUDIJS_PHASES.map(ph => {
+                              const row = KOUDIJS_FORMULA[ph.key]?.find(r => r.ingredient === ing);
+                              const kg = row?.kg ?? null;
+                              const note = row?.note ?? null;
+                              const cost = kg != null && pricePerKg > 0 ? kg * pricePerKg : null;
+                              return (
+                                <td key={ph.key} className="px-3 py-2.5 text-center border-x" style={{ background: kg != null ? ph.bg : 'transparent', borderColor: `${ph.color}22` }}>
+                                  {note ? (
+                                    <div className="text-xs font-semibold text-violet-700">{note}</div>
+                                  ) : kg != null ? (
+                                    <>
+                                      <div className="font-bold text-foreground">{kg} kg</div>
+                                      {cost != null && <div className="text-xs mt-0.5" style={{ color: ph.color }}>{UGX(cost)}</div>}
+                                    </>
+                                  ) : (
+                                    <span className="text-muted-foreground/40 text-xs">—</span>
+                                  )}
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-muted/30 border-t-2 border-border font-bold">
+                        <td className="sticky left-0 z-10 px-4 py-3 font-bold text-foreground bg-muted/30" style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
+                          TOTAL (per bag)
+                        </td>
+                        <td className="px-3 py-3 text-center text-muted-foreground" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                        {koudijsBagCosts.map(ph => (
+                          <td key={ph.key} className="px-3 py-3 text-center border-x font-bold" style={{ color: ph.color, borderColor: `${ph.color}22` }}>
+                            {ph.bagTotal ? (
+                              <>
+                                <div>{ph.bagTotal} Kg</div>
+                                {anyPricedK && ph.costPerBag! > 0 && (
+                                  <div className="text-xs font-normal text-amber-700 mt-0.5">{UGX(ph.costPerBag!)}/bag</div>
+                                )}
+                              </>
+                            ) : "—"}
+                          </td>
+                        ))}
+                      </tr>
+                      {anyPricedK && (
+                        <tr className="border-t border-border/60" style={{ background: 'rgba(251,191,36,0.06)' }}>
+                          <td className="sticky left-0 z-10 px-4 py-2.5 text-sm font-semibold text-amber-800 bg-amber-50/60 italic" style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
+                            Cost / kg of mix
+                          </td>
+                          <td className="px-3 py-2.5 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                          {koudijsBagCosts.map(ph => (
+                            <td key={ph.key} className="px-3 py-2.5 text-center border-x text-xs font-medium text-amber-600 italic" style={{ borderColor: `${ph.color}22` }}>
+                              {ph.costPerKg ? UGX(ph.costPerKg) : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                      )}
+                      <tr className="border-t border-border/60 bg-muted/20">
+                        <td className="sticky left-0 z-10 px-4 py-2 text-xs font-medium text-muted-foreground bg-muted/20" style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
+                          Total feed for flock
+                        </td>
+                        <td className="px-3 py-2 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                        {KOUDIJS_PHASES.map(ph => {
+                          const req = phaseReqs.find(r => r.key === ph.key);
+                          const bc = koudijsBagCosts.find(b => b.key === ph.key);
+                          const totalKg = req?.totalKgFlock ?? null;
+                          const totalCost = bc?.costPerKg && totalKg ? bc.costPerKg * totalKg : null;
+                          return (
+                            <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-semibold text-muted-foreground" style={{ borderColor: `${ph.color}22` }}>
+                              {totalKg != null && totalKg > 0 ? (
+                                <>
+                                  <div>{Math.round(totalKg).toLocaleString()} kg</div>
+                                  {totalCost && <div className="text-amber-600 font-bold">{UGX(totalCost)}</div>}
+                                </>
+                              ) : "—"}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </>
+            );
+          }
+
+          // ── Ugachick / Hendrix table (unchanged) ───────────────────────────
           const anyPriced = BROILER_INGREDIENTS.some(ing => Number(ingredientPrices[ing]) > 0);
           const allPriced = BROILER_INGREDIENTS.every(ing => Number(ingredientPrices[ing]) > 0);
 
