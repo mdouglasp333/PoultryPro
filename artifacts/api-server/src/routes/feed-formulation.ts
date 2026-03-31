@@ -15,6 +15,7 @@ type PhaseKey = 'preStarter' | 'starter' | 'grower' | 'developer' | 'preLayer' |
 
 interface PresetIngredient {
   name: string;
+  defaultPricePerKgUgx?: number;
   preStarter: number; starter: number; grower: number; developer: number;
   preLayer: number; prePeak: number; layer1: number; layer2: number;
 }
@@ -30,7 +31,7 @@ export const FORMULA_PRESETS: Record<string, FormulaPreset> = {
     ingredients: [
       { name: 'Galdus Layer',     preStarter:11, starter:0,  grower:0,  developer:0,   preLayer:0,   prePeak:0,   layer1:0,   layer2:0   },
       { name: 'KBC 30/35',        preStarter:0,  starter:50, grower:50, developer:0,   preLayer:0,   prePeak:0,   layer1:0,   layer2:0   },
-      { name: 'KLC 5',            preStarter:0,  starter:0,  grower:0,  developer:50,  preLayer:50,  prePeak:50,  layer1:50,  layer2:50  },
+      { name: 'KLC 5',            defaultPricePerKgUgx:4200, preStarter:0,  starter:0,  grower:0,  developer:50,  preLayer:50,  prePeak:50,  layer1:50,  layer2:50  },
       { name: 'Broken Maize',     preStarter:0,  starter:76, grower:87, developer:260, preLayer:50,  prePeak:50,  layer1:40,  layer2:30  },
       { name: 'Maize Bran',       preStarter:0,  starter:17, grower:30, developer:110, preLayer:180, prePeak:100, layer1:70,  layer2:60  },
       { name: 'Soya Cake',        preStarter:0,  starter:0,  grower:0,  developer:180, preLayer:100, prePeak:70,  layer1:60,  layer2:60  },
