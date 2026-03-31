@@ -8,7 +8,7 @@ import { Layout } from "@/components/layout";
 import { playAlert, playWarning, playAlertAuto, playWarningAuto } from "@/lib/sounds";
 import { 
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  LineChart, Line, Legend, Area, AreaChart
+  LineChart, Line, Legend, Area, AreaChart, Cell, LabelList,
 } from "recharts";
 import { 
   TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
@@ -349,24 +349,67 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Financial Chart */}
-        <div className="bg-card rounded-2xl p-6 border border-border shadow-sm lg:col-span-2">
-          <h3 className="font-display font-bold text-lg mb-6">Financial Overview</h3>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={financialData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: 'hsl(var(--muted-foreground))'}} />
-                <YAxis axisLine={false} tickLine={false} tick={{fill: 'hsl(var(--muted-foreground))'}} tickFormatter={(val) => `UGX ${val/1000}k`} />
-                <Tooltip 
-                  cursor={{fill: 'hsl(var(--muted)/0.5)'}}
-                  contentStyle={{borderRadius: '8px', border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)'}}
-                  formatter={(val: number) => formatUGX(val)}
-                />
-                <Bar dataKey="value" radius={[4, 4, 0, 0]} maxBarSize={60} />
-              </BarChart>
-            </ResponsiveContainer>
+        {/* Financial Snapshot */}
+        <div className="bg-card rounded-2xl p-6 border border-border shadow-sm lg:col-span-2 flex flex-col gap-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <h3 className="font-display font-bold text-lg text-foreground">Financial Snapshot</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">Revenue from eggs, culls & manure vs. all expenses</p>
+            </div>
+            <div className="text-right">
+              <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Net Profit / Loss</p>
+              <p className={`text-2xl font-display font-bold ${data.netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+                {formatUGX(data.netProfit)}
+              </p>
+            </div>
           </div>
+
+          {(() => {
+            const snapshotData = [
+              { name: "Revenue", value: data.totalRevenue, color: "#10b981" },
+              { name: "Expenses", value: data.totalExpenses, color: "#f97316" },
+              { name: "Net P/L", value: data.netProfit, color: data.netProfit >= 0 ? "#059669" : "#ef4444" },
+            ];
+            const fmt = (v: number) => `${(v / 1000).toFixed(0)}K`;
+            return (
+              <ResponsiveContainer width="100%" height={200}>
+                <BarChart data={snapshotData} margin={{ top: 20, right: 16, left: 0, bottom: 0 }} barSize={48}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                  <XAxis
+                    dataKey="name"
+                    axisLine={false} tickLine={false}
+                    tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
+                  />
+                  <YAxis
+                    axisLine={false} tickLine={false} width={44}
+                    tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                    tickFormatter={fmt}
+                  />
+                  <Tooltip
+                    formatter={(v: any) => [formatUGX(Number(v)), ""]}
+                    contentStyle={{
+                      background: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: "0.75rem",
+                      fontSize: 12,
+                    }}
+                    cursor={{ fill: "hsl(var(--muted))", radius: 6 }}
+                  />
+                  <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                    {snapshotData.map((entry, i) => (
+                      <Cell key={i} fill={entry.color} fillOpacity={0.85} />
+                    ))}
+                    <LabelList
+                      dataKey="value"
+                      position="top"
+                      formatter={(v: any) => fmt(Number(v))}
+                      style={{ fontSize: 11, fontWeight: 600, fill: "hsl(var(--foreground))" }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            );
+          })()}
         </div>
       </div>}
 
