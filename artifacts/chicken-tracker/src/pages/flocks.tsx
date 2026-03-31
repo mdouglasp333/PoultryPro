@@ -306,7 +306,7 @@ export default function FlocksPage() {
                     : isActive ? "bg-primary/10" : "bg-muted"
                 }`}>
                   {flockIsBroiler
-                    ? <Flame className={`w-5 h-5 ${isActive ? "text-orange-500" : "text-orange-400"}`} />
+                    ? <Drumstick className={`w-5 h-5 ${isActive ? "text-orange-500" : "text-orange-400"}`} />
                     : <Egg className={`w-5 h-5 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
                   }
                 </div>

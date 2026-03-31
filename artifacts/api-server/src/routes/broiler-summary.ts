@@ -52,8 +52,9 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
   const totalLiveWeightKg = birdsAlive * (latestWeightG / 1000);
   const fcr = totalLiveWeightKg > 0 ? totalFeedKg / totalLiveWeightKg : 0;
 
-  const targetWeightG = (flock as any).targetHarvestWeightG ?? 2000;
-  const pricePerKgUgx = (flock as any).pricePerKgLiveWeightUgx ?? 7000;
+  const targetWeightG    = (flock as any).targetHarvestWeightG ?? 2000;
+  const pricePerKgUgx    = (flock as any).pricePerKgLiveWeightUgx ?? 7000;
+  const profitMarginPct  = (flock as any).profitMarginPct ?? 0.3;
 
   // Estimated revenue = birds alive × latest weight × flock price
   const estimatedRevenueUgx = birdsAlive * (latestWeightG / 1000) * pricePerKgUgx;
@@ -82,13 +83,21 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
 
   // Expenses (recorded in expenses table — feed cost is reference only, not in P&L)
   const totalOtherExpensesUgx = expenses.reduce((s, e) => s + (e.amountUgx ?? 0), 0);
-  // totalCostUgx kept as reference (feed + expenses) but NOT used for net profit
+  // totalCostUgx = feed + other expenses (full cost for pricing strategy)
   const totalCostUgx = totalFeedCostUgx + totalOtherExpensesUgx;
 
   // Net profit: actual revenue (sales) minus recorded expenses only
   // Feed cost is excluded — actual feed ingredient costs are captured in expenses
   const revenueForProfit = hasSales ? totalActualRevenueUgx : estimatedRevenueUgx;
   const netProfitUgx = revenueForProfit - totalOtherExpensesUgx;
+
+  // Pricing strategy — cost per kg, break-even, suggested sell price
+  const costPerKgUgx = totalLiveWeightKg > 0
+    ? Math.round(totalCostUgx / totalLiveWeightKg)
+    : 0;
+  // Suggested sell price adds the desired profit margin on top of cost
+  const suggestedPricePerKgUgx = Math.round(costPerKgUgx * (1 + profitMarginPct));
+  const marketVsSuggestedDiff = pricePerKgUgx - suggestedPricePerKgUgx;
 
   // Expense breakdown by category
   const expensesByCategory: Record<string, number> = {};
@@ -115,6 +124,10 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
     weightProgress: targetWeightG > 0 ? Math.min(100, Math.round((latestWeightG / targetWeightG) * 100)) : 0,
     fcr: Math.round(fcr * 100) / 100,
     pricePerKgUgx,
+    profitMarginPct,
+    costPerKgUgx,
+    suggestedPricePerKgUgx,
+    marketVsSuggestedDiff,
     flockAgeDays,
     recordCount: records.length,
     flockName: flock.name,

@@ -7,8 +7,9 @@ import {
 import {
   Scale, Wheat, Skull, TrendingUp, CircleDollarSign,
   Target, Syringe, CheckCircle2, Circle, Drumstick, AlertTriangle, Clock, BellOff,
-  LayoutDashboard, Calendar,
+  LayoutDashboard, Calendar, Tag,
 } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 
 import { format, parseISO, addDays } from "date-fns";
 
@@ -48,6 +49,10 @@ interface BroilerSummary {
   weightProgress: number;
   fcr: number;
   pricePerKgUgx: number;
+  profitMarginPct: number;
+  costPerKgUgx: number;
+  suggestedPricePerKgUgx: number;
+  marketVsSuggestedDiff: number;
   estimatedRevenueUgx: number;
   totalActualRevenueUgx: number;
   hasSales: boolean;
@@ -148,6 +153,8 @@ const CustomFeedTooltip = ({ active, payload, label }: any) => {
 };
 
 export default function BroilerDashboard() {
+  const { user } = useAuth();
+  const isUser = user?.role === "user";
   const [data, setData] = useState<BroilerSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [vaccinations, setVaccinations] = useState<VaccinationEntry[]>([]);
@@ -503,6 +510,109 @@ export default function BroilerDashboard() {
           warning={data.mortalityRate > 5}
         />
       </div>
+
+      {/* ── Pricing Strategy card (admin/manager only) ── */}
+      {!isUser && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+          <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg shadow-orange-500/25 flex flex-col gap-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-white/80 font-medium uppercase tracking-wider text-sm flex items-center gap-1.5">
+                <Tag className="w-4 h-4" /> Pricing Strategy
+              </h3>
+              <span className="text-white/60 text-[10px] bg-white/10 px-2 py-0.5 rounded-full font-medium">Per kg Live Weight</span>
+            </div>
+
+            {/* Suggested sell price */}
+            <div>
+              <p className="text-white/70 text-xs mb-1">
+                Sell at minimum — {Math.round((data.profitMarginPct ?? 0.3) * 100)}% margin included
+              </p>
+              <p className="text-4xl font-display font-bold leading-none">
+                {hasRecords ? UGX(data.suggestedPricePerKgUgx) : "—"}
+              </p>
+              <p className="text-white/60 text-xs mt-1">per kg live weight</p>
+            </div>
+
+            <div className="border-t border-white/20 pt-3 grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-white/70 text-xs">Break-even / kg</p>
+                <p className="font-bold">{hasRecords ? UGX(data.costPerKgUgx) : "—"}</p>
+                <p className="text-white/50 text-[10px]">minimum to not lose money</p>
+              </div>
+              <div>
+                <p className="text-white/70 text-xs">Total Cost / kg</p>
+                <p className="font-bold">{hasRecords ? UGX(data.costPerKgUgx) : "—"}</p>
+                <p className="text-white/50 text-[10px]">feed + all recorded expenses</p>
+              </div>
+            </div>
+
+            {/* Market price comparison */}
+            <div className="bg-white/10 rounded-xl p-3 border border-white/20">
+              <div className="flex justify-between items-center">
+                <p className="text-white/80 text-xs font-medium uppercase tracking-wide">Your Price / kg</p>
+                <p className="font-bold">{UGX(data.pricePerKgUgx)}</p>
+              </div>
+              {hasRecords && (
+                <div className="flex items-center gap-1.5 mt-2">
+                  {data.marketVsSuggestedDiff > 0 ? (
+                    <>
+                      <span className="text-green-300 font-bold">↑</span>
+                      <span className="text-green-200 text-xs font-semibold">
+                        {UGX(data.marketVsSuggestedDiff)} above minimum — healthy margin
+                      </span>
+                    </>
+                  ) : data.marketVsSuggestedDiff < 0 ? (
+                    <>
+                      <span className="text-red-300 font-bold">↓</span>
+                      <span className="text-red-200 text-xs font-semibold">
+                        {UGX(Math.abs(data.marketVsSuggestedDiff))} below minimum — review costs
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-white/70 text-xs">Exactly at break-even</span>
+                  )}
+                </div>
+              )}
+              {!hasRecords && (
+                <p className="text-white/50 text-xs mt-2">Add daily records to see pricing guidance</p>
+              )}
+            </div>
+          </div>
+
+          {/* Financial snapshot — col-span-2 */}
+          <div className="bg-card rounded-2xl border border-border p-6 shadow-sm lg:col-span-2 flex flex-col justify-center gap-4">
+            <h3 className="font-display font-bold text-lg text-foreground">Financial Snapshot</h3>
+            <div className="grid grid-cols-2 gap-4">
+              {[
+                { label: "Feed Cost (ref.)", value: UGX(data.totalFeedCostUgx), sub: "Reference only" },
+                { label: "Recorded Expenses", value: UGX(data.totalOtherExpensesUgx), sub: "Used in P&L" },
+                {
+                  label: data.hasSales ? "Actual Revenue" : "Est. Revenue",
+                  value: data.hasSales
+                    ? UGX(data.totalActualRevenueUgx)
+                    : hasRecords ? UGX(data.estimatedRevenueUgx) : "—",
+                  sub: data.hasSales ? "From recorded sales" : "Based on current weight",
+                },
+                {
+                  label: "Net Profit / Loss",
+                  value: hasRecords || data.hasSales ? UGX(data.netProfitUgx) : "—",
+                  sub: "Revenue minus expenses",
+                  highlight: data.netProfitUgx >= 0 ? "green" : "red",
+                },
+              ].map(item => (
+                <div key={item.label} className="bg-muted/30 rounded-xl px-4 py-3">
+                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">{item.label}</p>
+                  <p className={`text-xl font-display font-bold ${
+                    (item as any).highlight === "green" ? "text-emerald-600" :
+                    (item as any).highlight === "red"   ? "text-red-600" : "text-foreground"
+                  }`}>{item.value}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{item.sub}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Weight gain chart ── */}
       {hasRecords && chartData.some(d => d["Live Weight (g)"] != null) && (

@@ -23,6 +23,8 @@ const flockSchema = z.object({
   feeders: z.coerce.number().optional(),
   drinkers: z.coerce.number().optional(),
   nestBoxes: z.coerce.number().optional(),
+  pricePerKgLiveWeightUgx: z.coerce.number().min(0).optional(),
+  targetHarvestWeightG: z.coerce.number().min(0).optional(),
 });
 
 export default function Settings() {
@@ -30,12 +32,15 @@ export default function Settings() {
   const updateMutation = useUpdateFlock();
   const queryClient = useQueryClient();
 
+  const isBroiler = (flock as any)?.birdType === "broiler";
+
   const form = useForm<FlockInput>({
     resolver: zodResolver(flockSchema),
     defaultValues: {
       name: "", numberOfBirds: 0, startDate: "", profitMarginPct: 0.3,
       avgMarketEggPriceTray: 0, expectedSalePriceSpentHen: 0, endOfCycleWeek: 80,
-      floorSpaceSqm: 0, feeders: 0, drinkers: 0, nestBoxes: 0
+      floorSpaceSqm: 0, feeders: 0, drinkers: 0, nestBoxes: 0,
+      pricePerKgLiveWeightUgx: 7000, targetHarvestWeightG: 2000,
     }
   });
 
@@ -43,8 +48,10 @@ export default function Settings() {
     if (flock) {
       form.reset({
         ...flock,
-        startDate: flock.startDate ? new Date(flock.startDate).toISOString().split('T')[0] : ""
-      });
+        startDate: flock.startDate ? new Date(flock.startDate).toISOString().split('T')[0] : "",
+        pricePerKgLiveWeightUgx: (flock as any).pricePerKgLiveWeightUgx ?? 7000,
+        targetHarvestWeightG: (flock as any).targetHarvestWeightG ?? 2000,
+      } as any);
     }
   }, [flock, form]);
 
@@ -106,12 +113,25 @@ export default function Settings() {
             <Field label="Desired Profit Margin (Decimal e.g., 0.3 = 30%)">
               <input type="number" step="0.01" {...form.register("profitMarginPct")} className="input-styled" />
             </Field>
-            <Field label="Market Egg Price per Tray (UGX)">
-              <input type="number" {...form.register("avgMarketEggPriceTray")} className="input-styled" />
-            </Field>
-            <Field label="Expected Sale Price per Spent Hen (UGX)">
-              <input type="number" {...form.register("expectedSalePriceSpentHen")} className="input-styled" />
-            </Field>
+            {isBroiler ? (
+              <>
+                <Field label="Market Price per kg Live Weight (UGX)">
+                  <input type="number" {...(form.register as any)("pricePerKgLiveWeightUgx")} className="input-styled" />
+                </Field>
+                <Field label="Target Harvest Weight (g)">
+                  <input type="number" {...(form.register as any)("targetHarvestWeightG")} className="input-styled" />
+                </Field>
+              </>
+            ) : (
+              <>
+                <Field label="Market Egg Price per Tray (UGX)">
+                  <input type="number" {...form.register("avgMarketEggPriceTray")} className="input-styled" />
+                </Field>
+                <Field label="Expected Sale Price per Spent Hen (UGX)">
+                  <input type="number" {...form.register("expectedSalePriceSpentHen")} className="input-styled" />
+                </Field>
+              </>
+            )}
           </div>
         </div>
 
