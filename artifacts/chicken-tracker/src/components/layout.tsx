@@ -27,6 +27,7 @@ import {
   AlertTriangle,
   Bell,
   BellOff,
+  Flame,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -41,7 +42,7 @@ function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-const baseNavItems = [
+const layerNavItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/records", label: "Daily Records", icon: BookOpenCheck },
   { href: "/expenses", label: "Expenses", icon: Receipt },
@@ -50,6 +51,17 @@ const baseNavItems = [
   { href: "/report", label: "Reports", icon: FileBarChart2 },
   { href: "/settings", label: "Flock Settings", icon: Settings },
 ];
+
+const broilerNavItems = [
+  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/broiler", label: "Daily Records", icon: Flame },
+  { href: "/expenses", label: "Expenses", icon: Receipt },
+  { href: "/feed", label: "Feed Formula", icon: TestTube },
+  { href: "/report", label: "Reports", icon: FileBarChart2 },
+  { href: "/settings", label: "Flock Settings", icon: Settings },
+];
+
+const baseNavItems = layerNavItems;
 
 const ROLE_BADGE: Record<string, { label: string; icon: typeof ShieldCheck; color: string }> = {
   superadmin: { label: "Superadmin", icon: ShieldCheck, color: "text-purple-700 bg-purple-50" },
@@ -123,7 +135,10 @@ function FlockSwitcher() {
 export function Layout({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const { user, logout, canAdmin, isSuperAdmin } = useAuth();
+  const { activeFlock } = useFlock();
   const { isOnline, pendingCount, isSyncing, lastSyncedAt, failedCount, discardFailed, discardAll, syncNow } = useOffline();
+
+  const isBroilerFlock = (activeFlock as any)?.birdType === "broiler";
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [soundMuted, setSoundMuted] = useState(() => isSoundMuted());
 
@@ -173,26 +188,18 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   const isUser = user?.role === "user";
+  const activeBaseItems = isBroilerFlock ? broilerNavItems : layerNavItems;
   const visibleBaseItems = isUser
-    ? baseNavItems.filter(item =>
+    ? activeBaseItems.filter(item =>
         item.href !== "/report" &&
         item.href !== "/settings" &&
         item.href !== "/expenses" &&
         item.href !== "/production" &&
         item.href !== "/feed"
       )
-    : baseNavItems;
+    : activeBaseItems;
 
   let navItems = [...visibleBaseItems];
-  if (canAdmin && !isSuperAdmin) {
-    navItems.push({ href: "/users", label: "Users", icon: Users });
-    navItems.push({ href: "/flocks", label: "Manage Flocks", icon: Layers });
-  } else if (canAdmin && !isSuperAdmin) {
-    navItems.push({ href: "/flocks", label: "Manage Flocks", icon: Layers });
-  }
-  if (user?.role === "admin" || user?.role === "manager") {
-    // already covered above
-  }
   if (isSuperAdmin) {
     navItems = [
       { href: "/farms", label: "Farms", icon: Building2 },

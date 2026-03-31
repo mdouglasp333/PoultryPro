@@ -64,6 +64,11 @@ export interface ActiveFlock {
   id: number;
   name: string;
   farmId: number;
+  numberOfBirds: number;
+  startDate: string;
+  birdType: string;
+  targetHarvestWeightG?: number;
+  pricePerKgLiveWeightUgx?: number;
 }
 
 export interface DailyRecord {

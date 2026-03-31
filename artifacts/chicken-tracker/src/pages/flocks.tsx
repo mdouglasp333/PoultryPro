@@ -4,7 +4,7 @@ import { useGetFlocks, useCreateFlock, useArchiveFlock } from "@workspace/api-cl
 import { useQueryClient } from "@tanstack/react-query";
 import { useFlock } from "@/lib/flock-context";
 import { useAuth } from "@/lib/auth";
-import { Layers, Plus, X, Loader2, Archive, CheckCircle2, ArrowRightLeft } from "lucide-react";
+import { Layers, Plus, X, Loader2, Archive, CheckCircle2, ArrowRightLeft, Flame, Egg } from "lucide-react";
 
 export default function FlocksPage() {
   const { data: flocks = [], isLoading } = useGetFlocks();
@@ -19,6 +19,7 @@ export default function FlocksPage() {
   const [name, setName] = useState("");
   const [numberOfBirds, setNumberOfBirds] = useState("200");
   const [startDate, setStartDate] = useState(new Date().toISOString().split("T")[0]);
+  const [birdType, setBirdType] = useState<"layer" | "broiler">("layer");
   const [createError, setCreateError] = useState("");
 
   const handleCreate = () => {
@@ -27,13 +28,13 @@ export default function FlocksPage() {
     if (!startDate) { setCreateError("Start date is required."); return; }
 
     createMutation.mutate(
-      { name: name.trim(), numberOfBirds: parseInt(numberOfBirds, 10) || 200, startDate },
+      { name: name.trim(), numberOfBirds: parseInt(numberOfBirds, 10) || 200, startDate, birdType } as any,
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ["/api/flocks"] });
           queryClient.invalidateQueries({ queryKey: ["/api/active-flock"] });
           setShowCreate(false);
-          setName(""); setNumberOfBirds("200");
+          setName(""); setNumberOfBirds("200"); setBirdType("layer");
           setStartDate(new Date().toISOString().split("T")[0]);
         },
         onError: (err) => setCreateError(err.message || "Failed to create flock."),
@@ -86,13 +87,45 @@ export default function FlocksPage() {
             </div>
 
             <div className="space-y-4">
+              {/* Bird type selector */}
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-2">Bird Type</label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["layer", "broiler"] as const).map(type => {
+                    const isActive = birdType === type;
+                    const Icon = type === "broiler" ? Flame : Egg;
+                    const label = type === "broiler" ? "Broiler" : "Layer";
+                    const sub = type === "broiler" ? "Meat birds · 6–8 weeks" : "Egg production · long cycle";
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setBirdType(type)}
+                        className={`flex flex-col items-start gap-1 p-3 rounded-xl border-2 text-left transition-all ${
+                          isActive
+                            ? type === "broiler"
+                              ? "border-orange-500 bg-orange-50 text-orange-700"
+                              : "border-primary bg-primary/5 text-primary"
+                            : "border-border hover:border-muted-foreground/40 text-muted-foreground"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <Icon className="w-4 h-4" />
+                          <span className="font-semibold text-sm">{label}</span>
+                        </div>
+                        <span className="text-xs opacity-70">{sub}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
               <div>
                 <label className="block text-sm font-semibold text-foreground mb-1.5">Flock Name</label>
                 <input
                   type="text"
                   value={name}
                   onChange={e => setName(e.target.value)}
-                  placeholder="e.g. Flock B — Batch Jan 2026"
+                  placeholder={birdType === "broiler" ? "e.g. Broiler Batch Jan 2026" : "e.g. Flock B — Batch Jan 2026"}
                   className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-sm"
                 />
               </div>
@@ -161,15 +194,37 @@ export default function FlocksPage() {
                   isActive ? "border-primary/30 shadow-primary/10" : "border-border"
                 }`}
               >
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                  isActive ? "bg-primary/10" : "bg-muted"
-                }`}>
-                  <Layers className={`w-5 h-5 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
-                </div>
+                {(() => {
+                  const bt = (flock as any).birdType ?? "layer";
+                  const isBroiler = bt === "broiler";
+                  return (
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                      isBroiler ? "bg-orange-100" : isActive ? "bg-primary/10" : "bg-muted"
+                    }`}>
+                      {isBroiler
+                        ? <Flame className={`w-5 h-5 ${isActive ? "text-orange-500" : "text-orange-400"}`} />
+                        : <Egg className={`w-5 h-5 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
+                      }
+                    </div>
+                  );
+                })()}
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-semibold text-foreground truncate">{flock.name}</h3>
+                    {(() => {
+                      const bt = (flock as any).birdType ?? "layer";
+                      return (
+                        <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-semibold ${
+                          bt === "broiler"
+                            ? "bg-orange-50 text-orange-600"
+                            : "bg-emerald-50 text-emerald-600"
+                        }`}>
+                          {bt === "broiler" ? <Flame className="w-3 h-3" /> : <Egg className="w-3 h-3" />}
+                          {bt === "broiler" ? "Broiler" : "Layer"}
+                        </span>
+                      );
+                    })()}
                     {isActive && (
                       <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-semibold">
                         <CheckCircle2 className="w-3 h-3" />

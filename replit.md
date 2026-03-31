@@ -41,18 +41,28 @@ A full-stack poultry farm management app pre-loaded with data from the original 
 
 ### Features
 - **Dashboard** – Live flock overview, financial summary, pricing strategy, financial chart
-- **Daily Records** – Log daily feed, eggs collected/sold, bird deaths, revenue
+- **Daily Records (Layer)** – Log daily feed, eggs collected/sold, bird deaths, revenue
+- **Daily Records (Broiler)** – Track birds alive, deaths, feed consumed, avg live weight; FCR, mortality, projected revenue analytics
 - **Expenses** – Categorized expense log with totals by category
-- **Feed Formula** – Ingredient prices and formulation per feed phase
-- **Egg Production** – Weekly projected vs actual egg tracking
+- **Feed Formula** – Ingredient prices and formulation per feed phase; Koudijs KLC preset dropdown
+- **Egg Production** – Weekly projected vs actual egg tracking (layer flocks only)
 - **Flock Settings** – Configure farm name, birds, start date, pricing, cycle settings
+- **Manage Flocks** – Create layer or broiler flocks; bird type shown with icons; nav adapts per flock type
 
-### Feed Phases
+### Flock Types
+- **Layer**: Long cycle (~80 weeks), egg production focus; shows Egg Production in nav
+- **Broiler**: Short cycle (6–8 weeks), meat production focus; shows Broiler Daily Records in nav; tracks FCR, avg weight, mortality, projected harvest revenue
+
+### Layer Feed Phases
 Pre Starter → Starter → Grower → Developer → Pre Layer → Pre Peak → Layer 1 → Layer 2
 
+### Broiler Cycle Phases
+Starter (Day 1–14) → Grower (Day 15–28) → Finisher (Day 29+)
+
 ### Database Schema
-- `flock` – Farm/flock configuration (singleton)
-- `daily_records` – Day-by-day tracking (unique per date)
+- `flocks` – Multi-flock support per farm; `bird_type` (layer/broiler), `target_harvest_weight_g`, `price_per_kg_live_weight_ugx`
+- `daily_records` – Layer day-by-day tracking (unique per date)
+- `broiler_daily_records` – Broiler day-by-day tracking: birds_alive, dead_birds_today, feed_consumed_kg, feed_cost_ugx, avg_live_weight_g, notes
 - `expenses` – Categorized expenses
 - `feed_ingredients` – Feed formulation data
 - `egg_production` – Weekly actual egg records
@@ -82,11 +92,11 @@ Express 5 API server. Routes live in `src/routes/`.
 
 - Entry: `src/index.ts`
 - App setup: `src/app.ts`
-- Routes: flock, daily-records, expenses, feed-formulation, egg-production, vaccinations, summary
+- Routes: flock, daily-records, broiler-records, expenses, feed-formulation, egg-production, vaccinations, summary
 
 ### `artifacts/chicken-tracker` (`@workspace/chicken-tracker`)
 
-React + Vite frontend. Pages: dashboard, daily-records, expenses, feed-formulation, egg-production, settings.
+React + Vite frontend. Pages: dashboard, daily-records, broiler-daily, expenses, feed-formulation, egg-production, settings, flocks.
 
 ### `artifacts/poultry-mobile` (`@workspace/poultry-mobile`)
 

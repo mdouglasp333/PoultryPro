@@ -6,3 +6,4 @@ export * from "./feed-formulation";
 export * from "./egg-production";
 export * from "./vaccinations";
 export * from "./users";
+export * from "./broiler-daily-records";

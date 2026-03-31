@@ -31,6 +31,9 @@ export const GetFlockResponse = zod.object({
   drinkers: zod.number().optional(),
   nestBoxes: zod.number().optional(),
   feedFormulaPreset: zod.string().optional(),
+  birdType: zod.string().optional(),
+  targetHarvestWeightG: zod.number().optional(),
+  pricePerKgLiveWeightUgx: zod.number().optional(),
 });
 
 /**
@@ -64,6 +67,9 @@ export const UpdateFlockResponse = zod.object({
   drinkers: zod.number().optional(),
   nestBoxes: zod.number().optional(),
   feedFormulaPreset: zod.string().optional(),
+  birdType: zod.string().optional(),
+  targetHarvestWeightG: zod.number().optional(),
+  pricePerKgLiveWeightUgx: zod.number().optional(),
 });
 
 /**
@@ -85,6 +91,7 @@ export const GetFlocksResponseItem = zod.object({
   startDate: zod.string(),
   isActive: zod.boolean(),
   createdAt: zod.string(),
+  birdType: zod.string().optional(),
 });
 export const GetFlocksResponse = zod.array(GetFlocksResponseItem);
 
@@ -95,11 +102,41 @@ export const CreateFlockBody = zod.object({
   name: zod.string(),
   numberOfBirds: zod.number().optional(),
   startDate: zod.string(),
+  birdType: zod.string().optional(),
+  targetHarvestWeightG: zod.number().optional(),
+  pricePerKgLiveWeightUgx: zod.number().optional(),
   profitMarginPct: zod.number().optional(),
   avgMarketEggPriceTray: zod.number().optional(),
   expectedSalePriceSpentHen: zod.number().optional(),
   endOfCycleWeek: zod.number().optional(),
 });
+
+// ── Broiler daily records ─────────────────────────────────────────────────────
+export const BroilerDailyRecordSchema = zod.object({
+  id: zod.number(),
+  flockId: zod.number(),
+  date: zod.string(),
+  birdsAlive: zod.number(),
+  deadBirdsToday: zod.number(),
+  feedConsumedKg: zod.number(),
+  feedCostUgx: zod.number(),
+  avgLiveWeightG: zod.number().nullable().optional(),
+  notes: zod.string().nullable().optional(),
+});
+export const GetBroilerRecordsResponse = zod.array(BroilerDailyRecordSchema);
+
+export const CreateBroilerRecordBody = zod.object({
+  date: zod.string(),
+  birdsAlive: zod.number(),
+  deadBirdsToday: zod.number().optional(),
+  feedConsumedKg: zod.number().optional(),
+  avgLiveWeightG: zod.number().optional(),
+  notes: zod.string().optional(),
+});
+
+export const UpdateBroilerRecordBody = CreateBroilerRecordBody;
+
+export type BroilerDailyRecord = zod.infer<typeof BroilerDailyRecordSchema>;
 
 /**
  * @summary Get all daily records

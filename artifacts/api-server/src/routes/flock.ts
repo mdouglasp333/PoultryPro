@@ -25,7 +25,16 @@ router.get("/active-flock", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Active flock not found" });
     return;
   }
-  res.json({ id: flock.id, name: flock.name, farmId: flock.farmId });
+  res.json({
+    id: flock.id,
+    name: flock.name,
+    farmId: flock.farmId,
+    numberOfBirds: flock.numberOfBirds,
+    startDate: flock.startDate,
+    birdType: flock.birdType ?? "layer",
+    targetHarvestWeightG: flock.targetHarvestWeightG ?? 2000,
+    pricePerKgLiveWeightUgx: flock.pricePerKgLiveWeightUgx ?? 7000,
+  });
 });
 
 /** POST /active-flock — switch the active flock */
@@ -73,6 +82,7 @@ router.get("/flocks", async (req, res): Promise<void> => {
     startDate: f.startDate,
     isActive: f.isActive,
     createdAt: f.createdAt,
+    birdType: f.birdType ?? "layer",
   })));
 });
 
@@ -88,6 +98,9 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
     name: string;
     numberOfBirds?: number;
     startDate: string;
+    birdType?: string;
+    targetHarvestWeightG?: number;
+    pricePerKgLiveWeightUgx?: number;
     profitMarginPct?: number;
     avgMarketEggPriceTray?: number;
     expectedSalePriceSpentHen?: number;
@@ -99,6 +112,8 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
     return;
   }
 
+  const isBroiler = body.birdType === "broiler";
+
   const [flock] = await db
     .insert(flocksTable)
     .values({
@@ -106,16 +121,19 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
       name: body.name,
       numberOfBirds: body.numberOfBirds ?? 200,
       startDate: body.startDate,
+      birdType: body.birdType ?? "layer",
+      targetHarvestWeightG: body.targetHarvestWeightG ?? 2000,
+      pricePerKgLiveWeightUgx: body.pricePerKgLiveWeightUgx ?? 7000,
       profitMarginPct: body.profitMarginPct ?? 0.3,
       avgMarketEggPriceTray: body.avgMarketEggPriceTray ?? 12000,
       expectedSalePriceSpentHen: body.expectedSalePriceSpentHen ?? 12000,
-      endOfCycleWeek: body.endOfCycleWeek ?? 80,
+      endOfCycleWeek: isBroiler ? 8 : (body.endOfCycleWeek ?? 80),
       isActive: true,
     })
     .returning();
 
-  // Seed default feed ingredients for the new flock
-  ensureDefaultFeedIngredients().catch(() => {});
+  // Seed default feed ingredients for the new flock (layers only)
+  if (!isBroiler) ensureDefaultFeedIngredients().catch(() => {});
 
   // Auto-switch to the new flock
   req.session.activeFlockId = flock.id;
@@ -126,6 +144,7 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
     name: flock.name,
     numberOfBirds: flock.numberOfBirds,
     startDate: flock.startDate,
+    birdType: flock.birdType,
     isActive: flock.isActive,
   });
 });
