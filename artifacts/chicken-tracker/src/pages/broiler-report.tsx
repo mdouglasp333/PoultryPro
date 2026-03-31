@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { customFetch } from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
+import { useFlock } from "@/lib/flock-context";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   BarChart, Bar,
@@ -103,8 +105,16 @@ export default function BroilerReport() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("overview");
   const { canAdmin } = useAuth();
+  const { flocks, activeFlock } = useFlock();
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [finViewMode, setFinViewMode] = useState<"active" | "farm" | number>("active");
+
+  const { data: farmData, isLoading: farmLoading } = useQuery({
+    queryKey: ["/api/farm-financial-summary"],
+    queryFn: () => customFetch<any>("/api/farm-financial-summary"),
+    enabled: finViewMode !== "active",
+  });
 
   const reload = () => {
     setLoading(true);
@@ -142,6 +152,9 @@ export default function BroilerReport() {
   const hasSales = data.hasSales ?? sales.length > 0;
   const totalActualRevenueUgx = data.totalActualRevenueUgx ?? 0;
   const netProfitUgx = data.netProfitUgx ?? (data.estimatedRevenueUgx - totalCostUgx);
+  const archivedFlocks = flocks.filter(f => !f.isActive);
+  const formatUGX = (v: number) =>
+    new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
 
   const chartData = data.weightHistory.map(r => ({
     date: format(parseISO(r.date), "d MMM"),
@@ -560,6 +573,130 @@ export default function BroilerReport() {
       {/* ── FINANCIAL TAB ── */}
       {tab === "financial" && (
         <div className="space-y-5">
+          {/* Flock / farm selector */}
+          {(() => {
+            const archivedFlocks = flocks.filter(f => !f.isActive);
+            const formatUGX = (v: number) =>
+              new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
+
+            const viewSelector = (
+              <div className="bg-card rounded-xl border border-border p-3 flex flex-wrap items-center gap-3">
+                <span className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
+                  <TrendingUp className="w-4 h-4" /> Viewing:
+                </span>
+                <select
+                  value={finViewMode === "active" ? "active" : finViewMode === "farm" ? "farm" : String(finViewMode)}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "active") setFinViewMode("active");
+                    else if (v === "farm") setFinViewMode("farm");
+                    else setFinViewMode(Number(v));
+                  }}
+                  className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+                >
+                  <option value="active">Active Flock — {activeFlock?.name ?? "None"}</option>
+                  {archivedFlocks.map(f => (
+                    <option key={f.id} value={String(f.id)}>{f.name} (archived)</option>
+                  ))}
+                  <option value="farm">All Flocks — Entire Farm</option>
+                </select>
+              </div>
+            );
+
+            // Farm-wide view
+            if (finViewMode === "farm") {
+              if (farmLoading || !farmData) return <>{viewSelector}<div className="p-8 text-center text-muted-foreground">Loading farm data…</div></>;
+              const { flocks: flockList, farmTotal } = farmData;
+              return (
+                <>
+                  {viewSelector}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { label: "Farm Total Revenue", value: formatUGX(farmTotal.totalRevenue), cls: "text-emerald-700" },
+                      { label: "Farm Total Expenses", value: formatUGX(farmTotal.totalExpenses), cls: "text-red-700" },
+                      { label: "Farm Net Profit / Loss", value: formatUGX(farmTotal.netProfit), cls: farmTotal.netProfit >= 0 ? "text-emerald-700" : "text-red-700" },
+                    ].map(k => (
+                      <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-4 shadow-sm">
+                        <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{k.label}</p>
+                        <p className={`font-display font-bold text-xl ${k.cls}`}>{k.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+                    <div className="p-5 border-b border-border flex items-center gap-2">
+                      <CircleDollarSign className="w-5 h-5 text-primary" />
+                      <h3 className="font-display font-bold text-base">Per-Flock Breakdown</h3>
+                    </div>
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-muted/40">
+                          {["Flock", "Type", "Revenue", "Expenses", "Net Profit"].map(h => (
+                            <th key={h} className={`px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide ${h === "Flock" || h === "Type" ? "text-left" : "text-right"}`}>{h}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {flockList.map((f: any) => (
+                          <tr key={f.flockId} className="hover:bg-muted/20 transition-colors">
+                            <td className="px-5 py-3 font-medium">
+                              {f.flockName}
+                              {!f.isActive && <span className="ml-2 text-xs text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full">archived</span>}
+                              {f.isActive && activeFlock?.id === f.flockId && <span className="ml-2 text-xs text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">active</span>}
+                            </td>
+                            <td className="px-5 py-3 text-muted-foreground capitalize">{f.birdType}</td>
+                            <td className="px-5 py-3 text-right font-semibold text-emerald-600">{formatUGX(f.totalRevenue)}</td>
+                            <td className="px-5 py-3 text-right font-semibold text-red-600">{formatUGX(f.totalExpenses)}</td>
+                            <td className={`px-5 py-3 text-right font-bold ${f.netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>{formatUGX(f.netProfit)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-muted/30 font-bold border-t-2 border-border">
+                          <td className="px-5 py-3" colSpan={2}>Farm Total ({flockList.length} flocks)</td>
+                          <td className="px-5 py-3 text-right text-emerald-600">{formatUGX(farmTotal.totalRevenue)}</td>
+                          <td className="px-5 py-3 text-right text-red-600">{formatUGX(farmTotal.totalExpenses)}</td>
+                          <td className={`px-5 py-3 text-right ${farmTotal.netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>{formatUGX(farmTotal.netProfit)}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </>
+              );
+            }
+
+            // Archived flock view
+            if (typeof finViewMode === "number") {
+              if (farmLoading || !farmData) return <>{viewSelector}<div className="p-8 text-center text-muted-foreground">Loading…</div></>;
+              const flockData = farmData.flocks.find((f: any) => f.flockId === finViewMode);
+              if (!flockData) return <>{viewSelector}<div className="p-8 text-center text-muted-foreground">Flock not found.</div></>;
+              return (
+                <>
+                  {viewSelector}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {[
+                      { label: "Total Revenue", value: formatUGX(flockData.totalRevenue), cls: "text-emerald-700" },
+                      { label: "Total Expenses", value: formatUGX(flockData.totalExpenses), cls: "text-red-700" },
+                      { label: "Net Profit / Loss", value: formatUGX(flockData.netProfit), cls: flockData.netProfit >= 0 ? "text-emerald-700" : "text-red-700" },
+                    ].map(k => (
+                      <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-4 shadow-sm">
+                        <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{k.label}</p>
+                        <p className={`font-display font-bold text-xl ${k.cls}`}>{k.value}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-start gap-3 px-5 py-4 rounded-2xl bg-orange-50 border border-orange-200 text-sm text-orange-800">
+                    <TrendingUp className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                    <span>Simplified summary for an archived flock. Switch to that flock using the sidebar dropdown to see full records, charts, and breakdowns.</span>
+                  </div>
+                </>
+              );
+            }
+
+            // Default — fall through to active flock content below
+            return null;
+          })()}
+
+          {finViewMode === "active" && <>
           {/* Net P&L banner */}
           <div className={`rounded-2xl border p-6 shadow-sm ${netProfitUgx >= 0 ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
             <div className="flex items-center gap-2 mb-2">
@@ -697,6 +834,7 @@ export default function BroilerReport() {
               </ResponsiveContainer>
             </div>
           )}
+          </>}
         </div>
       )}
     </div>
