@@ -106,8 +106,7 @@ export default function BroilerDashboard() {
 
   useEffect(() => {
     setLoading(true);
-    customFetch("/api/broiler-summary")
-      .then(r => r.json())
+    customFetch<BroilerSummary>("/api/broiler-summary")
       .then(setData)
       .catch(() => setData(null))
       .finally(() => setLoading(false));
