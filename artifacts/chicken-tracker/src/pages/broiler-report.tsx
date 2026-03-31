@@ -5,7 +5,7 @@ import {
   BarChart, Bar,
 } from "recharts";
 import {
-  Flame, Scale, Wheat, Skull, TrendingUp, CircleDollarSign,
+  Drumstick, Scale, Wheat, Skull, TrendingUp, CircleDollarSign,
   BarChart3, FileDown, Calendar, Target,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
@@ -99,7 +99,7 @@ export default function BroilerReport() {
   if (!data) {
     return (
       <div className="text-center py-20">
-        <Flame className="w-12 h-12 mx-auto mb-3 text-orange-300" />
+        <Drumstick className="w-12 h-12 mx-auto mb-3 text-orange-300" />
         <p className="text-muted-foreground">Could not load broiler report.</p>
       </div>
     );
@@ -165,7 +165,7 @@ export default function BroilerReport() {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold uppercase tracking-wide">
-              <Flame className="w-3.5 h-3.5" /> Broiler Report
+              <Drumstick className="w-3.5 h-3.5" /> Broiler Report
             </div>
           </div>
           <h1 className="text-3xl font-display font-bold text-foreground">Farm Reports</h1>
@@ -207,13 +207,13 @@ export default function BroilerReport() {
         <div className="space-y-6">
           {!hasRecords && (
             <div className="flex items-start gap-4 px-5 py-4 rounded-2xl bg-orange-50 border border-orange-200 mb-4">
-              <Flame className="w-5 h-5 text-orange-400 flex-shrink-0 mt-0.5" />
+              <Drumstick className="w-5 h-5 text-orange-400 flex-shrink-0 mt-0.5" />
               <p className="text-sm text-orange-700">No daily records yet. Enter data from the <strong>Broiler Records</strong> page to see charts here.</p>
             </div>
           )}
 
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-            <StatCard label="Birds Alive" value={data.birdsAlive.toLocaleString()} sub={`${data.totalDeaths} deaths · ${data.mortalityRate.toFixed(1)}% mortality`} icon={Flame} orange />
+            <StatCard label="Birds Alive" value={data.birdsAlive.toLocaleString()} sub={`${data.totalDeaths} deaths · ${data.mortalityRate.toFixed(1)}% mortality`} icon={Drumstick} orange />
             <StatCard label="Latest Avg Weight" value={hasRecords ? `${Math.round(data.latestWeightG)} g` : "—"} sub={`Target: ${data.targetWeightG} g`} icon={Scale} />
             <StatCard label="FCR" value={hasRecords && data.fcr > 0 ? data.fcr.toFixed(2) : "—"} sub={data.fcr < 2 ? "Excellent" : data.fcr < 2.5 ? "Good" : "Needs attention"} icon={TrendingUp} />
             <StatCard label="Total Feed" value={hasRecords ? `${data.totalFeedKg.toFixed(1)} kg` : "—"} sub={`Cost: ${UGX(data.totalFeedCostUgx)}`} icon={Wheat} />

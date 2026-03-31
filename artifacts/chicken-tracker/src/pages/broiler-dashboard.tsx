@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link } from "wouter";
 import { customFetch } from "@workspace/api-client-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar, ReferenceLine, Legend,
+  BarChart, Bar,
 } from "recharts";
 import {
-  Flame, Scale, Wheat, Skull, TrendingUp, CircleDollarSign,
-  ClipboardList, ArrowRight, Target, Calendar,
+  Scale, Wheat, Skull, TrendingUp, CircleDollarSign,
+  Target, Syringe, CheckCircle2, Drumstick,
 } from "lucide-react";
+
 import { format, parseISO } from "date-fns";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
@@ -40,6 +40,27 @@ interface BroilerSummary {
     feedCostUgx: number;
   }>;
 }
+
+const UGACHICK_WEIGHTS = [
+  { week: 1, day: 7,  targetG: 175 },
+  { week: 2, day: 14, targetG: 450 },
+  { week: 3, day: 21, targetG: 870 },
+  { week: 4, day: 28, targetG: 1340 },
+  { week: 5, day: 35, targetG: 1840 },
+  { week: 6, day: 42, targetG: 2320 },
+  { week: 7, day: 49, targetG: 2750 },
+  { week: 8, day: 56, targetG: 3150 },
+];
+
+const UGACHICK_VACCINES = [
+  { day: 1,  vaccine: "Marek's Disease (HVT)",           disease: "Marek's Disease",          route: "SC injection (hatchery)" },
+  { day: 7,  vaccine: "ND + IB (LaSota + H120)",         disease: "Newcastle + Inf. Bronchitis", route: "Eye drop" },
+  { day: 10, vaccine: "Gumboro (IBD) — S706",            disease: "Infectious Bursal Disease", route: "Drinking water" },
+  { day: 14, vaccine: "ND + IB Booster",                 disease: "Newcastle + Inf. Bronchitis", route: "Drinking water" },
+  { day: 18, vaccine: "Gumboro Booster",                 disease: "Infectious Bursal Disease", route: "Drinking water" },
+  { day: 28, vaccine: "Newcastle Clone 30",              disease: "Newcastle Disease",          route: "Eye drop / drinking water" },
+  { day: 35, vaccine: "ND LaSota Final Boost",           disease: "Newcastle Disease",          route: "Drinking water" },
+];
 
 function KPICard({
   label, value, sub, icon: Icon, accent = false, warning = false,
@@ -123,7 +144,7 @@ export default function BroilerDashboard() {
   if (!data) {
     return (
       <div className="text-center py-20">
-        <Flame className="w-12 h-12 mx-auto mb-3 text-orange-300" />
+        <Drumstick className="w-12 h-12 mx-auto mb-3 text-orange-300" />
         <p className="text-muted-foreground">Could not load broiler summary.</p>
       </div>
     );
@@ -138,37 +159,29 @@ export default function BroilerDashboard() {
     "Feed (kg)": r.feedKg,
   }));
 
+  const currentWeek = Math.ceil(data.flockAgeDays / 7);
+
   return (
     <div>
       {/* ── Header ── */}
-      <div className="mb-8 flex flex-col sm:flex-row sm:justify-between sm:items-end gap-4">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold uppercase tracking-wide">
-              <Flame className="w-3.5 h-3.5" />
-              Broiler Flock
-            </div>
-            <span className="text-xs text-muted-foreground">Day {data.flockAgeDays}</span>
+      <div className="mb-8">
+        <div className="flex items-center gap-2 mb-1">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold uppercase tracking-wide">
+            <Drumstick className="w-3.5 h-3.5" />
+            Broiler Flock
           </div>
-          <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground">Farm Overview</h1>
-          <p className="text-muted-foreground mt-1">
-            {data.flockName} · Started {new Date(data.startDate).toLocaleDateString()}
-          </p>
+          <span className="text-xs text-muted-foreground">Day {data.flockAgeDays}</span>
         </div>
-
-        <Link href="/broiler">
-          <button className="flex items-center gap-2 px-5 py-2.5 bg-orange-500 text-white rounded-xl font-semibold text-sm shadow-sm hover:bg-orange-600 hover:-translate-y-0.5 hover:shadow-md transition-all">
-            <ClipboardList className="w-4 h-4" />
-            Enter Today's Record
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </Link>
+        <h1 className="text-3xl sm:text-4xl font-display font-bold text-foreground">Farm Overview</h1>
+        <p className="text-muted-foreground mt-1">
+          {data.flockName} · Started {new Date(data.startDate).toLocaleDateString()}
+        </p>
       </div>
 
       {/* ── No records yet ── */}
       {!hasRecords && (
         <div className="mb-8 flex items-start gap-4 px-5 py-4 rounded-2xl bg-orange-50 border border-orange-200">
-          <Flame className="w-5 h-5 text-orange-400 flex-shrink-0 mt-0.5" />
+          <Drumstick className="w-5 h-5 text-orange-400 flex-shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold text-orange-800 text-sm">No daily records yet</p>
             <p className="text-xs text-orange-600 mt-0.5">
@@ -184,7 +197,7 @@ export default function BroilerDashboard() {
           label="Birds Alive"
           value={data.birdsAlive.toLocaleString()}
           sub={`of ${data.birdsStart.toLocaleString()} placed`}
-          icon={Flame}
+          icon={Drumstick}
           accent
         />
         <KPICard
@@ -289,7 +302,7 @@ export default function BroilerDashboard() {
 
       {/* ── Weight progress bar ── */}
       {hasRecords && data.latestWeightG > 0 && (
-        <div className="bg-card rounded-2xl border border-border p-5 shadow-sm">
+        <div className="bg-card rounded-2xl border border-border p-5 shadow-sm mb-6">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
               <Target className="w-4 h-4 text-orange-500" />
@@ -310,6 +323,114 @@ export default function BroilerDashboard() {
           </div>
         </div>
       )}
+
+      {/* ── Ugachick Expected Weight Per Week ── */}
+      <div className="bg-card rounded-2xl border border-border p-6 shadow-sm mb-6">
+        <div className="flex items-center gap-2 mb-4">
+          <Scale className="w-4 h-4 text-orange-500" />
+          <div>
+            <h2 className="font-display font-bold text-foreground">Ugachick Expected Body Weight</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Broiler Program 2023 — weekly growth targets</p>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border">
+                <th className="text-left py-2 pr-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Week</th>
+                <th className="text-left py-2 pr-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Day</th>
+                <th className="text-right py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Target Weight</th>
+                <th className="text-right py-2 pl-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide hidden sm:table-cell">Weekly Gain</th>
+                <th className="py-2 pl-4 hidden sm:table-cell"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {UGACHICK_WEIGHTS.map((row, i) => {
+                const prevWeight = i > 0 ? UGACHICK_WEIGHTS[i - 1].targetG : 40;
+                const gain = row.targetG - prevWeight;
+                const isCurrent = currentWeek === row.week;
+                const isPast = currentWeek > row.week;
+                return (
+                  <tr
+                    key={row.week}
+                    className={`border-b border-border/50 last:border-0 ${isCurrent ? "bg-orange-50" : ""}`}
+                  >
+                    <td className="py-2.5 pr-4">
+                      <span className={`font-semibold ${isCurrent ? "text-orange-600" : "text-foreground"}`}>
+                        Week {row.week}
+                      </span>
+                      {isCurrent && (
+                        <span className="ml-2 text-xs bg-orange-500 text-white px-1.5 py-0.5 rounded-full">current</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-4 text-muted-foreground">Day {row.day}</td>
+                    <td className="py-2.5 text-right font-bold text-foreground">{row.targetG.toLocaleString()} g</td>
+                    <td className="py-2.5 pl-4 text-right text-muted-foreground hidden sm:table-cell">+{gain.toLocaleString()} g</td>
+                    <td className="py-2.5 pl-4 hidden sm:table-cell">
+                      {isPast && <CheckCircle2 className="w-4 h-4 text-emerald-500 ml-auto" />}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-muted-foreground/60 mt-3 italic">
+          Source: Ugachick Poultry Breeders Ltd — Broiler Program 2023
+        </p>
+      </div>
+
+      {/* ── Ugachick Vaccination Schedule ── */}
+      <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+        <div className="flex items-center gap-2 mb-4">
+          <Syringe className="w-4 h-4 text-blue-500" />
+          <div>
+            <h2 className="font-display font-bold text-foreground">Vaccination Schedule</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Ugachick Broiler Program 2023 — recommended protocol</p>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border">
+                <th className="text-left py-2 pr-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Day</th>
+                <th className="text-left py-2 pr-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Vaccine</th>
+                <th className="text-left py-2 pr-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide hidden sm:table-cell">Targets</th>
+                <th className="text-left py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Route</th>
+                <th className="py-2 pl-4"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {UGACHICK_VACCINES.map((v) => {
+                const isDone = data.flockAgeDays > v.day;
+                const isDue = Math.abs(data.flockAgeDays - v.day) <= 1;
+                return (
+                  <tr
+                    key={v.day}
+                    className={`border-b border-border/50 last:border-0 ${isDue ? "bg-blue-50" : ""}`}
+                  >
+                    <td className="py-2.5 pr-4">
+                      <span className={`font-bold ${isDue ? "text-blue-600" : "text-foreground"}`}>Day {v.day}</span>
+                      {isDue && (
+                        <span className="ml-2 text-xs bg-blue-500 text-white px-1.5 py-0.5 rounded-full">due</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-4 font-medium text-foreground">{v.vaccine}</td>
+                    <td className="py-2.5 pr-4 text-muted-foreground hidden sm:table-cell">{v.disease}</td>
+                    <td className="py-2.5 text-muted-foreground text-xs">{v.route}</td>
+                    <td className="py-2.5 pl-4">
+                      {isDone && <CheckCircle2 className="w-4 h-4 text-emerald-500 ml-auto" />}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-xs text-muted-foreground/60 mt-3 italic">
+          Source: Ugachick Poultry Breeders Ltd — Broiler Program 2023
+        </p>
+      </div>
     </div>
   );
 }

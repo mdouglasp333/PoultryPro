@@ -3,12 +3,12 @@ import { Layout } from "@/components/layout";
 import { useFlock } from "@/lib/flock-context";
 import { useAuth } from "@/lib/auth";
 import { customFetch } from "@workspace/api-client-react";
-import { Scale, Flame, Wheat, Skull, Save, ChevronLeft, ChevronRight, TrendingUp, AlertCircle, ArrowRight, Layers } from "lucide-react";
+import { Scale, Drumstick, Save, ChevronLeft, ChevronRight, AlertCircle, ArrowRight, Layers } from "lucide-react";
+
 import { Link } from "wouter";
 import type { BroilerDailyRecord } from "@workspace/api-zod";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
-const KG = (v: number) => `${v.toFixed(2)} kg`;
 const G = (v: number) => `${Math.round(v)} g`;
 
 function dayOfCycle(startDate: string, date: string) {
@@ -105,20 +105,8 @@ export default function BroilerDailyPage() {
     setSelectedDate(d.toISOString().split("T")[0]);
   };
 
-  // Analytics
-  const totalFeed = records.reduce((s, r) => s + (r.feedConsumedKg ?? 0), 0);
-  const totalCost = records.reduce((s, r) => s + (r.feedCostUgx ?? 0), 0);
-  const totalDeaths = records.reduce((s, r) => s + (r.deadBirdsToday ?? 0), 0);
-  const latestWeight = [...records].reverse().find(r => r.avgLiveWeightG)?.avgLiveWeightG ?? 0;
   const startBirds = activeFlock?.numberOfBirds ?? 0;
-  const currentBirds = records.length > 0 ? (records[records.length - 1]?.birdsAlive ?? startBirds) : startBirds;
-  const mortalityPct = startBirds > 0 ? (totalDeaths / startBirds) * 100 : 0;
-  const totalLiveWeightKg = (currentBirds * latestWeight) / 1000;
-  const weightGainedKg = latestWeight > 0 ? totalLiveWeightKg - (startBirds * 40 / 1000) : 0;
-  const fcr = weightGainedKg > 0 ? totalFeed / weightGainedKg : 0;
   const targetWeightG = activeFlock?.targetHarvestWeightG ?? 2000;
-  const pricePerKg = activeFlock?.pricePerKgLiveWeightUgx ?? 7000;
-  const projectedRevenue = (currentBirds * latestWeight / 1000) * pricePerKg;
 
   const cycleDay = activeFlock ? dayOfCycle(activeFlock.startDate, selectedDate) : 1;
   const phase = broilerPhase(cycleDay);
@@ -138,8 +126,8 @@ export default function BroilerDailyPage() {
     return (
       <Layout>
         <div className="flex flex-col items-center justify-center py-20 text-center px-4">
-          <div className="w-16 h-16 rounded-2xl bg-amber-50 flex items-center justify-center mb-5">
-            <Flame className="w-8 h-8 text-amber-500" />
+          <div className="w-16 h-16 rounded-2xl bg-orange-50 flex items-center justify-center mb-5">
+            <Drumstick className="w-8 h-8 text-orange-500" />
           </div>
           <h2 className="text-xl font-display font-bold text-foreground mb-2">Broiler Records</h2>
           <p className="text-muted-foreground max-w-sm mb-6">
@@ -166,7 +154,7 @@ export default function BroilerDailyPage() {
       <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground flex items-center gap-2">
-            <Flame className="w-8 h-8 text-orange-500" />
+            <Drumstick className="w-8 h-8 text-orange-500" />
             Broiler Daily Records
           </h1>
           <p className="text-muted-foreground mt-1">{activeFlock.name} · Day {cycleDay} of cycle</p>
@@ -183,24 +171,6 @@ export default function BroilerDailyPage() {
             {saving ? "Saving…" : saved ? "Saved!" : "Save"}
           </button>
         )}
-      </div>
-
-      {/* Analytics summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-        {[
-          { label: "Total Feed Used", value: KG(totalFeed), icon: Wheat, color: "text-amber-600", bg: "bg-amber-50" },
-          { label: "FCR (cumulative)", value: fcr > 0 ? fcr.toFixed(2) : "—", icon: TrendingUp, color: "text-blue-600", bg: "bg-blue-50" },
-          { label: "Avg Live Weight", value: latestWeight ? G(latestWeight) : "—", icon: Scale, color: "text-emerald-600", bg: "bg-emerald-50" },
-          { label: "Mortality", value: `${totalDeaths} birds (${mortalityPct.toFixed(1)}%)`, icon: Skull, color: "text-red-600", bg: "bg-red-50" },
-        ].map(({ label, value, icon: Icon, color, bg }) => (
-          <div key={label} className={`rounded-2xl border border-border ${bg} p-4 flex flex-col gap-1`}>
-            <div className={`flex items-center gap-2 ${color}`}>
-              <Icon className="w-4 h-4" />
-              <span className="text-xs font-semibold uppercase tracking-wide">{label}</span>
-            </div>
-            <p className="text-xl font-bold text-foreground">{value}</p>
-          </div>
-        ))}
       </div>
 
       {/* Date picker */}
@@ -301,26 +271,6 @@ export default function BroilerDailyPage() {
           </div>
         </div>
 
-        {/* Projected revenue */}
-        {latestWeight > 0 && (
-          <div className="mt-5 pt-4 border-t border-border flex flex-wrap gap-6 text-sm">
-            <div>
-              <span className="text-muted-foreground">Projected Harvest Revenue</span>
-              <p className="text-lg font-bold text-emerald-600">{UGX(projectedRevenue)}</p>
-              <p className="text-xs text-muted-foreground">{currentBirds} birds × {G(latestWeight)} × {UGX(pricePerKg)}/kg</p>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Total Feed Cost</span>
-              <p className="text-lg font-bold text-red-600">{UGX(totalCost)}</p>
-            </div>
-            <div>
-              <span className="text-muted-foreground">Projected Profit</span>
-              <p className={`text-lg font-bold ${projectedRevenue - totalCost >= 0 ? "text-emerald-600" : "text-red-600"}`}>
-                {UGX(projectedRevenue - totalCost)}
-              </p>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Records history */}

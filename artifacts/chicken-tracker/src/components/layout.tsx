@@ -27,7 +27,7 @@ import {
   AlertTriangle,
   Bell,
   BellOff,
-  Flame,
+  Drumstick,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -54,7 +54,7 @@ const layerNavItems = [
 
 const broilerNavItems = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/broiler", label: "Broiler Records", icon: Flame },
+  { href: "/broiler", label: "Broiler Records", icon: Drumstick },
   { href: "/expenses", label: "Expenses", icon: Receipt },
   { href: "/feed", label: "Feed Formula", icon: TestTube },
   { href: "/report", label: "Reports", icon: FileBarChart2 },
@@ -100,7 +100,7 @@ function FlockSwitcher() {
         )}
       >
         {activeIsBroiler
-          ? <Flame className="w-4 h-4 text-orange-500 flex-shrink-0" />
+          ? <Drumstick className="w-4 h-4 text-orange-500 flex-shrink-0" />
           : <Egg className="w-4 h-4 text-primary flex-shrink-0" />
         }
         <span className="flex-1 text-left font-medium text-foreground truncate">
@@ -140,7 +140,7 @@ function FlockSwitcher() {
                 )}
               >
                 {isBroiler
-                  ? <Flame className={cn("w-3.5 h-3.5 flex-shrink-0", isSelected ? "text-orange-500" : "text-orange-400")} />
+                  ? <Drumstick className={cn("w-3.5 h-3.5 flex-shrink-0", isSelected ? "text-orange-500" : "text-orange-400")} />
                   : <Egg className={cn("w-3.5 h-3.5 flex-shrink-0", isSelected ? "text-primary" : "text-muted-foreground opacity-60")} />
                 }
                 <span className={cn("flex-1 truncate", isSelected && (isBroiler ? "text-orange-700" : "text-primary"))}>
