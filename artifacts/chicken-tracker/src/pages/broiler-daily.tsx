@@ -120,13 +120,15 @@ export default function BroilerDailyPage() {
       setAvgWeightG(currentRecord.avgLiveWeightG ? String(currentRecord.avgLiveWeightG) : "");
       setNotes(currentRecord.notes ?? "");
     } else {
-      setBirdsAlive(activeFlock ? String(activeFlock.numberOfBirds) : "");
+      // Pre-fill with previous day's birds alive (start count − cumulative deaths)
+      // so the user always starts from an accurate live-bird baseline.
+      setBirdsAlive(String(prevBirdsAlive));
       setDeadToday("0");
       setFeedKg("");
       setAvgWeightG("");
       setNotes("");
     }
-  }, [currentRecord, selectedDate, activeFlock]);
+  }, [currentRecord, selectedDate, activeFlock, prevBirdsAlive]);
 
   const handleSave = async () => {
     if (!activeFlock) return;

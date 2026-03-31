@@ -7,12 +7,32 @@ import {
 import {
   Scale, Wheat, Skull, TrendingUp, CircleDollarSign,
   Target, Syringe, CheckCircle2, Drumstick, AlertTriangle, Clock, X,
+  LayoutDashboard, Calendar,
 } from "lucide-react";
 
-import { format, parseISO } from "date-fns";
+import { format, parseISO, addDays } from "date-fns";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
-const KG = (v: number) => v >= 1000 ? `${(v / 1000).toFixed(2)} kg` : `${Math.round(v)} g`;
+const KG  = (v: number) => v >= 1000 ? `${(v / 1000).toFixed(2)} kg` : `${Math.round(v)} g`;
+
+// Ugachick standard daily feed intake (g per bird per day, days 1-42)
+const BROILER_DAILY_INTAKE = [
+  { day:  1, g:  10 }, { day:  2, g:  12 }, { day:  3, g:  15 }, { day:  4, g:  18 }, { day:  5, g:  20 },
+  { day:  6, g:  23 }, { day:  7, g:  25 }, { day:  8, g:  28 }, { day:  9, g:  32 }, { day: 10, g:  35 },
+  { day: 11, g:  38 }, { day: 12, g:  40 }, { day: 13, g:  42 }, { day: 14, g:  45 },
+  { day: 15, g:  50 }, { day: 16, g:  58 }, { day: 17, g:  65 }, { day: 18, g:  72 }, { day: 19, g:  79 },
+  { day: 20, g:  85 }, { day: 21, g:  90 }, { day: 22, g:  95 }, { day: 23, g: 100 }, { day: 24, g: 105 },
+  { day: 25, g: 108 }, { day: 26, g: 110 }, { day: 27, g: 112 }, { day: 28, g: 115 },
+  { day: 29, g: 120 }, { day: 30, g: 125 }, { day: 31, g: 130 }, { day: 32, g: 133 }, { day: 33, g: 136 },
+  { day: 34, g: 139 }, { day: 35, g: 141 }, { day: 36, g: 145 }, { day: 37, g: 148 }, { day: 38, g: 150 },
+  { day: 39, g: 152 }, { day: 40, g: 154 }, { day: 41, g: 156 }, { day: 42, g: 158 },
+];
+
+function phaseLabel(day: number) {
+  if (day <= 14) return { label: "Starter",  color: "#f59e0b", bg: "#fef3c7" };
+  if (day <= 28) return { label: "Grower",   color: "#10b981", bg: "#d1fae5" };
+  return             { label: "Finisher", color: "#ef4444", bg: "#fee2e2" };
+}
 
 interface BroilerSummary {
   birdsStart: number;
@@ -132,6 +152,7 @@ export default function BroilerDashboard() {
   const [loading, setLoading] = useState(true);
   const [vaccinations, setVaccinations] = useState<VaccinationEntry[]>([]);
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [activeTab, setActiveTab] = useState<"overview" | "feed">("overview");
 
   useEffect(() => {
     setLoading(true);
@@ -206,6 +227,191 @@ export default function BroilerDashboard() {
           {data.flockName} · Started {new Date(data.startDate).toLocaleDateString()}
         </p>
       </div>
+
+      {/* ── Tab strip ── */}
+      <div className="flex gap-1 p-1 bg-muted rounded-xl mb-6 w-fit">
+        {([
+          { key: "overview", label: "Overview",   Icon: LayoutDashboard },
+          { key: "feed",     label: "Daily Feed",  Icon: Wheat           },
+        ] as const).map(({ key, label, Icon }) => (
+          <button
+            key={key}
+            onClick={() => setActiveTab(key)}
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+              activeTab === key
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Icon className="w-3.5 h-3.5" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* ══════════════════════════════════════════════════════════════════════
+           DAILY FEED TAB
+         ══════════════════════════════════════════════════════════════════════ */}
+      {activeTab === "feed" && (() => {
+        const day = data.flockAgeDays;
+        const birds = data.birdsAlive;
+        const todayEntry = BROILER_DAILY_INTAKE.find(d => d.day === day);
+        const todayG  = todayEntry?.g ?? 0;
+        const todayKg = (todayG / 1000) * birds;
+        const startDate = new Date(data.startDate);
+
+        // Next 7 days (including today)
+        const upcoming = Array.from({ length: 7 }, (_, i) => {
+          const cycleDay = day + i;
+          const entry = BROILER_DAILY_INTAKE.find(d => d.day === cycleDay);
+          const g = entry?.g ?? (cycleDay > 42 ? 158 : 0);
+          const dateStr = format(addDays(startDate, cycleDay - 1), "d MMM");
+          const ph = phaseLabel(cycleDay);
+          return { cycleDay, dateStr, g, kg: (g / 1000) * birds, ph };
+        });
+
+        // Remaining kg per phase (today onwards)
+        const phases = [
+          { key: "Starter",  start: 1,  end: 14, color: "#f59e0b", bg: "#fef3c7" },
+          { key: "Grower",   start: 15, end: 28, color: "#10b981", bg: "#d1fae5" },
+          { key: "Finisher", start: 29, end: 42, color: "#ef4444", bg: "#fee2e2" },
+        ].map(ph => {
+          const remainStart = Math.max(ph.start, day);
+          const remainEnd   = ph.end;
+          const daysLeft    = Math.max(0, remainEnd - remainStart + 1);
+          const totalKgLeft = BROILER_DAILY_INTAKE
+            .filter(d => d.day >= remainStart && d.day <= remainEnd)
+            .reduce((s, d) => s + (d.g / 1000) * birds, 0);
+          const isDone = day > ph.end;
+          const isActive = day >= ph.start && day <= ph.end;
+          return { ...ph, daysLeft, totalKgLeft, isDone, isActive };
+        });
+
+        return (
+          <div className="space-y-6">
+            {/* Today's feed card */}
+            <div className="bg-orange-50 border border-orange-200 rounded-2xl p-5">
+              <div className="flex items-center gap-2 mb-3">
+                <Wheat className="w-5 h-5 text-orange-500" />
+                <span className="font-semibold text-orange-800">Today's Feed Requirement — Day {day}</span>
+                <span
+                  className="text-xs font-bold px-2 py-0.5 rounded-full ml-1"
+                  style={{ background: phaseLabel(day).bg, color: phaseLabel(day).color }}
+                >
+                  {phaseLabel(day).label}
+                </span>
+              </div>
+              {todayG === 0 ? (
+                <p className="text-muted-foreground text-sm">
+                  {day > 42 ? "Cycle beyond day 42 — use finisher ration (~158 g/bird/day)." : "No intake schedule available for this day."}
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-6 items-end">
+                  <div>
+                    <p className="text-4xl font-display font-bold text-orange-700">{todayKg.toFixed(1)} kg</p>
+                    <p className="text-xs text-muted-foreground mt-1">total for {birds.toLocaleString()} live birds</p>
+                  </div>
+                  <div className="text-sm space-y-0.5 text-muted-foreground">
+                    <p><span className="font-semibold text-foreground">{todayG} g</span> / bird today</p>
+                    <p><span className="font-semibold text-foreground">{(todayKg / (birds / 1000)).toFixed(1)}</span> bags of 1 000 kg (approx)</p>
+                    <p className="text-xs">Standard: Ugachick Broiler 2023</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Phase remaining summary */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {phases.map(ph => (
+                <div
+                  key={ph.key}
+                  className={`rounded-2xl border p-4 shadow-sm ${ph.isActive ? "ring-2" : ""}`}
+                  style={{
+                    background: ph.bg,
+                    borderColor: ph.isDone ? "#e5e7eb" : ph.color + "44",
+                    ringColor: ph.color,
+                  }}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold px-2 py-0.5 rounded-full text-white" style={{ background: ph.color }}>
+                      {ph.key}
+                    </span>
+                    {ph.isDone && <span className="text-xs text-emerald-600 font-bold">✓ Done</span>}
+                    {ph.isActive && <span className="text-xs font-bold text-orange-600">◉ Active</span>}
+                  </div>
+                  <p className="text-xs text-muted-foreground mb-1">
+                    Day {ph.start}–{ph.end}
+                    {ph.isDone ? " · completed" : ` · ${ph.daysLeft} day${ph.daysLeft !== 1 ? "s" : ""} left`}
+                  </p>
+                  <p className="text-xl font-display font-bold text-foreground">
+                    {ph.isDone ? "—" : `${Math.round(ph.totalKgLeft).toLocaleString()} kg`}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {ph.isDone ? "Phase complete" : `remaining for ${birds.toLocaleString()} birds`}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* 7-day schedule table */}
+            <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-border flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-orange-500" />
+                <div>
+                  <h3 className="font-display font-bold text-foreground">7-Day Feed Schedule</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Based on {birds.toLocaleString()} live birds · Ugachick standard</p>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/30">
+                      <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Date</th>
+                      <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Day</th>
+                      <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Phase</th>
+                      <th className="text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">g / bird</th>
+                      <th className="text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Total kg</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {upcoming.map((row, i) => (
+                      <tr
+                        key={row.cycleDay}
+                        className={`border-b border-border/50 last:border-0 ${i === 0 ? "bg-orange-50" : ""}`}
+                      >
+                        <td className="px-4 py-2.5 text-muted-foreground">{row.dateStr}</td>
+                        <td className="px-4 py-2.5 font-semibold text-foreground">
+                          Day {row.cycleDay}
+                          {i === 0 && <span className="ml-1.5 text-xs bg-orange-500 text-white px-1.5 py-0.5 rounded-full">today</span>}
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <span
+                            className="text-xs font-semibold px-2 py-0.5 rounded-full"
+                            style={{ background: row.ph.bg, color: row.ph.color }}
+                          >
+                            {row.ph.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-medium">{row.g} g</td>
+                        <td className="px-4 py-2.5 text-right font-bold text-orange-700">{row.kg.toFixed(1)} kg</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground/60 italic text-center">
+              Source: Ugachick Poultry Breeders Ltd — Broiler Production Guide 2023
+            </p>
+          </div>
+        );
+      })()}
+
+      {/* ══════════════════════════════════════════════════════════════════════
+           OVERVIEW TAB (existing content, wrapped in conditional)
+         ══════════════════════════════════════════════════════════════════════ */}
+      {activeTab === "overview" && <>
 
       {/* ── No records yet ── */}
       {!hasRecords && (
@@ -532,6 +738,8 @@ export default function BroilerDashboard() {
           </div>
         );
       })()}
+
+      </>} {/* end overview tab */}
     </div>
   );
 }
