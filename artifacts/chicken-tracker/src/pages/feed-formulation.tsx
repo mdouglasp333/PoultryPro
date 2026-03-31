@@ -4,11 +4,12 @@ import {
   useGetFlock,
   useGetSummary,
   useApplyFeedFormulaPreset,
+  customFetch,
   FeedIngredient
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Save, AlertCircle, FlaskConical, Bird, ChevronDown, Check } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -259,9 +260,16 @@ const BROILER_INGREDIENTS = [
 
 const STORAGE_KEY = "broiler_ingredient_prices";
 
-function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBirds: number }) {
+function BroilerFeedFormulationView({ flock }: { flock: any }) {
   const [selectedFormula, setSelectedFormula] = useState<BroilerFormulaKey>("ugachick");
   const [flockAgeDays, setFlockAgeDays] = useState(0);
+
+  // Fetch live bird count directly from the broiler summary (birdsAlive = start − deaths)
+  const { data: broilerSummary } = useQuery({
+    queryKey: ["broiler-summary"],
+    queryFn: () => customFetch<{ birdsAlive: number }>("/api/broiler-summary"),
+    staleTime: 30_000,
+  });
 
   // Ingredient prices in UGX per kg — persisted to localStorage
   const [ingredientPrices, setIngredientPrices] = useState<Record<string, string>>(() => {
@@ -290,7 +298,8 @@ function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBird
   }, [flock?.startDate]);
 
   const startingBirds = flock?.numberOfBirds || 0;
-  const currentBirds  = liveBirds || startingBirds;
+  // birdsAlive from broiler summary = start − total recorded deaths (server-computed)
+  const currentBirds  = broilerSummary?.birdsAlive ?? startingBirds;
 
   const phaseReqs = BROILER_PHASES.map(ph => {
     const isDone     = flockAgeDays > ph.dayEnd;
@@ -788,7 +797,7 @@ export default function FeedFormulationPage() {
   if (isLoading) return <Layout><div className="p-8 text-center">Loading formulation...</div></Layout>;
 
   const isBroiler = (flock as any)?.birdType === "broiler";
-  if (isBroiler) return <BroilerFeedFormulationView flock={flock as any} liveBirds={liveBirds} />;
+  if (isBroiler) return <BroilerFeedFormulationView flock={flock as any} />;
 
   return (
     <Layout>
