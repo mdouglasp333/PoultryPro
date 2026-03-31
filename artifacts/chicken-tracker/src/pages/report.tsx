@@ -11,7 +11,9 @@ import {
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useAuth } from "@/lib/auth";
+import { useFlock } from "@/lib/flock-context";
 import { useQueryClient } from "@tanstack/react-query";
+import BroilerReport from "./broiler-report";
 import {
   Trash2,
   Calendar,
@@ -72,6 +74,8 @@ const PHASE_KEYS: Record<string, string> = {
 export default function Report() {
   const [tab, setTab] = useState<Tab>("daily");
   const { canAdmin } = useAuth();
+  const { activeFlock } = useFlock();
+  const isBroilerFlock = (activeFlock as any)?.birdType === "broiler";
 
   const { data: records } = useGetDailyRecords();
   const { data: expenses } = useGetExpenses();
@@ -81,6 +85,14 @@ export default function Report() {
   const deleteRecord = useDeleteDailyRecord();
   const deleteExpense = useDeleteExpense();
   const queryClient = useQueryClient();
+
+  if (isBroilerFlock) {
+    return (
+      <Layout>
+        <BroilerReport />
+      </Layout>
+    );
+  }
 
   // --- Compute feed cost per day ---
   const phaseCostPerKg: Record<string, number> = {};

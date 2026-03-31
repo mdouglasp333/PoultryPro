@@ -39,19 +39,29 @@ artifacts-monorepo/
 
 A full-stack poultry farm management app pre-loaded with data from the original Excel spreadsheet.
 
-### Features
-- **Dashboard** – Live flock overview, financial summary, pricing strategy, financial chart
-- **Daily Records (Layer)** – Log daily feed, eggs collected/sold, bird deaths, revenue
-- **Daily Records (Broiler)** – Track birds alive, deaths, feed consumed, avg live weight; FCR, mortality, projected revenue analytics
-- **Expenses** – Categorized expense log with totals by category
+### Features (All pages auto-adapt to flock type)
+
+**Layer Flock Mode:**
+- **Dashboard** – Live flock overview, financial summary, pricing strategy, egg production chart
+- **Daily Records** – Log daily feed, eggs collected/sold, bird deaths, revenue
+- **Egg Production** – Weekly projected vs actual egg tracking
+- **Reports** – Daily records, expenses, egg production & financial tabs with Excel export
+
+**Broiler Flock Mode:**
+- **Dashboard (Broiler)** – KPI cards: birds alive, avg live weight, FCR, estimated revenue, feed cost; weight gain chart, feed chart, harvest progress bar
+- **Broiler Records** – Daily: birds alive, deaths, feed consumed, avg live weight; FCR/mortality analytics, revenue projections
+- **Reports (Broiler)** – Overview (KPIs + charts), Records table, Financial (harvest revenue, cost breakdown, profitability); Excel export
+
+**Shared Modules:**
+- **Expenses** – Categorized expense log with totals (both flock types)
 - **Feed Formula** – Ingredient prices and formulation per feed phase; Koudijs KLC preset dropdown
-- **Egg Production** – Weekly projected vs actual egg tracking (layer flocks only)
-- **Flock Settings** – Configure farm name, birds, start date, pricing, cycle settings
-- **Manage Flocks** – Create layer or broiler flocks; bird type shown with icons; nav adapts per flock type
+- **Flock Settings** – Farm name, birds, start date, pricing, cycle settings
+- **Manage Flocks** – 2-step creation: choose type (large Layer/Broiler cards) → fill details; nav adapts per flock type
 
 ### Flock Types
-- **Layer**: Long cycle (~80 weeks), egg production focus; shows Egg Production in nav
-- **Broiler**: Short cycle (6–8 weeks), meat production focus; shows Broiler Daily Records in nav; tracks FCR, avg weight, mortality, projected harvest revenue
+- **Layer**: Long cycle (~80 weeks), egg production focus; shows Egg Production in nav; layer dashboard + layer reports
+- **Broiler**: Short cycle (6–8 weeks), meat production focus; shows Broiler Records in nav; broiler dashboard + broiler reports; tracks FCR, avg weight, mortality, projected harvest revenue
+- Flock switcher (sidebar dropdown) shows Egg/Flame icons and Layer/Broiler badges; all pages switch automatically
 
 ### Layer Feed Phases
 Pre Starter → Starter → Grower → Developer → Pre Layer → Pre Peak → Layer 1 → Layer 2

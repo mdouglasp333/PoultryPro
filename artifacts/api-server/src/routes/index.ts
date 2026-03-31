@@ -10,6 +10,7 @@ import eggProductionRouter from "./egg-production";
 import vaccinationsRouter from "./vaccinations";
 import summaryRouter from "./summary";
 import broilerRecordsRouter from "./broiler-records";
+import broilerSummaryRouter from "./broiler-summary";
 import { requireAuth, resolveActiveFlock } from "../middlewares/authMiddleware";
 
 const router: IRouter = Router();
@@ -46,6 +47,7 @@ protectedRouter.use(feedFormulationRouter);
 protectedRouter.use(eggProductionRouter);
 protectedRouter.use(vaccinationsRouter);
 protectedRouter.use(broilerRecordsRouter);
+protectedRouter.use(broilerSummaryRouter);
 router.use(protectedRouter);
 
 export default router;

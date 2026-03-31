@@ -1,0 +1,86 @@
+import { Router, type IRouter } from "express";
+import { eq, sum, max, count } from "drizzle-orm";
+import { db, broilerDailyRecordsTable, flocksTable } from "@workspace/db";
+
+const router: IRouter = Router();
+
+router.get("/broiler-summary", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+
+  const [flock] = await db
+    .select()
+    .from(flocksTable)
+    .where(eq(flocksTable.id, flockId))
+    .limit(1);
+
+  if (!flock) { res.status(404).json({ error: "Flock not found" }); return; }
+
+  const records = await db
+    .select()
+    .from(broilerDailyRecordsTable)
+    .where(eq(broilerDailyRecordsTable.flockId, flockId))
+    .orderBy(broilerDailyRecordsTable.date);
+
+  const birdsStart = flock.numberOfBirds;
+  const latestRecord = records[records.length - 1] ?? null;
+  const birdsAlive = latestRecord?.birdsAlive ?? birdsStart;
+
+  const totalDeaths = records.reduce((s, r) => s + (r.deadBirdsToday ?? 0), 0);
+  const mortalityRate = birdsStart > 0 ? (totalDeaths / birdsStart) * 100 : 0;
+
+  const totalFeedKg = records.reduce((s, r) => s + (r.feedConsumedKg ?? 0), 0);
+  const totalFeedCostUgx = records.reduce((s, r) => s + (r.feedCostUgx ?? 0), 0);
+
+  const latestWeightG = latestRecord?.avgLiveWeightG ?? 0;
+
+  // FCR = total feed kg consumed / (birds alive * avg live weight kg)
+  const totalLiveWeightKg = birdsAlive * (latestWeightG / 1000);
+  const fcr = totalLiveWeightKg > 0 ? totalFeedKg / totalLiveWeightKg : 0;
+
+  const targetWeightG = (flock as any).targetHarvestWeightG ?? 2000;
+  const pricePerKgUgx = (flock as any).pricePerKgLiveWeightUgx ?? 7000;
+
+  const estimatedRevenueUgx = birdsAlive * (latestWeightG / 1000) * pricePerKgUgx;
+
+  // Flock age in days
+  const startDate = new Date(flock.startDate);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  startDate.setHours(0, 0, 0, 0);
+  const flockAgeDays = Math.max(0, Math.floor((today.getTime() - startDate.getTime()) / 86400000));
+
+  // Weight history for chart
+  const weightHistory = records
+    .filter(r => r.avgLiveWeightG != null)
+    .map(r => ({
+      date: r.date,
+      weightG: r.avgLiveWeightG,
+      feedKg: r.feedConsumedKg ?? 0,
+      birdsAlive: r.birdsAlive,
+      deaths: r.deadBirdsToday ?? 0,
+      feedCostUgx: r.feedCostUgx ?? 0,
+    }));
+
+  res.json({
+    birdsStart,
+    birdsAlive,
+    totalDeaths,
+    mortalityRate: Math.round(mortalityRate * 100) / 100,
+    totalFeedKg: Math.round(totalFeedKg * 100) / 100,
+    totalFeedCostUgx: Math.round(totalFeedCostUgx),
+    latestWeightG: latestWeightG ?? 0,
+    targetWeightG,
+    weightProgress: targetWeightG > 0 ? Math.min(100, Math.round((latestWeightG / targetWeightG) * 100)) : 0,
+    fcr: Math.round(fcr * 100) / 100,
+    pricePerKgUgx,
+    estimatedRevenueUgx: Math.round(estimatedRevenueUgx),
+    flockAgeDays,
+    recordCount: records.length,
+    flockName: flock.name,
+    startDate: flock.startDate,
+    weightHistory,
+  });
+});
+
+export default router;
