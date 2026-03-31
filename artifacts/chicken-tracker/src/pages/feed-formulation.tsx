@@ -237,9 +237,9 @@ const KOUDIJS_PHASES = [
   { key: "grower",     label: "Grower",        days: "18 – 32 Days",color: "#3B82F6", bg: "rgba(59,130,246,0.06)", pillBg: "#EFF6FF", pillText: "#1E40AF" },
   { key: "finisher",   label: "Finisher",      days: "33 Days–End", color: "#10B981", bg: "rgba(16,185,129,0.06)", pillBg: "#ECFDF5", pillText: "#064E3B" },
 ];
-const KOUDIJS_FORMULA: Record<string, { ingredient: string; kg: number | null; note?: string }[]> = {
+const KOUDIJS_FORMULA: Record<string, { ingredient: string; kg: number | null; note?: string; gPerBird?: number }[]> = {
   preStarter: [
-    { ingredient: "Galdus Pre-Starter", kg: null, note: "134 g / bird" },
+    { ingredient: "Galdus Pre-Starter", kg: null, note: "134 g / bird", gPerBird: 134 },
     { ingredient: "KBC 30",             kg: null },
     { ingredient: "Broken Maize",       kg: null },
     { ingredient: "Bran",               kg: null },
@@ -263,7 +263,8 @@ const KOUDIJS_FORMULA: Record<string, { ingredient: string; kg: number | null; n
     { ingredient: "Bran",               kg: null },
   ],
 };
-const KOUDIJS_INGREDIENTS = ["KBC 30", "Broken Maize"];
+const KOUDIJS_INGREDIENTS = ["Galdus Pre-Starter", "KBC 30", "Broken Maize"];
+const KOUDIJS_DEFAULT_PRICES: Record<string, string> = { "Galdus Pre-Starter": "4400" };
 const KOUDIJS_BAG_TOTALS: Record<string, number | null> = { preStarter: null, starter: 150, grower: 170, finisher: 185 };
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -319,9 +320,12 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
   const [ingredientPrices, setIngredientPrices] = useState<Record<string, string>>(() => {
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) return JSON.parse(stored);
+      const base = stored ? JSON.parse(stored) : {};
+      // Seed Koudijs default prices if not already set by the user
+      const merged = { ...KOUDIJS_DEFAULT_PRICES, ...base };
+      return merged;
     } catch {}
-    return {};
+    return { ...KOUDIJS_DEFAULT_PRICES };
   });
 
   const updatePrice = (ingredient: string, value: string) => {
@@ -542,11 +546,20 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                               const row = KOUDIJS_FORMULA[ph.key]?.find(r => r.ingredient === ing);
                               const kg = row?.kg ?? null;
                               const note = row?.note ?? null;
+                              const gPerBird = row?.gPerBird ?? null;
                               const cost = kg != null && pricePerKg > 0 ? kg * pricePerKg : null;
+                              const costPerBird = gPerBird != null && pricePerKg > 0
+                                ? (gPerBird / 1000) * pricePerKg : null;
+                              const hasBg = kg != null || gPerBird != null;
                               return (
-                                <td key={ph.key} className="px-3 py-2.5 text-center border-x" style={{ background: kg != null ? ph.bg : 'transparent', borderColor: `${ph.color}22` }}>
+                                <td key={ph.key} className="px-3 py-2.5 text-center border-x" style={{ background: hasBg ? ph.bg : 'transparent', borderColor: `${ph.color}22` }}>
                                   {note ? (
-                                    <div className="text-xs font-semibold text-violet-700">{note}</div>
+                                    <>
+                                      <div className="text-xs font-semibold text-violet-700">{note}</div>
+                                      {costPerBird != null && (
+                                        <div className="text-xs mt-0.5 text-violet-500 font-medium">{UGX(costPerBird)}/bird</div>
+                                      )}
+                                    </>
                                   ) : kg != null ? (
                                     <>
                                       <div className="font-bold text-foreground">{kg} kg</div>
