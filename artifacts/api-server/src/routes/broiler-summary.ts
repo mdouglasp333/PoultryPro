@@ -56,8 +56,9 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
   const pricePerKgUgx    = (flock as any).pricePerKgLiveWeightUgx ?? 7000;
   const profitMarginPct  = (flock as any).profitMarginPct ?? 0.3;
 
-  // Estimated revenue = birds alive × latest weight × flock price
-  const estimatedRevenueUgx = birdsAlive * (latestWeightG / 1000) * pricePerKgUgx;
+  // Estimated revenue = birds alive × TARGET weight × flock price
+  // This gives the projected harvest revenue if all remaining birds reach target weight
+  const estimatedRevenueUgx = birdsAlive * (targetWeightG / 1000) * pricePerKgUgx;
 
   // Actual revenue = sum of all recorded bird sales
   const totalActualRevenueUgx = sales.reduce((s, sale) => s + (sale.totalRevenueUgx ?? 0), 0);

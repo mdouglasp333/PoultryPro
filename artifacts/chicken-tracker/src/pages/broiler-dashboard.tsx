@@ -585,7 +585,9 @@ export default function BroilerDashboard() {
               <div>
                 <h3 className="font-display font-bold text-lg text-foreground">Financial Snapshot</h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {data.hasSales ? "Actual revenue from recorded sales" : "Estimated revenue based on current weight"}
+                  {data.hasSales
+                    ? "Actual revenue from recorded sales"
+                    : `${data.birdsAlive.toLocaleString()} birds × ${(data.targetWeightG / 1000).toFixed(2)} kg target × ${UGX(data.pricePerKgUgx)}/kg`}
                 </p>
               </div>
               {hasRecords && (
@@ -603,7 +605,7 @@ export default function BroilerDashboard() {
               const barData = [
                 { name: "Feed Cost\n(ref.)", value: data.totalFeedCostUgx, color: "#94a3b8" },
                 { name: "Expenses", value: data.totalOtherExpensesUgx, color: "#f97316" },
-                { name: data.hasSales ? "Revenue" : "Est. Revenue", value: revenue, color: "#10b981" },
+                { name: data.hasSales ? "Revenue" : "Est. @ Target", value: revenue, color: "#10b981" },
                 { name: "Net P/L", value: data.netProfitUgx, color: data.netProfitUgx >= 0 ? "#059669" : "#ef4444" },
               ];
               const fmt = (v: number) => `${(v / 1000).toFixed(0)}K`;
