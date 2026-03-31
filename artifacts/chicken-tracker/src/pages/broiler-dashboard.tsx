@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import { customFetch } from "@workspace/api-client-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar,
+  BarChart, Bar, Cell, LabelList,
 } from "recharts";
 import {
   Scale, Wheat, Skull, TrendingUp, CircleDollarSign,
@@ -514,12 +514,12 @@ export default function BroilerDashboard() {
       {/* ── Pricing Strategy card (admin/manager only) ── */}
       {!isUser && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          <div className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg shadow-orange-500/25 flex flex-col gap-4">
+          <div className="bg-gradient-to-br from-zinc-900 to-slate-900 rounded-2xl p-6 text-white shadow-lg flex flex-col gap-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-white/80 font-medium uppercase tracking-wider text-sm flex items-center gap-1.5">
-                <Tag className="w-4 h-4" /> Pricing Strategy
+              <h3 className="text-white/70 font-medium uppercase tracking-wider text-sm flex items-center gap-1.5">
+                <Tag className="w-4 h-4 text-orange-400" /> Pricing Strategy
               </h3>
-              <span className="text-white/60 text-[10px] bg-white/10 px-2 py-0.5 rounded-full font-medium">Per kg Live Weight</span>
+              <span className="text-white/50 text-[10px] bg-white/10 px-2 py-0.5 rounded-full font-medium">Per kg Live Weight</span>
             </div>
 
             {/* Suggested sell price */}
@@ -580,36 +580,76 @@ export default function BroilerDashboard() {
           </div>
 
           {/* Financial snapshot — col-span-2 */}
-          <div className="bg-card rounded-2xl border border-border p-6 shadow-sm lg:col-span-2 flex flex-col justify-center gap-4">
-            <h3 className="font-display font-bold text-lg text-foreground">Financial Snapshot</h3>
-            <div className="grid grid-cols-2 gap-4">
-              {[
-                { label: "Feed Cost (ref.)", value: UGX(data.totalFeedCostUgx), sub: "Reference only" },
-                { label: "Recorded Expenses", value: UGX(data.totalOtherExpensesUgx), sub: "Used in P&L" },
-                {
-                  label: data.hasSales ? "Actual Revenue" : "Est. Revenue",
-                  value: data.hasSales
-                    ? UGX(data.totalActualRevenueUgx)
-                    : hasRecords ? UGX(data.estimatedRevenueUgx) : "—",
-                  sub: data.hasSales ? "From recorded sales" : "Based on current weight",
-                },
-                {
-                  label: "Net Profit / Loss",
-                  value: hasRecords || data.hasSales ? UGX(data.netProfitUgx) : "—",
-                  sub: "Revenue minus expenses",
-                  highlight: data.netProfitUgx >= 0 ? "green" : "red",
-                },
-              ].map(item => (
-                <div key={item.label} className="bg-muted/30 rounded-xl px-4 py-3">
-                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">{item.label}</p>
-                  <p className={`text-xl font-display font-bold ${
-                    (item as any).highlight === "green" ? "text-emerald-600" :
-                    (item as any).highlight === "red"   ? "text-red-600" : "text-foreground"
-                  }`}>{item.value}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{item.sub}</p>
+          <div className="bg-card rounded-2xl border border-border p-6 shadow-sm lg:col-span-2 flex flex-col gap-4">
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-display font-bold text-lg text-foreground">Financial Snapshot</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {data.hasSales ? "Actual revenue from recorded sales" : "Estimated revenue based on current weight"}
+                </p>
+              </div>
+              {hasRecords && (
+                <div className={`text-right`}>
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium">Net Profit / Loss</p>
+                  <p className={`text-2xl font-display font-bold ${data.netProfitUgx >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+                    {UGX(data.netProfitUgx)}
+                  </p>
                 </div>
-              ))}
+              )}
             </div>
+
+            {hasRecords ? (() => {
+              const revenue = data.hasSales ? data.totalActualRevenueUgx : data.estimatedRevenueUgx;
+              const barData = [
+                { name: "Feed Cost\n(ref.)", value: data.totalFeedCostUgx, color: "#94a3b8" },
+                { name: "Expenses", value: data.totalOtherExpensesUgx, color: "#f97316" },
+                { name: data.hasSales ? "Revenue" : "Est. Revenue", value: revenue, color: "#10b981" },
+                { name: "Net P/L", value: data.netProfitUgx, color: data.netProfitUgx >= 0 ? "#059669" : "#ef4444" },
+              ];
+              const fmt = (v: number) => `${(v / 1000).toFixed(0)}K`;
+              return (
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart data={barData} margin={{ top: 20, right: 16, left: 0, bottom: 0 }} barSize={36}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis
+                      dataKey="name"
+                      tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }}
+                      axisLine={false} tickLine={false}
+                    />
+                    <YAxis
+                      tickFormatter={fmt}
+                      tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                      axisLine={false} tickLine={false} width={40}
+                    />
+                    <Tooltip
+                      formatter={(v: number) => [UGX(v), ""]}
+                      contentStyle={{
+                        background: "hsl(var(--card))",
+                        border: "1px solid hsl(var(--border))",
+                        borderRadius: "0.75rem",
+                        fontSize: 12,
+                      }}
+                      cursor={{ fill: "hsl(var(--muted))", radius: 6 }}
+                    />
+                    <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                      {barData.map((entry, i) => (
+                        <Cell key={i} fill={entry.color} fillOpacity={0.85} />
+                      ))}
+                      <LabelList
+                        dataKey="value"
+                        position="top"
+                        formatter={fmt}
+                        style={{ fontSize: 11, fontWeight: 600, fill: "hsl(var(--foreground))" }}
+                      />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              );
+            })() : (
+              <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
+                Add daily records to see the financial snapshot
+              </div>
+            )}
           </div>
         </div>
       )}
