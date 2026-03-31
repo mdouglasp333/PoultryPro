@@ -11,7 +11,7 @@ import {
   LineChart, Line, Legend, Area, AreaChart, Cell, LabelList,
 } from "recharts";
 import { 
-  TrendingUp, Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
+  Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
   Wheat, Scale, CircleDollarSign
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -182,24 +182,13 @@ export default function Dashboard() {
 
       {/* KPI Grid — hidden entirely for user role */}
       {!isUser && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <MetricCard
             title="Total Revenue"
             value={formatUGX(data.totalRevenue)}
             icon={CircleDollarSign}
             trend="positive"
             subtitle={`Eggs: ${formatUGX(data.totalEggRevenue)} · Cull: ${formatUGX(data.totalCullRevenue)} · Manure: ${formatUGX(data.totalPooRevenue ?? 0)}`}
-          />
-          <MetricCard 
-            title="Net Profit" 
-            value={formatUGX(data.netProfit)} 
-            icon={TrendingUp} 
-            trend={data.netProfit >= 0 ? "positive" : "negative"}
-            subtitle={
-              (data.totalActualEggs ?? 0) > 0
-                ? `${formatUGX(Math.round(data.netProfit / data.totalActualEggs))} / egg · Total balance`
-                : "Total balance to date"
-            }
           />
           <MetricCard 
             title="Total Expenses" 
