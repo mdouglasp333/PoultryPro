@@ -511,6 +511,68 @@ export default function BroilerDashboard() {
         />
       </div>
 
+      {/* ── Estimated / Actual Revenue Banner ── */}
+      {hasRecords && (
+        <div className={`rounded-2xl border p-5 mb-6 shadow-sm ${
+          data.hasSales
+            ? "bg-emerald-50 border-emerald-200"
+            : "bg-gradient-to-r from-orange-50 to-amber-50 border-orange-200"
+        }`}>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className={`p-2.5 rounded-xl ${data.hasSales ? "bg-emerald-100" : "bg-orange-100"}`}>
+                <CircleDollarSign className={`w-6 h-6 ${data.hasSales ? "text-emerald-600" : "text-orange-600"}`} />
+              </div>
+              <div>
+                <p className={`text-xs font-semibold uppercase tracking-wide ${data.hasSales ? "text-emerald-700" : "text-orange-700"}`}>
+                  {data.hasSales ? "Actual Harvest Revenue" : "Projected Harvest Revenue"}
+                </p>
+                <p className={`text-3xl font-display font-bold ${data.hasSales ? "text-emerald-800" : "text-orange-800"}`}>
+                  {UGX(data.hasSales ? data.totalActualRevenueUgx : data.estimatedRevenueUgx)}
+                </p>
+              </div>
+            </div>
+
+            {/* Breakdown pills */}
+            {!data.hasSales && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="px-3 py-1.5 rounded-full bg-white border border-orange-200 text-orange-800 font-semibold shadow-sm">
+                  {data.birdsAlive.toLocaleString()} birds alive
+                </span>
+                <span className="px-3 py-1.5 rounded-full bg-white border border-orange-200 text-orange-800 font-semibold shadow-sm">
+                  × {(data.targetWeightG / 1000).toFixed(2)} kg target
+                </span>
+                <span className="px-3 py-1.5 rounded-full bg-white border border-orange-200 text-orange-800 font-semibold shadow-sm">
+                  × {UGX(data.pricePerKgUgx)}/kg
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Net P/L hint */}
+          {hasRecords && (
+            <div className={`mt-3 pt-3 border-t flex flex-wrap items-center gap-x-6 gap-y-1 text-xs ${
+              data.hasSales ? "border-emerald-200/60 text-emerald-800" : "border-orange-200/60 text-orange-700"
+            }`}>
+              <span>
+                <span className="font-semibold">Total Costs: </span>{UGX(data.totalCostUgx)}
+              </span>
+              <span>
+                <span className="font-semibold">Net P/L: </span>
+                <span className={data.netProfitUgx >= 0 ? "text-emerald-700 font-bold" : "text-red-600 font-bold"}>
+                  {UGX(data.netProfitUgx)}
+                </span>
+              </span>
+              {!data.hasSales && (
+                <span className="text-orange-500 italic">
+                  Projection assumes all {data.birdsAlive.toLocaleString()} birds reach {(data.targetWeightG / 1000).toFixed(2)} kg
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* ── Pricing Strategy card (admin/manager only) ── */}
       {!isUser && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
