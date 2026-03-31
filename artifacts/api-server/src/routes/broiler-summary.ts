@@ -62,12 +62,13 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
   const totalActualRevenueUgx = sales.reduce((s, sale) => s + (sale.totalRevenueUgx ?? 0), 0);
   const hasSales = sales.length > 0;
 
-  // Flock age in days
-  const startDate = new Date(flock.startDate);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  startDate.setHours(0, 0, 0, 0);
-  const flockAgeDays = Math.max(0, Math.floor((today.getTime() - startDate.getTime()) / 86400000));
+  // Flock age in days — use EAT (UTC+3) calendar dates for accuracy
+  const EAT_MS = 3 * 60 * 60 * 1000;
+  const nowEAT   = new Date(Date.now() + EAT_MS);
+  const startEAT = new Date(new Date(flock.startDate).getTime() + EAT_MS);
+  const todayDay  = Date.UTC(nowEAT.getUTCFullYear(),   nowEAT.getUTCMonth(),   nowEAT.getUTCDate());
+  const startDay  = Date.UTC(startEAT.getUTCFullYear(), startEAT.getUTCMonth(), startEAT.getUTCDate());
+  const flockAgeDays = Math.max(0, Math.floor((todayDay - startDay) / 86400000));
 
   // Weight history for chart — include ALL records (even those without weight)
   const weightHistory = records.map(r => ({

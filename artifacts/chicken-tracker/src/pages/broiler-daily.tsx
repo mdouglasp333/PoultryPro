@@ -29,7 +29,11 @@ export default function BroilerDailyPage() {
   const isUser = user?.role === "user";
 
   const [records, setRecords] = useState<BroilerDailyRecord[]>([]);
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
+  // Use EAT (UTC+3) for today's date so the date picker aligns with the local calendar
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const eatNow = new Date(Date.now() + 3 * 60 * 60 * 1000);
+    return eatNow.toISOString().split("T")[0];
+  });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -112,6 +116,14 @@ export default function BroilerDailyPage() {
     [records, selectedDate]
   );
 
+  // Must be declared before the useEffect that references them
+  const startBirds = activeFlock?.numberOfBirds ?? 0;
+
+  const prevBirdsAlive = useMemo(() => {
+    const prevRecord = [...records].filter(r => r.date < selectedDate).at(-1);
+    return prevRecord?.birdsAlive ?? startBirds;
+  }, [records, selectedDate, startBirds]);
+
   useEffect(() => {
     if (currentRecord) {
       setBirdsAlive(String(currentRecord.birdsAlive));
@@ -165,14 +177,7 @@ export default function BroilerDailyPage() {
     setSelectedDate(d.toISOString().split("T")[0]);
   };
 
-  const startBirds = activeFlock?.numberOfBirds ?? 0;
   const targetWeightG = activeFlock?.targetHarvestWeightG ?? 2000;
-
-  // Previous day's birds alive (most recent record before selectedDate)
-  const prevBirdsAlive = useMemo(() => {
-    const prevRecord = [...records].filter(r => r.date < selectedDate).at(-1);
-    return prevRecord?.birdsAlive ?? startBirds;
-  }, [records, selectedDate, startBirds]);
 
   const cycleDay = activeFlock ? dayOfCycle(activeFlock.startDate, selectedDate) : 1;
   const phase = broilerPhase(cycleDay);

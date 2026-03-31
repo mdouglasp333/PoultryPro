@@ -573,48 +573,41 @@ export default function BroilerReport() {
       {/* ── FINANCIAL TAB ── */}
       {tab === "financial" && (
         <div className="space-y-5">
-          {/* Flock / farm selector */}
-          {(() => {
-            const archivedFlocks = flocks.filter(f => !f.isActive);
-            const formatUGX = (v: number) =>
-              new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
 
-            const viewSelector = (
-              <div className="bg-card rounded-xl border border-border p-3 flex flex-wrap items-center gap-3">
-                <span className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4" /> Viewing:
-                </span>
-                <select
-                  value={finViewMode === "active" ? "active" : finViewMode === "farm" ? "farm" : String(finViewMode)}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v === "active") setFinViewMode("active");
-                    else if (v === "farm") setFinViewMode("farm");
-                    else setFinViewMode(Number(v));
-                  }}
-                  className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
-                >
-                  <option value="active">Active Flock — {activeFlock?.name ?? "None"}</option>
-                  {archivedFlocks.map(f => (
-                    <option key={f.id} value={String(f.id)}>{f.name} (archived)</option>
-                  ))}
-                  <option value="farm">All Flocks — Entire Farm</option>
-                </select>
-              </div>
-            );
+          {/* Always-visible flock / farm selector */}
+          <div className="bg-card rounded-xl border border-border p-3 flex flex-wrap items-center gap-3">
+            <span className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
+              <TrendingUp className="w-4 h-4" /> Viewing:
+            </span>
+            <select
+              value={finViewMode === "active" ? "active" : finViewMode === "farm" ? "farm" : String(finViewMode)}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v === "active") setFinViewMode("active");
+                else if (v === "farm") setFinViewMode("farm");
+                else setFinViewMode(Number(v));
+              }}
+              className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+            >
+              <option value="active">Active Flock — {activeFlock?.name ?? "None"}</option>
+              {archivedFlocks.map(f => (
+                <option key={f.id} value={String(f.id)}>{f.name} (archived)</option>
+              ))}
+              <option value="farm">All Flocks — Entire Farm</option>
+            </select>
+          </div>
 
-            // Farm-wide view
-            if (finViewMode === "farm") {
-              if (farmLoading || !farmData) return <>{viewSelector}<div className="p-8 text-center text-muted-foreground">Loading farm data…</div></>;
-              const { flocks: flockList, farmTotal } = farmData;
-              return (
+          {/* ── Farm-wide view ── */}
+          {finViewMode === "farm" && (
+            farmLoading || !farmData
+              ? <div className="p-8 text-center text-muted-foreground">Loading farm data…</div>
+              : (
                 <>
-                  {viewSelector}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {[
-                      { label: "Farm Total Revenue", value: formatUGX(farmTotal.totalRevenue), cls: "text-emerald-700" },
-                      { label: "Farm Total Expenses", value: formatUGX(farmTotal.totalExpenses), cls: "text-red-700" },
-                      { label: "Farm Net Profit / Loss", value: formatUGX(farmTotal.netProfit), cls: farmTotal.netProfit >= 0 ? "text-emerald-700" : "text-red-700" },
+                      { label: "Farm Total Revenue", value: formatUGX(farmData.farmTotal.totalRevenue), cls: "text-emerald-700" },
+                      { label: "Farm Total Expenses", value: formatUGX(farmData.farmTotal.totalExpenses), cls: "text-red-700" },
+                      { label: "Farm Net Profit / Loss", value: formatUGX(farmData.farmTotal.netProfit), cls: farmData.farmTotal.netProfit >= 0 ? "text-emerald-700" : "text-red-700" },
                     ].map(k => (
                       <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-4 shadow-sm">
                         <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{k.label}</p>
@@ -636,7 +629,7 @@ export default function BroilerReport() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
-                        {flockList.map((f: any) => (
+                        {farmData.flocks.map((f: any) => (
                           <tr key={f.flockId} className="hover:bg-muted/20 transition-colors">
                             <td className="px-5 py-3 font-medium">
                               {f.flockName}
@@ -652,189 +645,191 @@ export default function BroilerReport() {
                       </tbody>
                       <tfoot>
                         <tr className="bg-muted/30 font-bold border-t-2 border-border">
-                          <td className="px-5 py-3" colSpan={2}>Farm Total ({flockList.length} flocks)</td>
-                          <td className="px-5 py-3 text-right text-emerald-600">{formatUGX(farmTotal.totalRevenue)}</td>
-                          <td className="px-5 py-3 text-right text-red-600">{formatUGX(farmTotal.totalExpenses)}</td>
-                          <td className={`px-5 py-3 text-right ${farmTotal.netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>{formatUGX(farmTotal.netProfit)}</td>
+                          <td className="px-5 py-3" colSpan={2}>Farm Total ({farmData.flocks.length} flocks)</td>
+                          <td className="px-5 py-3 text-right text-emerald-600">{formatUGX(farmData.farmTotal.totalRevenue)}</td>
+                          <td className="px-5 py-3 text-right text-red-600">{formatUGX(farmData.farmTotal.totalExpenses)}</td>
+                          <td className={`px-5 py-3 text-right ${farmData.farmTotal.netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>{formatUGX(farmData.farmTotal.netProfit)}</td>
                         </tr>
                       </tfoot>
                     </table>
                   </div>
                 </>
-              );
-            }
+              )
+          )}
 
-            // Archived flock view
-            if (typeof finViewMode === "number") {
-              if (farmLoading || !farmData) return <>{viewSelector}<div className="p-8 text-center text-muted-foreground">Loading…</div></>;
-              const flockData = farmData.flocks.find((f: any) => f.flockId === finViewMode);
-              if (!flockData) return <>{viewSelector}<div className="p-8 text-center text-muted-foreground">Flock not found.</div></>;
-              return (
-                <>
-                  {viewSelector}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {[
-                      { label: "Total Revenue", value: formatUGX(flockData.totalRevenue), cls: "text-emerald-700" },
-                      { label: "Total Expenses", value: formatUGX(flockData.totalExpenses), cls: "text-red-700" },
-                      { label: "Net Profit / Loss", value: formatUGX(flockData.netProfit), cls: flockData.netProfit >= 0 ? "text-emerald-700" : "text-red-700" },
-                    ].map(k => (
-                      <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-4 shadow-sm">
-                        <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{k.label}</p>
-                        <p className={`font-display font-bold text-xl ${k.cls}`}>{k.value}</p>
+          {/* ── Archived flock view ── */}
+          {typeof finViewMode === "number" && (
+            farmLoading || !farmData
+              ? <div className="p-8 text-center text-muted-foreground">Loading…</div>
+              : (() => {
+                  const fd = farmData.flocks.find((f: any) => f.flockId === finViewMode);
+                  if (!fd) return <div className="p-8 text-center text-muted-foreground">Flock not found.</div>;
+                  return (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {[
+                          { label: "Total Revenue", value: formatUGX(fd.totalRevenue), cls: "text-emerald-700" },
+                          { label: "Total Expenses", value: formatUGX(fd.totalExpenses), cls: "text-red-700" },
+                          { label: "Net Profit / Loss", value: formatUGX(fd.netProfit), cls: fd.netProfit >= 0 ? "text-emerald-700" : "text-red-700" },
+                        ].map(k => (
+                          <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-4 shadow-sm">
+                            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{k.label}</p>
+                            <p className={`font-display font-bold text-xl ${k.cls}`}>{k.value}</p>
+                          </div>
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                  <div className="flex items-start gap-3 px-5 py-4 rounded-2xl bg-orange-50 border border-orange-200 text-sm text-orange-800">
-                    <TrendingUp className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                    <span>Simplified summary for an archived flock. Switch to that flock using the sidebar dropdown to see full records, charts, and breakdowns.</span>
-                  </div>
-                </>
-              );
-            }
+                      <div className="flex items-start gap-3 px-5 py-4 rounded-2xl bg-orange-50 border border-orange-200 text-sm text-orange-800">
+                        <TrendingUp className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                        <span>Simplified summary for an archived flock. Switch to that flock using the sidebar dropdown to see full records, charts, and breakdowns.</span>
+                      </div>
+                    </>
+                  );
+                })()
+          )}
 
-            // Default — fall through to active flock content below
-            return null;
-          })()}
-
-          {finViewMode === "active" && <>
-          {/* Net P&L banner */}
-          <div className={`rounded-2xl border p-6 shadow-sm ${netProfitUgx >= 0 ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
-            <div className="flex items-center gap-2 mb-2">
-              <TrendingUp className={`w-5 h-5 ${netProfitUgx >= 0 ? "text-emerald-600" : "text-red-600"}`} />
-              <h3 className="font-display font-bold text-foreground">Net Profit / Loss</h3>
-              <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${hasSales ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-                {hasSales ? "Based on actual revenue" : "Based on estimated revenue"}
-              </span>
-            </div>
-            <p className={`text-3xl font-display font-bold mb-1 ${netProfitUgx >= 0 ? "text-emerald-700" : "text-red-700"}`}>
-              {netProfitUgx >= 0 ? "+" : ""}{UGX(netProfitUgx)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {hasSales
-                ? "Actual sales revenue minus recorded expenses. Feed cost is reference only — actual ingredient costs are in expenses."
-                : "Estimated revenue minus recorded expenses. Record bird sales for actual profit. Feed cost is reference only."}
-            </p>
-          </div>
-
-          {/* P&L Statement */}
-          <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
-            <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
-              <CircleDollarSign className="w-5 h-5 text-primary" />
-              Profit & Loss Statement
-            </h3>
-            <div className="space-y-2">
-              {hasSales ? (
-                <>
-                  <div className="flex justify-between py-2.5 border-b border-border/50">
-                    <span className="text-sm text-muted-foreground">Actual Revenue ({sales.length} sale{sales.length !== 1 ? "s" : ""})</span>
-                    <span className="font-semibold text-emerald-600">{UGX(totalActualRevenueUgx)}</span>
-                  </div>
-                  <div className="flex justify-between py-1 border-b border-border/50">
-                    <span className="text-xs text-muted-foreground italic pl-2">Est. Revenue (for reference)</span>
-                    <span className="text-xs text-muted-foreground">{UGX(data.estimatedRevenueUgx)}</span>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex justify-between py-2.5 border-b border-border/50">
-                    <span className="text-sm text-muted-foreground">Estimated Revenue</span>
-                    <span className="font-semibold text-emerald-600">{hasRecords ? UGX(data.estimatedRevenueUgx) : "—"}</span>
-                  </div>
-                  {hasRecords && (
-                    <p className="text-xs text-muted-foreground pb-2 border-b border-border/50 italic">
-                      = {data.birdsAlive.toLocaleString()} birds × {(data.latestWeightG / 1000).toFixed(2)} kg × {UGX(data.pricePerKgUgx)}/kg
-                    </p>
-                  )}
-                </>
-              )}
-              <div className="flex justify-between py-2.5 border-b border-border/50">
-                <span className="text-sm text-muted-foreground">Recorded Expenses ({expenses.length} entries)</span>
-                <span className="font-semibold text-red-600">— {UGX(totalOtherExpensesUgx)}</span>
-              </div>
-              <div className={`flex justify-between py-3 px-4 rounded-xl ${netProfitUgx >= 0 ? "bg-emerald-50" : "bg-red-50"}`}>
-                <span className="font-bold text-foreground">Net Profit / Loss</span>
-                <span className={`font-display font-bold text-lg ${netProfitUgx >= 0 ? "text-emerald-700" : "text-red-700"}`}>
-                  {netProfitUgx >= 0 ? "+" : ""}{UGX(netProfitUgx)}
-                </span>
-              </div>
-              {data.totalFeedCostUgx > 0 && (
-                <div className="flex justify-between py-2 px-3 rounded-xl bg-amber-50 border border-amber-100 mt-1">
-                  <span className="text-xs text-amber-700 flex items-center gap-1.5">
-                    <Wheat className="w-3.5 h-3.5" />
-                    Feed Cost (reference only — not deducted)
+          {/* ── Active flock detailed view ── */}
+          {finViewMode === "active" && (
+            <>
+              {/* Net P&L banner */}
+              <div className={`rounded-2xl border p-6 shadow-sm ${netProfitUgx >= 0 ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
+                <div className="flex items-center gap-2 mb-2">
+                  <TrendingUp className={`w-5 h-5 ${netProfitUgx >= 0 ? "text-emerald-600" : "text-red-600"}`} />
+                  <h3 className="font-display font-bold text-foreground">Net Profit / Loss</h3>
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-bold ${hasSales ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+                    {hasSales ? "Based on actual revenue" : "Based on estimated revenue"}
                   </span>
-                  <span className="text-xs font-semibold text-amber-700">{UGX(data.totalFeedCostUgx)}</span>
+                </div>
+                <p className={`text-3xl font-display font-bold mb-1 ${netProfitUgx >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                  {netProfitUgx >= 0 ? "+" : ""}{UGX(netProfitUgx)}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {hasSales
+                    ? "Actual sales revenue minus recorded expenses. Feed cost is reference only — actual ingredient costs are in expenses."
+                    : "Estimated revenue minus recorded expenses. Record bird sales for actual profit. Feed cost is reference only."}
+                </p>
+              </div>
+
+              {/* P&L Statement */}
+              <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+                <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
+                  <CircleDollarSign className="w-5 h-5 text-primary" />
+                  Profit & Loss Statement
+                </h3>
+                <div className="space-y-2">
+                  {hasSales ? (
+                    <>
+                      <div className="flex justify-between py-2.5 border-b border-border/50">
+                        <span className="text-sm text-muted-foreground">Actual Revenue ({sales.length} sale{sales.length !== 1 ? "s" : ""})</span>
+                        <span className="font-semibold text-emerald-600">{UGX(totalActualRevenueUgx)}</span>
+                      </div>
+                      <div className="flex justify-between py-1 border-b border-border/50">
+                        <span className="text-xs text-muted-foreground italic pl-2">Est. Revenue (for reference)</span>
+                        <span className="text-xs text-muted-foreground">{UGX(data.estimatedRevenueUgx)}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex justify-between py-2.5 border-b border-border/50">
+                        <span className="text-sm text-muted-foreground">Estimated Revenue</span>
+                        <span className="font-semibold text-emerald-600">{hasRecords ? UGX(data.estimatedRevenueUgx) : "—"}</span>
+                      </div>
+                      {hasRecords && (
+                        <p className="text-xs text-muted-foreground pb-2 border-b border-border/50 italic">
+                          = {data.birdsAlive.toLocaleString()} birds × {(data.latestWeightG / 1000).toFixed(2)} kg × {UGX(data.pricePerKgUgx)}/kg
+                        </p>
+                      )}
+                    </>
+                  )}
+                  <div className="flex justify-between py-2.5 border-b border-border/50">
+                    <span className="text-sm text-muted-foreground">Recorded Expenses ({expenses.length} entries)</span>
+                    <span className="font-semibold text-red-600">— {UGX(totalOtherExpensesUgx)}</span>
+                  </div>
+                  <div className={`flex justify-between py-3 px-4 rounded-xl ${netProfitUgx >= 0 ? "bg-emerald-50" : "bg-red-50"}`}>
+                    <span className="font-bold text-foreground">Net Profit / Loss</span>
+                    <span className={`font-display font-bold text-lg ${netProfitUgx >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                      {netProfitUgx >= 0 ? "+" : ""}{UGX(netProfitUgx)}
+                    </span>
+                  </div>
+                  {data.totalFeedCostUgx > 0 && (
+                    <div className="flex justify-between py-2 px-3 rounded-xl bg-amber-50 border border-amber-100 mt-1">
+                      <span className="text-xs text-amber-700 flex items-center gap-1.5">
+                        <Wheat className="w-3.5 h-3.5" />
+                        Feed Cost (reference only — not deducted)
+                      </span>
+                      <span className="text-xs font-semibold text-amber-700">{UGX(data.totalFeedCostUgx)}</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Cost analysis */}
+              <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+                <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
+                  <Wheat className="w-5 h-5 text-primary" />
+                  Cost Analysis
+                </h3>
+                <div className="space-y-3">
+                  {[
+                    { label: "Total Recorded Expenses", value: totalOtherExpensesUgx },
+                    { label: "Expense Cost per Bird", value: data.birdsStart > 0 ? totalOtherExpensesUgx / data.birdsStart : 0 },
+                    { label: "Feed Cost (reference — not in P&L)", value: data.totalFeedCostUgx, ref: true },
+                    { label: "Feed Cost per Bird (reference)", value: data.birdsStart > 0 ? data.totalFeedCostUgx / data.birdsStart : 0, ref: true },
+                  ].map(row => (
+                    <div key={row.label} className={`flex items-center justify-between py-2 border-b border-border/50 last:border-0 ${(row as any).ref ? "opacity-60" : ""}`}>
+                      <span className="text-sm text-muted-foreground">{row.label}</span>
+                      <span className={`font-semibold ${(row as any).ref ? "text-amber-700" : "text-foreground"}`}>{row.value ? UGX(row.value) : "—"}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Expenses by category */}
+              {Object.keys(expensesByCategory).length > 0 && (
+                <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+                  <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
+                    <Receipt className="w-5 h-5 text-primary" />
+                    Other Expenses by Category
+                  </h3>
+                  <div className="space-y-3">
+                    {Object.entries(expensesByCategory)
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([cat, amt]) => {
+                        const pct = totalOtherExpensesUgx > 0 ? (amt / totalOtherExpensesUgx) * 100 : 0;
+                        return (
+                          <div key={cat}>
+                            <div className="flex justify-between text-sm mb-1">
+                              <span className="font-medium text-foreground">{cat}</span>
+                              <span className="font-semibold">{UGX(amt)} <span className="text-muted-foreground font-normal">({pct.toFixed(0)}%)</span></span>
+                            </div>
+                            <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                              <div className="h-full bg-orange-400 rounded-full" style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
                 </div>
               )}
-            </div>
-          </div>
 
-          {/* Cost analysis */}
-          <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
-            <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
-              <Wheat className="w-5 h-5 text-primary" />
-              Cost Analysis
-            </h3>
-            <div className="space-y-3">
-              {[
-                { label: "Total Recorded Expenses", value: totalOtherExpensesUgx },
-                { label: "Expense Cost per Bird", value: data.birdsStart > 0 ? totalOtherExpensesUgx / data.birdsStart : 0 },
-                { label: "Feed Cost (reference — not in P&L)", value: data.totalFeedCostUgx, ref: true },
-                { label: "Feed Cost per Bird (reference)", value: data.birdsStart > 0 ? data.totalFeedCostUgx / data.birdsStart : 0, ref: true },
-              ].map(row => (
-                <div key={row.label} className={`flex items-center justify-between py-2 border-b border-border/50 last:border-0 ${(row as any).ref ? "opacity-60" : ""}`}>
-                  <span className="text-sm text-muted-foreground">{row.label}</span>
-                  <span className={`font-semibold ${(row as any).ref ? "text-amber-700" : "text-foreground"}`}>{row.value ? UGX(row.value) : "—"}</span>
+              {/* Feed cost chart */}
+              {hasRecords && (
+                <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+                  <h3 className="font-display font-bold text-foreground mb-1">Daily Feed Cost</h3>
+                  <p className="text-xs text-muted-foreground mb-5">UGX spent on feed each day</p>
+                  <ResponsiveContainer width="100%" height={160}>
+                    <BarChart data={chartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
+                      <Tooltip formatter={(v: number) => [UGX(v), "Feed Cost"]} />
+                      <Bar dataKey="Feed Cost" fill="hsl(25,95%,53%)" opacity={0.85} radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Expenses by category */}
-          {Object.keys(expensesByCategory).length > 0 && (
-            <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
-              <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-primary" />
-                Other Expenses by Category
-              </h3>
-              <div className="space-y-3">
-                {Object.entries(expensesByCategory)
-                  .sort((a, b) => b[1] - a[1])
-                  .map(([cat, amt]) => {
-                    const pct = totalOtherExpensesUgx > 0 ? (amt / totalOtherExpensesUgx) * 100 : 0;
-                    return (
-                      <div key={cat}>
-                        <div className="flex justify-between text-sm mb-1">
-                          <span className="font-medium text-foreground">{cat}</span>
-                          <span className="font-semibold">{UGX(amt)} <span className="text-muted-foreground font-normal">({pct.toFixed(0)}%)</span></span>
-                        </div>
-                        <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                          <div className="h-full bg-orange-400 rounded-full" style={{ width: `${pct}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
+              )}
+            </>
           )}
 
-          {/* Feed cost chart */}
-          {hasRecords && (
-            <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
-              <h3 className="font-display font-bold text-foreground mb-1">Daily Feed Cost</h3>
-              <p className="text-xs text-muted-foreground mb-5">UGX spent on feed each day</p>
-              <ResponsiveContainer width="100%" height={160}>
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} tickFormatter={v => `${(v / 1000).toFixed(0)}k`} />
-                  <Tooltip formatter={(v: number) => [UGX(v), "Feed Cost"]} />
-                  <Bar dataKey="Feed Cost" fill="hsl(25,95%,53%)" opacity={0.85} radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-          </>}
         </div>
       )}
     </div>
