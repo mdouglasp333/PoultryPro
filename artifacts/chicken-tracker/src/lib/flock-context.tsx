@@ -50,8 +50,14 @@ export function FlockProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useFlock() {
-  const ctx = useContext(FlockContext);
-  if (!ctx) throw new Error("useFlock must be used within FlockProvider");
-  return ctx;
+const FLOCK_FALLBACK: FlockContextValue = {
+  activeFlock: null,
+  flocks: [],
+  isLoading: true,
+  switchFlock: () => {},
+  isSwitching: false,
+};
+
+export function useFlock(): FlockContextValue {
+  return useContext(FlockContext) ?? FLOCK_FALLBACK;
 }

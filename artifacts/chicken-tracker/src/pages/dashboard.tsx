@@ -26,9 +26,9 @@ export default function Dashboard() {
   const updateVaccine = useUpdateVaccinationEntry();
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { activeFlock } = useFlock();
+  const { activeFlock, isLoading: flockLoading } = useFlock();
   const isUser = user?.role === "user";
-  const isBroilerFlock = (activeFlock as any)?.birdType === "broiler";
+  const isBroilerFlock = activeFlock?.birdType === "broiler";
 
   const handleToggleVaccine = (id: number, currentStatus: boolean) => {
     updateVaccine.mutate(
@@ -75,6 +75,17 @@ export default function Dashboard() {
     // loads to try again if the vaccination status later becomes overdue.
     vacSoundRef.current = true;
   }, [vaccines, loadingVaccines, loadingSummary, summary]);
+
+  // Wait for flock type to be known before choosing which dashboard to render
+  if (flockLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+        </div>
+      </Layout>
+    );
+  }
 
   if (isBroilerFlock) {
     return (

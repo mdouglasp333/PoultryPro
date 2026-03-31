@@ -74,8 +74,8 @@ const PHASE_KEYS: Record<string, string> = {
 export default function Report() {
   const [tab, setTab] = useState<Tab>("daily");
   const { canAdmin } = useAuth();
-  const { activeFlock } = useFlock();
-  const isBroilerFlock = (activeFlock as any)?.birdType === "broiler";
+  const { activeFlock, isLoading: flockLoading } = useFlock();
+  const isBroilerFlock = activeFlock?.birdType === "broiler";
 
   const { data: records } = useGetDailyRecords();
   const { data: expenses } = useGetExpenses();
@@ -85,6 +85,17 @@ export default function Report() {
   const deleteRecord = useDeleteDailyRecord();
   const deleteExpense = useDeleteExpense();
   const queryClient = useQueryClient();
+
+  // Wait for flock type to be known before choosing which report to render
+  if (flockLoading) {
+    return (
+      <Layout>
+        <div className="flex items-center justify-center h-[60vh]">
+          <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+        </div>
+      </Layout>
+    );
+  }
 
   if (isBroilerFlock) {
     return (
