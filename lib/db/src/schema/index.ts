@@ -7,3 +7,4 @@ export * from "./egg-production";
 export * from "./vaccinations";
 export * from "./users";
 export * from "./broiler-daily-records";
+export * from "./broiler-sales";

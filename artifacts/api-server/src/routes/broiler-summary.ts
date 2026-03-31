@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
-import { db, broilerDailyRecordsTable, flocksTable, expensesTable } from "@workspace/db";
+import { db, broilerDailyRecordsTable, flocksTable, expensesTable, broilerSalesTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -16,7 +16,7 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
 
   if (!flock) { res.status(404).json({ error: "Flock not found" }); return; }
 
-  const [records, expenses] = await Promise.all([
+  const [records, expenses, sales] = await Promise.all([
     db
       .select()
       .from(broilerDailyRecordsTable)
@@ -27,18 +27,25 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
       .from(expensesTable)
       .where(eq(expensesTable.flockId, flockId))
       .orderBy(expensesTable.date),
+    db
+      .select()
+      .from(broilerSalesTable)
+      .where(eq(broilerSalesTable.flockId, flockId))
+      .orderBy(broilerSalesTable.date),
   ]);
 
   const birdsStart = flock.numberOfBirds;
-  const latestRecord = records[records.length - 1] ?? null;
-  const birdsAlive = latestRecord?.birdsAlive ?? birdsStart;
 
   const totalDeaths = records.reduce((s, r) => s + (r.deadBirdsToday ?? 0), 0);
+  // Auto-calculate birds alive from start birds minus all deaths — consistent everywhere
+  const birdsAlive = birdsStart - totalDeaths;
+
   const mortalityRate = birdsStart > 0 ? (totalDeaths / birdsStart) * 100 : 0;
 
   const totalFeedKg = records.reduce((s, r) => s + (r.feedConsumedKg ?? 0), 0);
   const totalFeedCostUgx = records.reduce((s, r) => s + (r.feedCostUgx ?? 0), 0);
 
+  const latestRecord = records[records.length - 1] ?? null;
   const latestWeightG = latestRecord?.avgLiveWeightG ?? 0;
 
   // FCR = total feed kg consumed / (birds alive * avg live weight kg)
@@ -48,7 +55,12 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
   const targetWeightG = (flock as any).targetHarvestWeightG ?? 2000;
   const pricePerKgUgx = (flock as any).pricePerKgLiveWeightUgx ?? 7000;
 
+  // Estimated revenue = birds alive × latest weight × flock price
   const estimatedRevenueUgx = birdsAlive * (latestWeightG / 1000) * pricePerKgUgx;
+
+  // Actual revenue = sum of all recorded bird sales
+  const totalActualRevenueUgx = sales.reduce((s, sale) => s + (sale.totalRevenueUgx ?? 0), 0);
+  const hasSales = sales.length > 0;
 
   // Flock age in days
   const startDate = new Date(flock.startDate);
@@ -70,7 +82,10 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
   // Expenses
   const totalOtherExpensesUgx = expenses.reduce((s, e) => s + (e.amountUgx ?? 0), 0);
   const totalCostUgx = totalFeedCostUgx + totalOtherExpensesUgx;
-  const netProfitUgx = estimatedRevenueUgx - totalCostUgx;
+
+  // Net profit: use actual revenue if any sales recorded, else estimated
+  const revenueForProfit = hasSales ? totalActualRevenueUgx : estimatedRevenueUgx;
+  const netProfitUgx = revenueForProfit - totalCostUgx;
 
   // Expense breakdown by category
   const expensesByCategory: Record<string, number> = {};
@@ -88,13 +103,15 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
     totalFeedCostUgx: Math.round(totalFeedCostUgx),
     totalOtherExpensesUgx: Math.round(totalOtherExpensesUgx),
     totalCostUgx: Math.round(totalCostUgx),
+    estimatedRevenueUgx: Math.round(estimatedRevenueUgx),
+    totalActualRevenueUgx: Math.round(totalActualRevenueUgx),
+    hasSales,
     netProfitUgx: Math.round(netProfitUgx),
     latestWeightG: latestWeightG ?? 0,
     targetWeightG,
     weightProgress: targetWeightG > 0 ? Math.min(100, Math.round((latestWeightG / targetWeightG) * 100)) : 0,
     fcr: Math.round(fcr * 100) / 100,
     pricePerKgUgx,
-    estimatedRevenueUgx: Math.round(estimatedRevenueUgx),
     flockAgeDays,
     recordCount: records.length,
     flockName: flock.name,
@@ -108,6 +125,15 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
       notes: e.notes ?? "",
     })),
     expensesByCategory,
+    sales: sales.map(s => ({
+      id: s.id,
+      date: s.date,
+      birdsQty: s.birdsQty,
+      avgWeightKg: s.avgWeightKg,
+      pricePerKgUgx: s.pricePerKgUgx,
+      totalRevenueUgx: s.totalRevenueUgx,
+      notes: s.notes ?? "",
+    })),
   });
 });
 

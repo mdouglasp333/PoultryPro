@@ -21,12 +21,17 @@ interface BroilerSummary {
   mortalityRate: number;
   totalFeedKg: number;
   totalFeedCostUgx: number;
+  totalOtherExpensesUgx: number;
+  totalCostUgx: number;
   latestWeightG: number;
   targetWeightG: number;
   weightProgress: number;
   fcr: number;
   pricePerKgUgx: number;
   estimatedRevenueUgx: number;
+  totalActualRevenueUgx: number;
+  hasSales: boolean;
+  netProfitUgx: number;
   flockAgeDays: number;
   recordCount: number;
   flockName: string;
@@ -244,9 +249,9 @@ export default function BroilerDashboard() {
           icon={Wheat}
         />
         <KPICard
-          label="Est. Harvest Revenue"
-          value={hasRecords ? UGX(data.estimatedRevenueUgx) : "—"}
-          sub={hasRecords ? `At ${UGX(data.pricePerKgUgx)}/kg live weight` : `Price: ${UGX(data.pricePerKgUgx)}/kg`}
+          label={data.hasSales ? "Actual Revenue" : "Est. Harvest Revenue"}
+          value={data.hasSales ? UGX(data.totalActualRevenueUgx) : hasRecords ? UGX(data.estimatedRevenueUgx) : "—"}
+          sub={data.hasSales ? `Actual sales · Net: ${UGX(data.netProfitUgx)}` : hasRecords ? `Estimated at ${UGX(data.pricePerKgUgx)}/kg` : `Price: ${UGX(data.pricePerKgUgx)}/kg`}
           icon={CircleDollarSign}
           accent={hasRecords}
         />
