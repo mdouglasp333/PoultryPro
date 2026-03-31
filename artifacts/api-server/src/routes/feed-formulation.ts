@@ -44,7 +44,7 @@ export const FORMULA_PRESETS: Record<string, FormulaPreset> = {
     ingredients: [
       { name: 'Galdus Layer',     preStarter:84, starter:0,  grower:0,  developer:0,   preLayer:0,   prePeak:0,   layer1:0,   layer2:0   },
       { name: 'KBC 30/35',        preStarter:0,  starter:50, grower:50, developer:0,   preLayer:0,   prePeak:0,   layer1:0,   layer2:0   },
-      { name: 'KLC 10',           preStarter:0,  starter:0,  grower:0,  developer:50,  preLayer:50,  prePeak:50,  layer1:50,  layer2:50  },
+      { name: 'KLC 10',           defaultPricePerKgUgx:4100, preStarter:0,  starter:0,  grower:0,  developer:50,  preLayer:50,  prePeak:50,  layer1:50,  layer2:50  },
       { name: 'Broken Maize',     preStarter:0,  starter:76, grower:87, developer:290, preLayer:225, prePeak:225, layer1:160, layer2:150 },
       { name: 'Maize Bran',       preStarter:0,  starter:17, grower:30, developer:130, preLayer:125, prePeak:110, layer1:140, layer2:145 },
       { name: 'Soya Cake',        preStarter:0,  starter:0,  grower:0,  developer:20,  preLayer:30,  prePeak:30,  layer1:50,  layer2:50  },
@@ -57,7 +57,7 @@ export const FORMULA_PRESETS: Record<string, FormulaPreset> = {
     ingredients: [
       { name: 'Galdus Layer',     preStarter:84, starter:0,  grower:0,  developer:0,   preLayer:0,   prePeak:0,   layer1:0,   layer2:0   },
       { name: 'KBC 30/35',        preStarter:0,  starter:50, grower:50, developer:0,   preLayer:0,   prePeak:0,   layer1:0,   layer2:0   },
-      { name: 'KLC 20',           preStarter:0,  starter:0,  grower:0,  developer:50,  preLayer:50,  prePeak:50,  layer1:50,  layer2:50  },
+      { name: 'KLC 20',           defaultPricePerKgUgx:3900, preStarter:0,  starter:0,  grower:0,  developer:50,  preLayer:50,  prePeak:50,  layer1:50,  layer2:50  },
       { name: 'Broken Maize',     preStarter:0,  starter:76, grower:87, developer:138, preLayer:100, prePeak:103, layer1:98,  layer2:98  },
       { name: 'Maize Bran',       preStarter:0,  starter:17, grower:30, developer:57,  preLayer:87,  prePeak:75,  layer1:75,  layer2:72  },
       { name: 'Limestone/Shells', preStarter:0,  starter:0,  grower:0,  developer:5,   preLayer:13,  prePeak:22,  layer1:27,  layer2:30  },
@@ -147,7 +147,7 @@ router.put("/feed-formulation/preset", requireRole("admin", "manager"), async (r
       .values({
         flockId,
         name: ing.name,
-        pricePerKgUgx: priceMap.get(ing.name) ?? 0,
+        pricePerKgUgx: priceMap.get(ing.name) ?? ing.defaultPricePerKgUgx ?? 0,
         preStarter: ing.preStarter,
         starter: ing.starter,
         grower: ing.grower,
