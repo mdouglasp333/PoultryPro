@@ -6,7 +6,7 @@ import {
 } from "recharts";
 import {
   Scale, Wheat, Skull, TrendingUp, CircleDollarSign,
-  Target, Syringe, CheckCircle2, Drumstick, AlertTriangle, Clock, X,
+  Target, Syringe, CheckCircle2, Circle, Drumstick, AlertTriangle, Clock, BellOff,
   LayoutDashboard, Calendar,
 } from "lucide-react";
 
@@ -615,126 +615,147 @@ export default function BroilerDashboard() {
         </p>
       </div>
 
-      {/* ── Vaccination Schedule (live, interactive) ── */}
+      {/* ── Vaccination Schedule ── */}
       {(() => {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        const overdue = vaccinations.filter(v => !v.done && new Date(v.dueDate) < today);
+        const missed = vaccinations.filter(v => {
+          if (v.done) return false;
+          const d = new Date(v.dueDate); d.setHours(0, 0, 0, 0);
+          return d < today;
+        });
         const dueSoon = vaccinations.filter(v => {
           if (v.done) return false;
-          const d = new Date(v.dueDate);
-          const diff = (d.getTime() - today.getTime()) / 86400000;
-          return diff >= 0 && diff <= 3;
+          const d = new Date(v.dueDate); d.setHours(0, 0, 0, 0);
+          const diff = Math.ceil((d.getTime() - today.getTime()) / 86400000);
+          return diff >= 0 && diff <= 7;
         });
 
         return (
-          <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <Syringe className="w-4 h-4 text-blue-500" />
-                <div>
-                  <h2 className="font-display font-bold text-foreground">Vaccination Schedule</h2>
-                  <p className="text-xs text-muted-foreground mt-0.5">Tap the checkbox to mark each vaccination as done or pending</p>
-                </div>
+          <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+            {/* Header */}
+            <div className="p-6 border-b border-border bg-muted/20 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Syringe className="text-primary w-5 h-5" />
+                <h3 className="font-display font-bold text-lg">Vaccination Calendar</h3>
               </div>
-              <div className="text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {vaccinations.filter(v => v.done).length}/{vaccinations.length} done
-              </div>
+              </span>
             </div>
 
             {/* Reminder banners */}
-            {overdue.length > 0 && (
-              <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-200 mb-4">
-                <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-semibold text-red-700">
-                    {overdue.length} vaccination{overdue.length > 1 ? "s" : ""} overdue!
-                  </p>
-                  <p className="text-xs text-red-600 mt-0.5">
-                    {overdue.map(v => v.vaccine.split("(")[0].trim()).join(" · ")}
-                  </p>
-                </div>
-              </div>
-            )}
-            {dueSoon.length > 0 && overdue.length === 0 && (
-              <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 mb-4">
-                <Clock className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
-                <p className="text-sm font-semibold text-amber-700">
-                  Upcoming: {dueSoon.map(v => `${v.ageLabel} — ${v.vaccine.split("(")[0].trim()}`).join("; ")}
-                </p>
-              </div>
-            )}
-
-            {vaccinations.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">Loading vaccination schedule…</p>
-            ) : (
-              <div className="space-y-2">
-                {vaccinations.map((v) => {
-                  const dueD = new Date(v.dueDate);
-                  const diffDays = Math.round((dueD.getTime() - today.getTime()) / 86400000);
-                  const isOverdue = !v.done && dueD < today;
-                  const isDueSoon = !v.done && diffDays >= 0 && diffDays <= 3;
-                  const isToggling = togglingId === v.id;
-
-                  return (
-                    <div
-                      key={v.id}
-                      className={`flex items-start gap-3 p-3 rounded-xl border transition-colors ${
-                        v.done
-                          ? "bg-emerald-50/60 border-emerald-100"
-                          : isOverdue
-                            ? "bg-red-50 border-red-200"
-                            : isDueSoon
-                              ? "bg-amber-50 border-amber-200"
-                              : "bg-card border-border/50"
-                      }`}
-                    >
-                      {/* Toggle button */}
-                      <button
-                        onClick={() => toggleVaccination(v)}
-                        disabled={isToggling}
-                        className={`mt-0.5 w-5 h-5 rounded flex items-center justify-center flex-shrink-0 border-2 transition-all ${
-                          v.done
-                            ? "bg-emerald-500 border-emerald-500 text-white"
-                            : isOverdue
-                              ? "border-red-400 hover:border-red-500"
-                              : "border-border hover:border-blue-400"
-                        } ${isToggling ? "opacity-50" : ""}`}
-                        title={v.done ? "Mark as pending" : "Mark as done"}
-                      >
-                        {v.done && <CheckCircle2 className="w-3 h-3" />}
-                      </button>
-
-                      <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 mb-0.5">
-                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                            isOverdue ? "bg-red-100 text-red-700" :
-                            isDueSoon ? "bg-amber-100 text-amber-700" :
-                            v.done ? "bg-emerald-100 text-emerald-700" :
-                            "bg-muted text-muted-foreground"
-                          }`}>
-                            {v.ageLabel}
-                          </span>
-                          {isOverdue && <span className="text-xs font-bold text-red-600 flex items-center gap-1"><X className="w-3 h-3" />Overdue by {Math.abs(diffDays)}d</span>}
-                          {isDueSoon && !isOverdue && <span className="text-xs font-bold text-amber-600 flex items-center gap-1"><Clock className="w-3 h-3" />{diffDays === 0 ? "Due today!" : `Due in ${diffDays}d`}</span>}
-                          {v.done && <span className="text-xs text-emerald-600 font-semibold">✓ Done</span>}
-                        </div>
-                        <p className={`text-sm font-semibold leading-tight ${v.done ? "text-emerald-800 line-through opacity-70" : "text-foreground"}`}>
-                          {v.vaccine}
-                        </p>
-                        <div className="flex flex-wrap gap-3 mt-1 text-xs text-muted-foreground">
-                          <span>📅 {new Date(v.dueDate).toLocaleDateString("en-UG", { day: "numeric", month: "short", year: "numeric" })}</span>
-                          <span>💉 {v.method}</span>
-                        </div>
-                        {v.notes && (
-                          <p className="text-xs text-muted-foreground mt-1 italic leading-snug">{v.notes}</p>
-                        )}
-                      </div>
+            {(missed.length > 0 || dueSoon.length > 0) && (
+              <div className="px-6 py-4 flex flex-col gap-2">
+                {missed.length > 0 && (
+                  <div className="flex items-center gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+                    <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-red-700">
+                        {missed.length} missed vaccination{missed.length > 1 ? "s" : ""}
+                      </p>
+                      <p className="text-xs text-red-600 mt-0.5">
+                        {missed.map(v => v.vaccine).join(" · ")}
+                      </p>
                     </div>
-                  );
-                })}
+                  </div>
+                )}
+                {dueSoon.length > 0 && (
+                  <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                    <Clock className="w-5 h-5 text-amber-500 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold text-amber-700">
+                        {dueSoon.length} vaccination{dueSoon.length > 1 ? "s" : ""} due within 7 days
+                      </p>
+                      <p className="text-xs text-amber-600 mt-0.5">
+                        {dueSoon.map(v => {
+                          const d = new Date(v.dueDate); d.setHours(0, 0, 0, 0);
+                          const diff = Math.ceil((d.getTime() - today.getTime()) / 86400000);
+                          return `${v.vaccine} (${diff === 0 ? "today" : `in ${diff}d`})`;
+                        }).join(" · ")}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
+
+            {/* Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-muted/40 text-muted-foreground">
+                    <th className="px-6 py-3 text-left font-medium">Age Label</th>
+                    <th className="px-6 py-3 text-left font-medium">Due Date</th>
+                    <th className="px-6 py-3 text-left font-medium">Vaccine</th>
+                    <th className="px-6 py-3 text-left font-medium">Method</th>
+                    <th className="px-6 py-3 text-center font-medium">Alert</th>
+                    <th className="px-6 py-3 text-center font-medium">Done</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/50">
+                  {vaccinations.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-6 py-8 text-center text-muted-foreground">
+                        No schedule found.
+                      </td>
+                    </tr>
+                  ) : vaccinations.map(v => {
+                    const due = new Date(v.dueDate); due.setHours(0, 0, 0, 0);
+                    const daysUntil = Math.ceil((due.getTime() - today.getTime()) / 86400000);
+                    const isMissed  = !v.done && daysUntil < 0;
+                    const isDueSoon = !v.done && daysUntil >= 0 && daysUntil <= 7;
+                    const isToggling = togglingId === v.id;
+                    const rowClass = isMissed
+                      ? "bg-red-50/60 hover:bg-red-50 transition-colors"
+                      : isDueSoon
+                      ? "bg-amber-50/60 hover:bg-amber-50 transition-colors"
+                      : "hover:bg-muted/10 transition-colors";
+
+                    return (
+                      <tr key={v.id} className={rowClass}>
+                        <td className="px-6 py-4 font-medium">{v.ageLabel}</td>
+                        <td className="px-6 py-4">
+                          {format(new Date(v.dueDate), "MMM dd, yyyy")}
+                        </td>
+                        <td className="px-6 py-4 max-w-xs truncate" title={v.vaccine}>{v.vaccine}</td>
+                        <td className="px-6 py-4 text-muted-foreground">{v.method}</td>
+                        <td className="px-6 py-4 text-center">
+                          {v.done ? (
+                            <span className="text-xs text-green-600 font-medium">✓ Done</span>
+                          ) : isMissed ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600 bg-red-100 px-2 py-0.5 rounded-full">
+                              <BellOff className="w-3 h-3" /> MISSED
+                            </span>
+                          ) : isDueSoon ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                              <Clock className="w-3 h-3" />
+                              {daysUntil === 0 ? "TODAY" : `IN ${daysUntil}D`}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-center">
+                          <button
+                            onClick={() => toggleVaccination(v)}
+                            disabled={isToggling}
+                            title={v.done ? "Mark as pending" : "Mark as done"}
+                            className={`inline-flex items-center justify-center p-1 rounded-full transition-transform ${isToggling ? "opacity-50" : "active:scale-95"}`}
+                          >
+                            {v.done ? (
+                              <CheckCircle2 className="w-6 h-6 text-green-500" />
+                            ) : (
+                              <Circle className="w-6 h-6 text-muted-foreground/40 hover:text-primary" />
+                            )}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         );
       })()}
