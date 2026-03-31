@@ -3,6 +3,36 @@ import type { UseMutationOptions, UseQueryOptions } from "@tanstack/react-query"
 import { customFetch } from "./custom-fetch";
 import type { ActiveFlock, FlockSummary, CreateFlockInput } from "./generated/api.schemas";
 
+// ── Apply feed formula preset ────────────────────────────────────────────────
+
+export interface ApplyPresetResult {
+  preset: string;
+  label: string;
+  ingredients: unknown[];
+}
+
+export const applyFeedFormulaPreset = (preset: string) =>
+  customFetch<ApplyPresetResult>("/api/feed-formulation/preset", {
+    method: "PUT",
+    body: JSON.stringify({ preset }),
+  });
+
+export function useApplyFeedFormulaPreset(
+  options?: UseMutationOptions<ApplyPresetResult, Error, string>
+) {
+  const queryClient = useQueryClient();
+  return useMutation<ApplyPresetResult, Error, string>({
+    mutationFn: applyFeedFormulaPreset,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/feed-formulation"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/flock"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
 // ── Active flock ──────────────────────────────────────────────────────────────
 
 export const getActiveFlockQueryKey = () => ["/api/active-flock"] as const;

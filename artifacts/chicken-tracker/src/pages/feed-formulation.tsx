@@ -3,13 +3,21 @@ import {
   useUpdateFeedFormulation,
   useGetFlock,
   useGetSummary,
+  useApplyFeedFormulaPreset,
   FeedIngredient
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Save, AlertCircle, FlaskConical, Bird } from "lucide-react";
+import { Save, AlertCircle, FlaskConical, Bird, ChevronDown, Check } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+
+// ── Preset labels (mirrors backend FORMULA_PRESETS) ──────────────────────────
+const PRESETS: Record<string, { label: string; description: string; color: string }> = {
+  klc5:  { label: 'Koudijs KLC5%',  description: 'KLC 5 concentrate · variable batch sizes',   color: '#2d6a4f' },
+  klc10: { label: 'Koudijs KLC10%', description: 'KLC 10 concentrate · 500 g/bird/day batches', color: '#1d4ed8' },
+  klc20: { label: 'Koudijs KLC20%', description: 'KLC 20 concentrate · 250 g/bird/day batches', color: '#7c3aed' },
+};
 
 // ── Feed intake per bird per day (kg) indexed by DISPLAY week number ─────────
 // Display week w = backend ageWeek w-1 (for w≥2). Rates sourced from Excel.
@@ -140,14 +148,36 @@ export default function FeedFormulationPage() {
   const { data: flock }                  = useGetFlock();
   const { data: summary }                = useGetSummary();
   const updateMutation                   = useUpdateFeedFormulation();
+  const applyPresetMutation              = useApplyFeedFormulaPreset();
   const queryClient                      = useQueryClient();
   const { user }                         = useAuth();
   const isUser = user?.role === "user";
 
   const [ingredients, setIngredients] = useState<FeedIngredient[]>([]);
   const [hoveredIng, setHoveredIng]   = useState<number | null>(null);
+  const [presetOpen, setPresetOpen]   = useState(false);
+  const [confirmPreset, setConfirmPreset] = useState<string | null>(null);
   const onIngEnter = useCallback((i: number) => setHoveredIng(i), []);
   const onIngLeave = useCallback(() => setHoveredIng(null), []);
+
+  const activePreset = flock?.feedFormulaPreset ?? 'klc5';
+
+  const handleApplyPreset = (presetKey: string) => {
+    setPresetOpen(false);
+    setConfirmPreset(presetKey);
+  };
+
+  const confirmApplyPreset = () => {
+    if (!confirmPreset) return;
+    applyPresetMutation.mutate(confirmPreset, {
+      onSuccess: () => {
+        setConfirmPreset(null);
+        queryClient.invalidateQueries({ queryKey: ["/api/feed-formulation"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+      },
+      onError: () => alert("Failed to apply preset. Please try again."),
+    });
+  };
 
   useEffect(() => {
     if (formulation?.ingredients) setIngredients(formulation.ingredients);
@@ -222,28 +252,110 @@ export default function FeedFormulationPage() {
 
   return (
     <Layout>
+      {/* ── Preset confirmation dialog ────────────────────────────────────── */}
+      {confirmPreset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-card rounded-2xl shadow-2xl border border-border max-w-md w-full p-6">
+            <h3 className="text-lg font-bold font-display mb-2">Switch Formula?</h3>
+            <p className="text-sm text-muted-foreground mb-1">
+              You are switching to <strong>{PRESETS[confirmPreset]?.label}</strong>.
+            </p>
+            <p className="text-sm text-muted-foreground mb-5">
+              This will replace the ingredient list with the preset. Your ingredient <strong>prices</strong> will be preserved where ingredient names match, and new ingredients will start at UGX 0. Past daily records are not affected.
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button
+                onClick={() => setConfirmPreset(null)}
+                className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmApplyPreset}
+                disabled={applyPresetMutation.isPending}
+                style={{ background: PRESETS[confirmPreset]?.color ?? '#2d6a4f' }}
+                className="px-5 py-2 rounded-xl text-white text-sm font-bold shadow-md disabled:opacity-50 transition-opacity"
+              >
+                {applyPresetMutation.isPending ? "Applying…" : "Yes, Switch Formula"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ── Page header ───────────────────────────────────────────────────── */}
-      <div className="flex justify-between items-end mb-8">
+      <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
         <div>
           <h1 className="text-3xl font-display font-bold text-foreground">Feed Formulation</h1>
           <p className="text-muted-foreground mt-1">Define ingredient mixtures for each growth phase (kg per mix).</p>
         </div>
-        {!isUser && (
-          <button 
-            onClick={handleSave}
-            disabled={updateMutation.isPending}
-            className="flex items-center gap-2 px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50"
-          >
-            <Save className="w-5 h-5" />
-            {updateMutation.isPending ? "Saving..." : "Save Formulation"}
-          </button>
-        )}
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* ── Formula preset dropdown ── */}
+          {!isUser && (
+            <div className="relative">
+              <button
+                onClick={() => setPresetOpen(o => !o)}
+                className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border rounded-xl text-sm font-semibold hover:bg-muted transition-colors shadow-sm min-w-[200px]"
+              >
+                <span
+                  className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                  style={{ background: PRESETS[activePreset]?.color ?? '#2d6a4f' }}
+                />
+                <span className="flex-1 text-left">
+                  {PRESETS[activePreset]?.label ?? 'Custom Formula'}
+                </span>
+                <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${presetOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {presetOpen && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setPresetOpen(false)} />
+                  <div className="absolute right-0 top-full mt-2 z-40 bg-card border border-border rounded-xl shadow-xl overflow-hidden min-w-[280px]">
+                    <div className="px-4 py-2.5 border-b border-border text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                      Choose Feed Formula
+                    </div>
+                    {Object.entries(PRESETS).map(([key, preset]) => (
+                      <button
+                        key={key}
+                        onClick={() => key === activePreset ? setPresetOpen(false) : handleApplyPreset(key)}
+                        className="w-full flex items-start gap-3 px-4 py-3 hover:bg-muted/60 transition-colors text-left"
+                      >
+                        <span
+                          className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-1"
+                          style={{ background: preset.color }}
+                        />
+                        <div className="flex-1">
+                          <div className="font-semibold text-sm text-foreground">{preset.label}</div>
+                          <div className="text-xs text-muted-foreground mt-0.5">{preset.description}</div>
+                        </div>
+                        {key === activePreset && (
+                          <Check className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: preset.color }} />
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {!isUser && (
+            <button 
+              onClick={handleSave}
+              disabled={updateMutation.isPending}
+              className="flex items-center gap-2 px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50"
+            >
+              <Save className="w-5 h-5" />
+              {updateMutation.isPending ? "Saving..." : "Save Formulation"}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="bg-amber-500/10 border border-amber-500/20 text-amber-800 rounded-xl p-4 mb-6 flex items-start gap-3">
         <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
         <p className="text-sm">
-          <strong>Note:</strong> Changes to ingredient prices or mixture ratios will immediately recalculate projected feed costs across the entire dashboard based on your current flock size.
+          <strong>Active formula:</strong> {PRESETS[activePreset]?.label ?? 'Custom'}. Switching formulas updates ingredient ratios instantly — past daily records are unaffected. Prices are preserved for shared ingredient names.
         </p>
       </div>
 

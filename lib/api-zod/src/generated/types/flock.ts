@@ -19,4 +19,5 @@ export interface Flock {
   feeders?: number;
   drinkers?: number;
   nestBoxes?: number;
+  feedFormulaPreset?: string;
 }

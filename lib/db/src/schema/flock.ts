@@ -17,6 +17,7 @@ export const flocksTable = pgTable("flocks", {
   feeders: integer("feeders").default(5),
   drinkers: integer("drinkers").default(3),
   nestBoxes: integer("nest_boxes").default(41),
+  feedFormulaPreset: text("feed_formula_preset").default("klc5"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

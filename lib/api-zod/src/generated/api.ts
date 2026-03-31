@@ -30,6 +30,7 @@ export const GetFlockResponse = zod.object({
   feeders: zod.number().optional(),
   drinkers: zod.number().optional(),
   nestBoxes: zod.number().optional(),
+  feedFormulaPreset: zod.string().optional(),
 });
 
 /**
@@ -62,6 +63,7 @@ export const UpdateFlockResponse = zod.object({
   feeders: zod.number().optional(),
   drinkers: zod.number().optional(),
   nestBoxes: zod.number().optional(),
+  feedFormulaPreset: zod.string().optional(),
 });
 
 /**
