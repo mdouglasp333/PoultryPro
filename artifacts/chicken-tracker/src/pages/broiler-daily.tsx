@@ -108,6 +108,12 @@ export default function BroilerDailyPage() {
   const startBirds = activeFlock?.numberOfBirds ?? 0;
   const targetWeightG = activeFlock?.targetHarvestWeightG ?? 2000;
 
+  // Previous day's birds alive (most recent record before selectedDate)
+  const prevBirdsAlive = useMemo(() => {
+    const prevRecord = [...records].filter(r => r.date < selectedDate).at(-1);
+    return prevRecord?.birdsAlive ?? startBirds;
+  }, [records, selectedDate, startBirds]);
+
   const cycleDay = activeFlock ? dayOfCycle(activeFlock.startDate, selectedDate) : 1;
   const phase = broilerPhase(cycleDay);
 
@@ -196,22 +202,36 @@ export default function BroilerDailyPage() {
         <h2 className="font-display font-bold text-lg mb-5 text-foreground">Today's Entry</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
           <div>
-            <label className="block text-sm font-semibold text-foreground mb-1.5">Birds Alive</label>
+            <label className="block text-sm font-semibold text-foreground mb-1.5">
+              Birds Alive
+              <span className="text-xs text-muted-foreground font-normal ml-1.5">— auto-updated from deaths</span>
+            </label>
             <input
               type="number"
               value={birdsAlive}
               onChange={e => setBirdsAlive(e.target.value)}
               disabled={isUser}
-              placeholder={String(startBirds)}
+              placeholder={String(prevBirdsAlive)}
               className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-sm disabled:bg-muted/50"
             />
+            {!isUser && !currentRecord && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Prev. day: <span className="font-semibold">{prevBirdsAlive}</span> birds — updates automatically when deaths change
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-semibold text-foreground mb-1.5">Deaths Today</label>
             <input
               type="number"
               value={deadToday}
-              onChange={e => setDeadToday(e.target.value)}
+              onChange={e => {
+                const deaths = e.target.value;
+                setDeadToday(deaths);
+                const d = parseInt(deaths) || 0;
+                const newAlive = Math.max(0, prevBirdsAlive - d);
+                setBirdsAlive(String(newAlive));
+              }}
               disabled={isUser}
               placeholder="0"
               className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-sm disabled:bg-muted/50"

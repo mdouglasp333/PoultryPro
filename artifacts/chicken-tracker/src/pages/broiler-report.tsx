@@ -6,7 +6,7 @@ import {
 } from "recharts";
 import {
   Drumstick, Scale, Wheat, Skull, TrendingUp, CircleDollarSign,
-  BarChart3, FileDown, Calendar, Target,
+  BarChart3, FileDown, Calendar, Target, Receipt,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
@@ -23,6 +23,9 @@ interface BroilerSummary {
   mortalityRate: number;
   totalFeedKg: number;
   totalFeedCostUgx: number;
+  totalOtherExpensesUgx: number;
+  totalCostUgx: number;
+  netProfitUgx: number;
   latestWeightG: number;
   targetWeightG: number;
   weightProgress: number;
@@ -41,9 +44,17 @@ interface BroilerSummary {
     deaths: number;
     feedCostUgx: number;
   }>;
+  expenses: Array<{
+    id: number;
+    date: string;
+    category: string;
+    amountUgx: number;
+    notes: string;
+  }>;
+  expensesByCategory: Record<string, number>;
 }
 
-type Tab = "overview" | "records" | "financial";
+type Tab = "overview" | "records" | "financial" | "expenses";
 
 function StatCard({ label, value, sub, icon: Icon, orange = false }: {
   label: string; value: string; sub?: string; icon: React.ElementType; orange?: boolean;
@@ -106,6 +117,12 @@ export default function BroilerReport() {
   }
 
   const hasRecords = data.recordCount > 0;
+  // Defensive defaults for new fields (backward compat with cached API responses)
+  const expenses = data.expenses ?? [];
+  const expensesByCategory = data.expensesByCategory ?? {};
+  const totalOtherExpensesUgx = data.totalOtherExpensesUgx ?? 0;
+  const totalCostUgx = data.totalCostUgx ?? data.totalFeedCostUgx;
+  const netProfitUgx = data.netProfitUgx ?? (data.estimatedRevenueUgx - data.totalFeedCostUgx);
 
   const chartData = data.weightHistory.map(r => ({
     date: format(parseISO(r.date), "d MMM"),
@@ -130,12 +147,15 @@ export default function BroilerReport() {
       ["Mortality Rate (%)", data.mortalityRate.toFixed(2)],
       ["Total Feed (kg)", data.totalFeedKg.toFixed(2)],
       ["Total Feed Cost (UGX)", data.totalFeedCostUgx],
+      ["Other Expenses (UGX)", totalOtherExpensesUgx],
+      ["Total Cost (UGX)", totalCostUgx],
       ["Latest Avg Weight (g)", data.latestWeightG],
       ["Target Weight (g)", data.targetWeightG],
       ["Weight Progress (%)", data.weightProgress],
       ["FCR", data.fcr.toFixed(2)],
       ["Price per kg (UGX)", data.pricePerKgUgx],
       ["Estimated Revenue (UGX)", data.estimatedRevenueUgx],
+      ["Net Profit/Loss (UGX)", netProfitUgx],
     ];
     const summarySheet = XLSX.utils.aoa_to_sheet(summaryRows);
     XLSX.utils.book_append_sheet(wb, summarySheet, "Summary");
@@ -149,6 +169,15 @@ export default function BroilerReport() {
     const recordSheet = XLSX.utils.aoa_to_sheet(recordRows);
     XLSX.utils.book_append_sheet(wb, recordSheet, "Daily Records");
 
+    if (expenses.length > 0) {
+      const expenseRows = [
+        ["Date", "Category", "Amount (UGX)", "Notes"],
+        ...expenses.map(e => [e.date, e.category, e.amountUgx, e.notes]),
+      ];
+      const expenseSheet = XLSX.utils.aoa_to_sheet(expenseRows);
+      XLSX.utils.book_append_sheet(wb, expenseSheet, "Expenses");
+    }
+
     XLSX.writeFile(wb, `Broiler_Report_${data.flockName}_${format(new Date(), "yyyy-MM-dd")}.xlsx`);
   };
 
@@ -156,6 +185,7 @@ export default function BroilerReport() {
     { key: "overview", label: "Overview", icon: BarChart3 },
     { key: "records", label: "Records", icon: Calendar },
     { key: "financial", label: "Financial", icon: CircleDollarSign },
+    { key: "expenses", label: "Expenses", icon: Receipt },
   ];
 
   return (
@@ -325,52 +355,67 @@ export default function BroilerReport() {
       {/* ── FINANCIAL TAB ── */}
       {tab === "financial" && (
         <div className="space-y-5">
-          {/* Revenue projection */}
-          <div className="bg-card rounded-2xl border border-orange-200 p-6 shadow-sm">
-            <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
-              <CircleDollarSign className="w-5 h-5 text-orange-500" />
-              Harvest Revenue Projection
-            </h3>
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              <div className="bg-orange-50 rounded-xl p-4">
-                <p className="text-xs text-muted-foreground mb-1">Birds Alive</p>
-                <p className="text-2xl font-display font-bold text-orange-700">{data.birdsAlive.toLocaleString()}</p>
-              </div>
-              <div className="bg-orange-50 rounded-xl p-4">
-                <p className="text-xs text-muted-foreground mb-1">Avg Live Weight</p>
-                <p className="text-2xl font-display font-bold text-orange-700">
-                  {data.latestWeightG ? `${(data.latestWeightG / 1000).toFixed(2)} kg` : "—"}
-                </p>
-              </div>
-              <div className="bg-orange-50 rounded-xl p-4">
-                <p className="text-xs text-muted-foreground mb-1">Price per kg (live)</p>
-                <p className="text-2xl font-display font-bold text-orange-700">{UGX(data.pricePerKgUgx)}</p>
-              </div>
-              <div className="bg-orange-100 rounded-xl p-4 border border-orange-300">
-                <p className="text-xs text-muted-foreground mb-1">Est. Gross Revenue</p>
-                <p className="text-2xl font-display font-bold text-orange-700">{hasRecords ? UGX(data.estimatedRevenueUgx) : "—"}</p>
-              </div>
+          {/* Net Profit / Loss banner */}
+          <div className={`rounded-2xl border p-6 shadow-sm ${netProfitUgx >= 0 ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
+            <div className="flex items-center gap-2 mb-2">
+              <TrendingUp className={`w-5 h-5 ${netProfitUgx >= 0 ? "text-emerald-600" : "text-red-600"}`} />
+              <h3 className="font-display font-bold text-foreground">Net Profit / Loss</h3>
             </div>
-            {hasRecords && (
-              <p className="text-xs text-muted-foreground">
-                = {data.birdsAlive.toLocaleString()} birds × {(data.latestWeightG / 1000).toFixed(2)} kg × {UGX(data.pricePerKgUgx)}/kg
-              </p>
-            )}
+            <p className={`text-3xl font-display font-bold mb-1 ${netProfitUgx >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+              {netProfitUgx >= 0 ? "+" : ""}{UGX(netProfitUgx)}
+            </p>
+            <p className="text-xs text-muted-foreground">Revenue minus all costs (feed + other expenses)</p>
           </div>
 
-          {/* Cost breakdown */}
+          {/* Full P&L */}
+          <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+            <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
+              <CircleDollarSign className="w-5 h-5 text-primary" />
+              Profit & Loss Statement
+            </h3>
+            <div className="space-y-2">
+              <div className="flex justify-between py-2.5 border-b border-border/50">
+                <span className="text-sm text-muted-foreground">Estimated Gross Revenue</span>
+                <span className="font-semibold text-emerald-600">{hasRecords ? UGX(data.estimatedRevenueUgx) : "—"}</span>
+              </div>
+              {hasRecords && (
+                <p className="text-xs text-muted-foreground pb-2 border-b border-border/50 italic">
+                  = {data.birdsAlive.toLocaleString()} birds × {(data.latestWeightG / 1000).toFixed(2)} kg × {UGX(data.pricePerKgUgx)}/kg
+                </p>
+              )}
+              <div className="flex justify-between py-2.5 border-b border-border/50">
+                <span className="text-sm text-muted-foreground">Feed Cost</span>
+                <span className="font-semibold text-red-600">— {UGX(data.totalFeedCostUgx)}</span>
+              </div>
+              <div className="flex justify-between py-2.5 border-b border-border/50">
+                <span className="text-sm text-muted-foreground">Other Expenses ({expenses.length} entries)</span>
+                <span className="font-semibold text-red-600">— {UGX(totalOtherExpensesUgx)}</span>
+              </div>
+              <div className="flex justify-between py-2.5 border-b border-border/50">
+                <span className="text-sm font-semibold text-foreground">Total Costs</span>
+                <span className="font-bold text-foreground">{UGX(totalCostUgx)}</span>
+              </div>
+              <div className={`flex justify-between py-3 px-4 rounded-xl ${netProfitUgx >= 0 ? "bg-emerald-50" : "bg-red-50"}`}>
+                <span className="font-bold text-foreground">Net Profit / Loss</span>
+                <span className={`font-display font-bold text-lg ${netProfitUgx >= 0 ? "text-emerald-700" : "text-red-700"}`}>
+                  {netProfitUgx >= 0 ? "+" : ""}{UGX(netProfitUgx)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Cost analysis */}
           <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
             <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
               <Wheat className="w-5 h-5 text-primary" />
-              Cost Breakdown
+              Cost Analysis
             </h3>
             <div className="space-y-3">
               {[
-                { label: "Total Feed Cost", value: data.totalFeedCostUgx, pct: null },
-                { label: "Feed per Bird", value: data.birdsStart > 0 ? data.totalFeedCostUgx / data.birdsStart : 0, pct: null },
-                { label: "Feed per kg Produced", value: hasRecords && data.latestWeightG > 0
-                    ? data.totalFeedCostUgx / (data.birdsAlive * (data.latestWeightG / 1000))
-                    : 0, pct: null },
+                { label: "Total Feed Cost", value: data.totalFeedCostUgx },
+                { label: "Feed Cost per Bird", value: data.birdsStart > 0 ? data.totalFeedCostUgx / data.birdsStart : 0 },
+                { label: "Feed Cost per kg Produced", value: hasRecords && data.latestWeightG > 0 ? data.totalFeedCostUgx / (data.birdsAlive * (data.latestWeightG / 1000)) : 0 },
+                { label: "Total Cost per Bird (all expenses)", value: data.birdsStart > 0 ? totalCostUgx / data.birdsStart : 0 },
               ].map(row => (
                 <div key={row.label} className="flex items-center justify-between py-2 border-b border-border/50 last:border-0">
                   <span className="text-sm text-muted-foreground">{row.label}</span>
@@ -380,38 +425,31 @@ export default function BroilerReport() {
             </div>
           </div>
 
-          {/* Profitability */}
-          {hasRecords && (
+          {/* Expenses by category */}
+          {Object.keys(expensesByCategory).length > 0 && (
             <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
               <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-primary" />
-                Profitability (Feed Costs Only)
+                <Receipt className="w-5 h-5 text-primary" />
+                Other Expenses by Category
               </h3>
-              {(() => {
-                const profit = data.estimatedRevenueUgx - data.totalFeedCostUgx;
-                const isProfit = profit >= 0;
-                return (
-                  <div className="space-y-3">
-                    <div className="flex justify-between py-2 border-b border-border/50">
-                      <span className="text-sm text-muted-foreground">Est. Gross Revenue</span>
-                      <span className="font-semibold text-emerald-600">{UGX(data.estimatedRevenueUgx)}</span>
-                    </div>
-                    <div className="flex justify-between py-2 border-b border-border/50">
-                      <span className="text-sm text-muted-foreground">Total Feed Cost</span>
-                      <span className="font-semibold text-destructive">— {UGX(data.totalFeedCostUgx)}</span>
-                    </div>
-                    <div className={`flex justify-between py-3 px-4 rounded-xl ${isProfit ? "bg-emerald-50" : "bg-destructive/10"}`}>
-                      <span className="font-bold text-foreground">Net (before other expenses)</span>
-                      <span className={`font-display font-bold text-lg ${isProfit ? "text-emerald-700" : "text-destructive"}`}>
-                        {isProfit ? "+" : ""}{UGX(profit)}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      Note: Excludes other farm expenses (vaccines, utilities, labour, etc.). Add these in the Expenses module for a complete picture.
-                    </p>
-                  </div>
-                );
-              })()}
+              <div className="space-y-3">
+                {Object.entries(expensesByCategory)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([cat, amt]) => {
+                    const pct = totalOtherExpensesUgx > 0 ? (amt / totalOtherExpensesUgx) * 100 : 0;
+                    return (
+                      <div key={cat}>
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="font-medium text-foreground">{cat}</span>
+                          <span className="font-semibold">{UGX(amt)} <span className="text-muted-foreground font-normal">({pct.toFixed(0)}%)</span></span>
+                        </div>
+                        <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                          <div className="h-full bg-orange-400 rounded-full" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
             </div>
           )}
 
@@ -431,6 +469,96 @@ export default function BroilerReport() {
               </ResponsiveContainer>
             </div>
           )}
+        </div>
+      )}
+
+      {/* ── EXPENSES TAB ── */}
+      {tab === "expenses" && (
+        <div className="space-y-6">
+          {/* Totals row */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <StatCard label="Other Expenses" value={UGX(totalOtherExpensesUgx)} icon={Receipt} />
+            <StatCard label="Feed Cost" value={UGX(data.totalFeedCostUgx)} icon={Wheat} />
+            <StatCard label="Total Cost" value={UGX(totalCostUgx)} icon={CircleDollarSign} orange />
+          </div>
+
+          {/* Category breakdown */}
+          {Object.keys(expensesByCategory).length > 0 && (
+            <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+              <h3 className="font-display font-bold text-foreground mb-4">Expenses by Category</h3>
+              <div className="space-y-3">
+                {Object.entries(expensesByCategory)
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([cat, amt]) => {
+                    const pct = totalOtherExpensesUgx > 0 ? (amt / totalOtherExpensesUgx) * 100 : 0;
+                    return (
+                      <div key={cat}>
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="font-medium text-foreground">{cat}</span>
+                          <span className="font-semibold">{UGX(amt)} <span className="text-muted-foreground font-normal">({pct.toFixed(0)}%)</span></span>
+                        </div>
+                        <div className="h-2 bg-muted rounded-full overflow-hidden">
+                          <div className="h-full bg-orange-400 rounded-full transition-all" style={{ width: `${pct}%` }} />
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          {/* Expense list */}
+          <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-border">
+              <h3 className="font-display font-bold text-foreground">All Expense Entries</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">{expenses.length} {expenses.length === 1 ? "entry" : "entries"} recorded</p>
+            </div>
+            {expenses.length === 0 ? (
+              <div className="flex flex-col items-center py-12 text-muted-foreground">
+                <Receipt className="w-10 h-10 mb-3 opacity-30" />
+                <p className="text-sm">No expenses recorded yet.</p>
+                <p className="text-xs mt-1">Add expenses via the Expenses section.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/30">
+                      <th className="px-4 py-3 text-left font-semibold text-muted-foreground">Date</th>
+                      <th className="px-4 py-3 text-left font-semibold text-muted-foreground">Category</th>
+                      <th className="px-4 py-3 text-right font-semibold text-muted-foreground">Amount (UGX)</th>
+                      <th className="px-4 py-3 text-left font-semibold text-muted-foreground hidden sm:table-cell">Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {expenses.map(e => (
+                      <tr key={e.id} className="border-b border-border/50 last:border-0 hover:bg-muted/20 transition-colors">
+                        <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                          {format(parseISO(e.date), "d MMM yyyy")}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">
+                            {e.category}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right font-semibold text-foreground whitespace-nowrap">
+                          {e.amountUgx.toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground text-xs hidden sm:table-cell">{e.notes}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-muted/30 border-t-2 border-border">
+                      <td colSpan={2} className="px-4 py-3 font-bold text-foreground">Total</td>
+                      <td className="px-4 py-3 text-right font-bold text-orange-700">{totalOtherExpensesUgx.toLocaleString()}</td>
+                      <td className="hidden sm:table-cell" />
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

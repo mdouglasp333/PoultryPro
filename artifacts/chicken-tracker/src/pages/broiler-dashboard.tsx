@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { customFetch } from "@workspace/api-client-react";
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -6,7 +6,7 @@ import {
 } from "recharts";
 import {
   Scale, Wheat, Skull, TrendingUp, CircleDollarSign,
-  Target, Syringe, CheckCircle2, Drumstick,
+  Target, Syringe, CheckCircle2, Drumstick, AlertTriangle, Clock, X,
 } from "lucide-react";
 
 import { format, parseISO } from "date-fns";
@@ -52,15 +52,16 @@ const UGACHICK_WEIGHTS = [
   { week: 8, day: 56, targetG: 3150 },
 ];
 
-const UGACHICK_VACCINES = [
-  { day: 1,  vaccine: "Marek's Disease (HVT)",           disease: "Marek's Disease",          route: "SC injection (hatchery)" },
-  { day: 7,  vaccine: "ND + IB (LaSota + H120)",         disease: "Newcastle + Inf. Bronchitis", route: "Eye drop" },
-  { day: 10, vaccine: "Gumboro (IBD) — S706",            disease: "Infectious Bursal Disease", route: "Drinking water" },
-  { day: 14, vaccine: "ND + IB Booster",                 disease: "Newcastle + Inf. Bronchitis", route: "Drinking water" },
-  { day: 18, vaccine: "Gumboro Booster",                 disease: "Infectious Bursal Disease", route: "Drinking water" },
-  { day: 28, vaccine: "Newcastle Clone 30",              disease: "Newcastle Disease",          route: "Eye drop / drinking water" },
-  { day: 35, vaccine: "ND LaSota Final Boost",           disease: "Newcastle Disease",          route: "Drinking water" },
-];
+interface VaccinationEntry {
+  id: number;
+  dayOffset: number;
+  ageLabel: string;
+  vaccine: string;
+  method: string;
+  done: boolean;
+  notes: string | null;
+  dueDate: string;
+}
 
 function KPICard({
   label, value, sub, icon: Icon, accent = false, warning = false,
@@ -124,13 +125,36 @@ const CustomFeedTooltip = ({ active, payload, label }: any) => {
 export default function BroilerDashboard() {
   const [data, setData] = useState<BroilerSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [vaccinations, setVaccinations] = useState<VaccinationEntry[]>([]);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   useEffect(() => {
     setLoading(true);
-    customFetch<BroilerSummary>("/api/broiler-summary")
-      .then(setData)
+    Promise.all([
+      customFetch<BroilerSummary>("/api/broiler-summary"),
+      customFetch<VaccinationEntry[]>("/api/vaccination-schedule"),
+    ])
+      .then(([summary, vacc]) => {
+        setData(summary);
+        setVaccinations(Array.isArray(vacc) ? vacc : []);
+      })
       .catch(() => setData(null))
       .finally(() => setLoading(false));
+  }, []);
+
+  const toggleVaccination = useCallback(async (entry: VaccinationEntry) => {
+    setTogglingId(entry.id);
+    try {
+      const updated = await customFetch<VaccinationEntry>("/api/vaccination-schedule", {
+        method: "PUT",
+        body: JSON.stringify({ id: entry.id, done: !entry.done }),
+      });
+      setVaccinations(prev => prev.map(v => v.id === entry.id ? { ...v, done: updated.done } : v));
+    } catch {
+      // silent fail — UI stays consistent
+    } finally {
+      setTogglingId(null);
+    }
   }, []);
 
   if (loading) {
@@ -380,57 +404,129 @@ export default function BroilerDashboard() {
         </p>
       </div>
 
-      {/* ── Ugachick Vaccination Schedule ── */}
-      <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
-        <div className="flex items-center gap-2 mb-4">
-          <Syringe className="w-4 h-4 text-blue-500" />
-          <div>
-            <h2 className="font-display font-bold text-foreground">Vaccination Schedule</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Ugachick Broiler Program 2023 — recommended protocol</p>
+      {/* ── Vaccination Schedule (live, interactive) ── */}
+      {(() => {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const overdue = vaccinations.filter(v => !v.done && new Date(v.dueDate) < today);
+        const dueSoon = vaccinations.filter(v => {
+          if (v.done) return false;
+          const d = new Date(v.dueDate);
+          const diff = (d.getTime() - today.getTime()) / 86400000;
+          return diff >= 0 && diff <= 3;
+        });
+
+        return (
+          <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Syringe className="w-4 h-4 text-blue-500" />
+                <div>
+                  <h2 className="font-display font-bold text-foreground">Vaccination Schedule</h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">Tap the checkbox to mark each vaccination as done or pending</p>
+                </div>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                {vaccinations.filter(v => v.done).length}/{vaccinations.length} done
+              </div>
+            </div>
+
+            {/* Reminder banners */}
+            {overdue.length > 0 && (
+              <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-red-50 border border-red-200 mb-4">
+                <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-semibold text-red-700">
+                    {overdue.length} vaccination{overdue.length > 1 ? "s" : ""} overdue!
+                  </p>
+                  <p className="text-xs text-red-600 mt-0.5">
+                    {overdue.map(v => v.vaccine.split("(")[0].trim()).join(" · ")}
+                  </p>
+                </div>
+              </div>
+            )}
+            {dueSoon.length > 0 && overdue.length === 0 && (
+              <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 mb-4">
+                <Clock className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
+                <p className="text-sm font-semibold text-amber-700">
+                  Upcoming: {dueSoon.map(v => `${v.ageLabel} — ${v.vaccine.split("(")[0].trim()}`).join("; ")}
+                </p>
+              </div>
+            )}
+
+            {vaccinations.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-6">Loading vaccination schedule…</p>
+            ) : (
+              <div className="space-y-2">
+                {vaccinations.map((v) => {
+                  const dueD = new Date(v.dueDate);
+                  const diffDays = Math.round((dueD.getTime() - today.getTime()) / 86400000);
+                  const isOverdue = !v.done && dueD < today;
+                  const isDueSoon = !v.done && diffDays >= 0 && diffDays <= 3;
+                  const isToggling = togglingId === v.id;
+
+                  return (
+                    <div
+                      key={v.id}
+                      className={`flex items-start gap-3 p-3 rounded-xl border transition-colors ${
+                        v.done
+                          ? "bg-emerald-50/60 border-emerald-100"
+                          : isOverdue
+                            ? "bg-red-50 border-red-200"
+                            : isDueSoon
+                              ? "bg-amber-50 border-amber-200"
+                              : "bg-card border-border/50"
+                      }`}
+                    >
+                      {/* Toggle button */}
+                      <button
+                        onClick={() => toggleVaccination(v)}
+                        disabled={isToggling}
+                        className={`mt-0.5 w-5 h-5 rounded flex items-center justify-center flex-shrink-0 border-2 transition-all ${
+                          v.done
+                            ? "bg-emerald-500 border-emerald-500 text-white"
+                            : isOverdue
+                              ? "border-red-400 hover:border-red-500"
+                              : "border-border hover:border-blue-400"
+                        } ${isToggling ? "opacity-50" : ""}`}
+                        title={v.done ? "Mark as pending" : "Mark as done"}
+                      >
+                        {v.done && <CheckCircle2 className="w-3 h-3" />}
+                      </button>
+
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                          <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                            isOverdue ? "bg-red-100 text-red-700" :
+                            isDueSoon ? "bg-amber-100 text-amber-700" :
+                            v.done ? "bg-emerald-100 text-emerald-700" :
+                            "bg-muted text-muted-foreground"
+                          }`}>
+                            {v.ageLabel}
+                          </span>
+                          {isOverdue && <span className="text-xs font-bold text-red-600 flex items-center gap-1"><X className="w-3 h-3" />Overdue by {Math.abs(diffDays)}d</span>}
+                          {isDueSoon && !isOverdue && <span className="text-xs font-bold text-amber-600 flex items-center gap-1"><Clock className="w-3 h-3" />{diffDays === 0 ? "Due today!" : `Due in ${diffDays}d`}</span>}
+                          {v.done && <span className="text-xs text-emerald-600 font-semibold">✓ Done</span>}
+                        </div>
+                        <p className={`text-sm font-semibold leading-tight ${v.done ? "text-emerald-800 line-through opacity-70" : "text-foreground"}`}>
+                          {v.vaccine}
+                        </p>
+                        <div className="flex flex-wrap gap-3 mt-1 text-xs text-muted-foreground">
+                          <span>📅 {new Date(v.dueDate).toLocaleDateString("en-UG", { day: "numeric", month: "short", year: "numeric" })}</span>
+                          <span>💉 {v.method}</span>
+                        </div>
+                        {v.notes && (
+                          <p className="text-xs text-muted-foreground mt-1 italic leading-snug">{v.notes}</p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                <th className="text-left py-2 pr-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Day</th>
-                <th className="text-left py-2 pr-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Vaccine</th>
-                <th className="text-left py-2 pr-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide hidden sm:table-cell">Targets</th>
-                <th className="text-left py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Route</th>
-                <th className="py-2 pl-4"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {UGACHICK_VACCINES.map((v) => {
-                const isDone = data.flockAgeDays > v.day;
-                const isDue = Math.abs(data.flockAgeDays - v.day) <= 1;
-                return (
-                  <tr
-                    key={v.day}
-                    className={`border-b border-border/50 last:border-0 ${isDue ? "bg-blue-50" : ""}`}
-                  >
-                    <td className="py-2.5 pr-4">
-                      <span className={`font-bold ${isDue ? "text-blue-600" : "text-foreground"}`}>Day {v.day}</span>
-                      {isDue && (
-                        <span className="ml-2 text-xs bg-blue-500 text-white px-1.5 py-0.5 rounded-full">due</span>
-                      )}
-                    </td>
-                    <td className="py-2.5 pr-4 font-medium text-foreground">{v.vaccine}</td>
-                    <td className="py-2.5 pr-4 text-muted-foreground hidden sm:table-cell">{v.disease}</td>
-                    <td className="py-2.5 text-muted-foreground text-xs">{v.route}</td>
-                    <td className="py-2.5 pl-4">
-                      {isDone && <CheckCircle2 className="w-4 h-4 text-emerald-500 ml-auto" />}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="text-xs text-muted-foreground/60 mt-3 italic">
-          Source: Ugachick Poultry Breeders Ltd — Broiler Program 2023
-        </p>
-      </div>
+        );
+      })()}
     </div>
   );
 }

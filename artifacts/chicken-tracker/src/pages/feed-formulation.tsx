@@ -143,6 +143,341 @@ const ING_COLORS = [
   '#65A30D', // lime
 ];
 
+// ── Broiler Feed Data ─────────────────────────────────────────────────────────
+const BROILER_PHASES = [
+  {
+    key: "starter",
+    label: "Starter",
+    days: "Day 1 – 14",
+    dayStart: 1,
+    dayEnd: 14,
+    durationDays: 14,
+    cpTarget: 22,
+    meTarget: 3050,
+    avgFeedGPerBirdDay: 30,  // grams per bird per day (average)
+    color: "#F59E0B",
+    bg: "rgba(251,191,36,0.07)",
+    pillBg: "#FEF3C7",
+    pillText: "#92400E",
+  },
+  {
+    key: "grower",
+    label: "Grower",
+    days: "Day 15 – 28",
+    dayStart: 15,
+    dayEnd: 28,
+    durationDays: 14,
+    cpTarget: 20,
+    meTarget: 3150,
+    avgFeedGPerBirdDay: 90,
+    color: "#3B82F6",
+    bg: "rgba(59,130,246,0.06)",
+    pillBg: "#EFF6FF",
+    pillText: "#1E40AF",
+  },
+  {
+    key: "finisher",
+    label: "Finisher",
+    days: "Day 29 – 42",
+    dayStart: 29,
+    dayEnd: 42,
+    durationDays: 14,
+    cpTarget: 18,
+    meTarget: 3200,
+    avgFeedGPerBirdDay: 150,
+    color: "#10B981",
+    bg: "rgba(16,185,129,0.06)",
+    pillBg: "#ECFDF5",
+    pillText: "#064E3B",
+  },
+];
+
+// Ugachick/Koudijs/Hendrix standard broiler rations (per 100 kg mix)
+const BROILER_FORMULAS: Record<string, Array<{ ingredient: string; ugachick: number; koudijs: number; hendrix: number }>> = {
+  starter: [
+    { ingredient: "Whole Maize",          ugachick: 60.0, koudijs: 58.0, hendrix: 57.0 },
+    { ingredient: "Soya Bean Meal (48%)", ugachick: 28.0, koudijs: 26.0, hendrix: 25.0 },
+    { ingredient: "Fishmeal (65% CP)",    ugachick:  5.0, koudijs:  6.0, hendrix:  7.0 },
+    { ingredient: "Wheat Bran",           ugachick:  3.0, koudijs:  3.5, hendrix:  3.0 },
+    { ingredient: "Concentrate Premix",   ugachick:  2.0, koudijs:  4.0, hendrix:  5.0 },
+    { ingredient: "Limestone",            ugachick:  1.0, koudijs:  1.0, hendrix:  1.5 },
+    { ingredient: "Dicalcium Phosphate",  ugachick:  0.5, koudijs:  1.0, hendrix:  1.0 },
+    { ingredient: "Salt",                 ugachick:  0.3, koudijs:  0.3, hendrix:  0.3 },
+    { ingredient: "DL-Methionine",        ugachick:  0.2, koudijs:  0.2, hendrix:  0.2 },
+  ],
+  grower: [
+    { ingredient: "Whole Maize",          ugachick: 63.0, koudijs: 61.0, hendrix: 60.0 },
+    { ingredient: "Soya Bean Meal (48%)", ugachick: 24.0, koudijs: 22.0, hendrix: 21.0 },
+    { ingredient: "Fishmeal (65% CP)",    ugachick:  3.0, koudijs:  4.0, hendrix:  5.0 },
+    { ingredient: "Wheat Bran",           ugachick:  6.0, koudijs:  7.0, hendrix:  7.5 },
+    { ingredient: "Concentrate Premix",   ugachick:  2.0, koudijs:  3.5, hendrix:  4.0 },
+    { ingredient: "Limestone",            ugachick:  1.0, koudijs:  1.0, hendrix:  1.0 },
+    { ingredient: "Dicalcium Phosphate",  ugachick:  0.5, koudijs:  1.0, hendrix:  1.0 },
+    { ingredient: "Salt",                 ugachick:  0.3, koudijs:  0.3, hendrix:  0.3 },
+    { ingredient: "DL-Methionine",        ugachick:  0.2, koudijs:  0.2, hendrix:  0.2 },
+  ],
+  finisher: [
+    { ingredient: "Whole Maize",          ugachick: 65.0, koudijs: 63.5, hendrix: 62.0 },
+    { ingredient: "Soya Bean Meal (48%)", ugachick: 21.0, koudijs: 19.0, hendrix: 19.5 },
+    { ingredient: "Fishmeal (65% CP)",    ugachick:  2.0, koudijs:  3.0, hendrix:  3.5 },
+    { ingredient: "Wheat Bran",           ugachick:  8.0, koudijs:  9.0, hendrix:  9.0 },
+    { ingredient: "Concentrate Premix",   ugachick:  2.0, koudijs:  3.0, hendrix:  3.5 },
+    { ingredient: "Limestone",            ugachick:  1.0, koudijs:  1.0, hendrix:  1.0 },
+    { ingredient: "Dicalcium Phosphate",  ugachick:  0.5, koudijs:  1.0, hendrix:  1.0 },
+    { ingredient: "Salt",                 ugachick:  0.3, koudijs:  0.3, hendrix:  0.3 },
+    { ingredient: "DL-Methionine",        ugachick:  0.2, koudijs:  0.2, hendrix:  0.2 },
+  ],
+};
+
+// Ugachick daily broiler feed intake schedule (g/bird/day)
+const BROILER_DAILY_INTAKE = [
+  { day: 1, g: 10 }, { day: 2, g: 12 }, { day: 3, g: 15 }, { day: 4, g: 18 }, { day: 5, g: 20 },
+  { day: 6, g: 23 }, { day: 7, g: 25 }, { day: 8, g: 28 }, { day: 9, g: 32 }, { day: 10, g: 35 },
+  { day: 11, g: 38 }, { day: 12, g: 40 }, { day: 13, g: 42 }, { day: 14, g: 45 },
+  { day: 15, g: 50 }, { day: 16, g: 58 }, { day: 17, g: 65 }, { day: 18, g: 72 }, { day: 19, g: 79 },
+  { day: 20, g: 85 }, { day: 21, g: 90 }, { day: 22, g: 95 }, { day: 23, g: 100 }, { day: 24, g: 105 },
+  { day: 25, g: 108 }, { day: 26, g: 110 }, { day: 27, g: 112 }, { day: 28, g: 115 },
+  { day: 29, g: 120 }, { day: 30, g: 125 }, { day: 31, g: 130 }, { day: 32, g: 133 }, { day: 33, g: 136 },
+  { day: 34, g: 139 }, { day: 35, g: 141 }, { day: 36, g: 145 }, { day: 37, g: 148 }, { day: 38, g: 150 },
+  { day: 39, g: 152 }, { day: 40, g: 154 }, { day: 41, g: 156 }, { day: 42, g: 158 },
+];
+
+type BroilerFormulaKey = "ugachick" | "koudijs" | "hendrix";
+
+function BroilerFeedFormulationView({ flock, liveBirds }: { flock: any; liveBirds: number }) {
+  const [selectedFormula, setSelectedFormula] = useState<BroilerFormulaKey>("ugachick");
+  const [flockAgeDays, setFlockAgeDays] = useState(0);
+
+  useEffect(() => {
+    if (!flock?.startDate) return;
+    const start = new Date(flock.startDate);
+    const today = new Date();
+    start.setHours(0, 0, 0, 0);
+    today.setHours(0, 0, 0, 0);
+    setFlockAgeDays(Math.max(0, Math.floor((today.getTime() - start.getTime()) / 86400000)));
+  }, [flock?.startDate]);
+
+  const birds = liveBirds || flock?.numberOfBirds || 0;
+
+  const phaseReqs = BROILER_PHASES.map(ph => {
+    const totalGPerBird = BROILER_DAILY_INTAKE
+      .filter(d => d.day >= ph.dayStart && d.day <= ph.dayEnd)
+      .reduce((s, d) => s + d.g, 0);
+    const totalKgFlock = (totalGPerBird / 1000) * birds;
+    const inPhaseNow = flockAgeDays >= ph.dayStart && flockAgeDays <= ph.dayEnd;
+    const isDone = flockAgeDays > ph.dayEnd;
+    const todayGrams = inPhaseNow
+      ? (BROILER_DAILY_INTAKE.find(d => d.day === flockAgeDays)?.g ?? ph.avgFeedGPerBirdDay)
+      : null;
+    return { ...ph, totalGPerBird, totalKgFlock, inPhaseNow, isDone, todayGrams };
+  });
+
+  const grandTotalKg = phaseReqs.reduce((s, r) => s + r.totalKgFlock, 0);
+
+  return (
+    <Layout>
+      <div className="max-w-5xl mx-auto">
+        {/* Header */}
+        <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+          <div>
+            <div className="flex items-center gap-2 mb-1">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-100 text-orange-700 text-xs font-bold uppercase tracking-wide">
+                🍗 Broiler
+              </span>
+              <span className="text-xs text-muted-foreground">Day {flockAgeDays}</span>
+            </div>
+            <h1 className="text-3xl font-display font-bold text-foreground">Broiler Feed Formulation</h1>
+            <p className="text-muted-foreground mt-1">
+              Standard Ugachick / Koudijs / Hendrix broiler rations — {birds.toLocaleString()} birds
+            </p>
+          </div>
+          {/* Formula selector */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-muted-foreground">Formula standard:</span>
+            <div className="flex rounded-xl overflow-hidden border border-border">
+              {(["ugachick", "koudijs", "hendrix"] as BroilerFormulaKey[]).map(f => (
+                <button
+                  key={f}
+                  onClick={() => setSelectedFormula(f)}
+                  className={`px-3.5 py-1.5 text-xs font-bold capitalize transition-colors ${selectedFormula === f ? "bg-orange-500 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}
+                >
+                  {f === "ugachick" ? "Ugachick" : f === "koudijs" ? "Koudijs" : "Hendrix"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Phase requirement cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+          {phaseReqs.map(ph => (
+            <div
+              key={ph.key}
+              className={`rounded-2xl border p-5 shadow-sm transition-all ${ph.inPhaseNow ? "ring-2 ring-orange-400 border-orange-300" : "border-border"}`}
+              style={{ background: ph.bg }}
+            >
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full" style={{ background: ph.pillBg, color: ph.pillText }}>
+                  {ph.label}
+                </span>
+                {ph.inPhaseNow && <span className="text-xs font-bold text-orange-600 bg-orange-100 px-2 py-0.5 rounded-full">◉ Active</span>}
+                {ph.isDone && <span className="text-xs text-emerald-600 font-bold">✓ Done</span>}
+              </div>
+              <p className="text-xs text-muted-foreground mb-2">{ph.days} · {ph.durationDays} days</p>
+              <p className="text-2xl font-display font-bold text-foreground mb-0.5">
+                {ph.totalKgFlock > 0 ? `${Math.round(ph.totalKgFlock).toLocaleString()} kg` : "—"}
+              </p>
+              <p className="text-xs text-muted-foreground">for {birds.toLocaleString()} birds</p>
+              {ph.todayGrams != null && (
+                <div className="mt-3 pt-3 border-t border-border/50">
+                  <p className="text-xs font-semibold text-orange-700">Today (Day {flockAgeDays}): {ph.todayGrams}g/bird = {Math.round((ph.todayGrams / 1000) * birds).toLocaleString()} kg total</p>
+                </div>
+              )}
+              <div className="mt-3 space-y-0.5 text-xs text-muted-foreground">
+                <div className="flex justify-between"><span>Target CP</span><span className="font-semibold">{ph.cpTarget}%</span></div>
+                <div className="flex justify-between"><span>ME Target</span><span className="font-semibold">{ph.meTarget} kcal/kg</span></div>
+                <div className="flex justify-between"><span>Per bird (phase)</span><span className="font-semibold">{(ph.totalGPerBird / 1000).toFixed(2)} kg</span></div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Grand total */}
+        <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 mb-8 flex items-center justify-between">
+          <div>
+            <p className="text-sm font-semibold text-orange-800">Total Feed for Full Cycle (Day 1–42)</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Based on {birds.toLocaleString()} live birds</p>
+          </div>
+          <div className="text-right">
+            <p className="text-2xl font-display font-bold text-orange-700">{Math.round(grandTotalKg).toLocaleString()} kg</p>
+            <p className="text-xs text-muted-foreground">{(grandTotalKg / birds).toFixed(2)} kg/bird</p>
+          </div>
+        </div>
+
+        {/* Formula tables per phase */}
+        <div className="space-y-6">
+          {BROILER_PHASES.map(ph => {
+            const formula = BROILER_FORMULAS[ph.key];
+            const req = phaseReqs.find(r => r.key === ph.key)!;
+            return (
+              <div key={ph.key} className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+                <div className="px-6 py-4 border-b border-border flex items-center justify-between" style={{ background: ph.bg }}>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full" style={{ background: ph.pillBg, color: ph.pillText }}>
+                      {ph.label} — {ph.days}
+                    </span>
+                    <span className="text-sm font-semibold text-foreground">CP: {ph.cpTarget}%  ·  ME: {ph.meTarget} kcal/kg</span>
+                  </div>
+                  <span className="text-sm font-bold" style={{ color: ph.color }}>
+                    {Math.round(req.totalKgFlock).toLocaleString()} kg needed
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border bg-muted/30">
+                        <th className="px-4 py-2.5 text-left font-semibold text-muted-foreground">Ingredient</th>
+                        <th className="px-4 py-2.5 text-right font-semibold text-muted-foreground">
+                          {selectedFormula === "ugachick" ? "Ugachick" : selectedFormula === "koudijs" ? "Koudijs" : "Hendrix"} (kg/100kg)
+                        </th>
+                        <th className="px-4 py-2.5 text-right font-semibold text-muted-foreground">% of Mix</th>
+                        <th className="px-4 py-2.5 text-right font-semibold text-muted-foreground">For Flock (kg)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {formula.map(row => {
+                        const kgPer100 = row[selectedFormula];
+                        const pct = kgPer100;
+                        const forFlock = (kgPer100 / 100) * req.totalKgFlock;
+                        return (
+                          <tr key={row.ingredient} className="border-b border-border/50 last:border-0 hover:bg-muted/20 transition-colors">
+                            <td className="px-4 py-2.5 font-medium text-foreground">{row.ingredient}</td>
+                            <td className="px-4 py-2.5 text-right font-semibold text-foreground">{kgPer100.toFixed(1)}</td>
+                            <td className="px-4 py-2.5 text-right text-muted-foreground">
+                              <div className="flex items-center justify-end gap-2">
+                                <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden hidden sm:block">
+                                  <div className="h-full rounded-full" style={{ width: `${pct}%`, background: ph.color, opacity: 0.7 }} />
+                                </div>
+                                <span>{pct.toFixed(1)}%</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-2.5 text-right font-semibold" style={{ color: ph.color }}>
+                              {forFlock > 0 ? `${Math.round(forFlock).toLocaleString()} kg` : "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-muted/20 border-t-2 border-border">
+                        <td className="px-4 py-2.5 font-bold text-foreground">Total</td>
+                        <td className="px-4 py-2.5 text-right font-bold text-foreground">
+                          {formula.reduce((s, r) => s + r[selectedFormula], 0).toFixed(1)} kg
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-bold text-foreground">100%</td>
+                        <td className="px-4 py-2.5 text-right font-bold" style={{ color: ph.color }}>
+                          {Math.round(req.totalKgFlock).toLocaleString()} kg
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Daily intake reference table */}
+        <div className="mt-8 bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
+          <div className="px-6 py-4 border-b border-border">
+            <h3 className="font-display font-bold text-foreground">Daily Feed Intake Schedule</h3>
+            <p className="text-xs text-muted-foreground mt-0.5">Ugachick standard — grams per bird per day</p>
+          </div>
+          <div className="overflow-x-auto p-4">
+            <div className="grid grid-cols-7 sm:grid-cols-14 gap-1.5">
+              {BROILER_DAILY_INTAKE.map(d => {
+                const isToday = d.day === flockAgeDays;
+                const isPast = d.day < flockAgeDays;
+                const phase = BROILER_PHASES.find(p => d.day >= p.dayStart && d.day <= p.dayEnd);
+                return (
+                  <div
+                    key={d.day}
+                    className={`rounded-lg text-center p-1.5 text-xs border transition-all ${
+                      isToday
+                        ? "border-orange-400 bg-orange-100 shadow-sm"
+                        : isPast
+                          ? "border-border/40 bg-muted/40"
+                          : "border-border bg-card"
+                    }`}
+                    style={isToday ? {} : phase ? { borderLeftColor: phase.color, borderLeftWidth: 2 } : {}}
+                  >
+                    <p className="font-bold text-muted-foreground" style={{ fontSize: "10px" }}>D{d.day}</p>
+                    <p className={`font-bold mt-0.5 ${isToday ? "text-orange-700" : isPast ? "text-muted-foreground/60" : "text-foreground"}`}>
+                      {d.g}g
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+          <div className="px-6 pb-4 flex flex-wrap gap-4 text-xs text-muted-foreground">
+            {BROILER_PHASES.map(ph => (
+              <span key={ph.key} className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ background: ph.color }} />
+                {ph.label} ({ph.days})
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <p className="text-xs text-muted-foreground/60 italic mt-4 text-center">
+          Sources: Ugachick Poultry Breeders Ltd · Koudijs Animal Nutrition EA · Hendrix Genetics — Broiler Production Guide 2023
+        </p>
+      </div>
+    </Layout>
+  );
+}
+
 export default function FeedFormulationPage() {
   const { data: formulation, isLoading } = useGetFeedFormulation();
   const { data: flock }                  = useGetFlock();
@@ -249,6 +584,9 @@ export default function FeedFormulationPage() {
   const grandIngTotals = ingredients.map((_, i) => reqRows.reduce((s, r) => s + r.ingBreakdown[i].kg, 0));
 
   if (isLoading) return <Layout><div className="p-8 text-center">Loading formulation...</div></Layout>;
+
+  const isBroiler = (flock as any)?.birdType === "broiler";
+  if (isBroiler) return <BroilerFeedFormulationView flock={flock as any} liveBirds={liveBirds} />;
 
   return (
     <Layout>

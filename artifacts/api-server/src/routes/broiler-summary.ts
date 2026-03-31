@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, sum, max, count } from "drizzle-orm";
-import { db, broilerDailyRecordsTable, flocksTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { db, broilerDailyRecordsTable, flocksTable, expensesTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -16,11 +16,18 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
 
   if (!flock) { res.status(404).json({ error: "Flock not found" }); return; }
 
-  const records = await db
-    .select()
-    .from(broilerDailyRecordsTable)
-    .where(eq(broilerDailyRecordsTable.flockId, flockId))
-    .orderBy(broilerDailyRecordsTable.date);
+  const [records, expenses] = await Promise.all([
+    db
+      .select()
+      .from(broilerDailyRecordsTable)
+      .where(eq(broilerDailyRecordsTable.flockId, flockId))
+      .orderBy(broilerDailyRecordsTable.date),
+    db
+      .select()
+      .from(expensesTable)
+      .where(eq(expensesTable.flockId, flockId))
+      .orderBy(expensesTable.date),
+  ]);
 
   const birdsStart = flock.numberOfBirds;
   const latestRecord = records[records.length - 1] ?? null;
@@ -50,17 +57,27 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
   startDate.setHours(0, 0, 0, 0);
   const flockAgeDays = Math.max(0, Math.floor((today.getTime() - startDate.getTime()) / 86400000));
 
-  // Weight history for chart
-  const weightHistory = records
-    .filter(r => r.avgLiveWeightG != null)
-    .map(r => ({
-      date: r.date,
-      weightG: r.avgLiveWeightG,
-      feedKg: r.feedConsumedKg ?? 0,
-      birdsAlive: r.birdsAlive,
-      deaths: r.deadBirdsToday ?? 0,
-      feedCostUgx: r.feedCostUgx ?? 0,
-    }));
+  // Weight history for chart — include ALL records (even those without weight)
+  const weightHistory = records.map(r => ({
+    date: r.date,
+    weightG: r.avgLiveWeightG ?? null,
+    feedKg: r.feedConsumedKg ?? 0,
+    birdsAlive: r.birdsAlive,
+    deaths: r.deadBirdsToday ?? 0,
+    feedCostUgx: r.feedCostUgx ?? 0,
+  }));
+
+  // Expenses
+  const totalOtherExpensesUgx = expenses.reduce((s, e) => s + (e.amountUgx ?? 0), 0);
+  const totalCostUgx = totalFeedCostUgx + totalOtherExpensesUgx;
+  const netProfitUgx = estimatedRevenueUgx - totalCostUgx;
+
+  // Expense breakdown by category
+  const expensesByCategory: Record<string, number> = {};
+  for (const e of expenses) {
+    const cat = e.category ?? "Other";
+    expensesByCategory[cat] = (expensesByCategory[cat] ?? 0) + (e.amountUgx ?? 0);
+  }
 
   res.json({
     birdsStart,
@@ -69,6 +86,9 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
     mortalityRate: Math.round(mortalityRate * 100) / 100,
     totalFeedKg: Math.round(totalFeedKg * 100) / 100,
     totalFeedCostUgx: Math.round(totalFeedCostUgx),
+    totalOtherExpensesUgx: Math.round(totalOtherExpensesUgx),
+    totalCostUgx: Math.round(totalCostUgx),
+    netProfitUgx: Math.round(netProfitUgx),
     latestWeightG: latestWeightG ?? 0,
     targetWeightG,
     weightProgress: targetWeightG > 0 ? Math.min(100, Math.round((latestWeightG / targetWeightG) * 100)) : 0,
@@ -80,6 +100,14 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
     flockName: flock.name,
     startDate: flock.startDate,
     weightHistory,
+    expenses: expenses.map(e => ({
+      id: e.id,
+      date: e.date,
+      category: e.category,
+      amountUgx: e.amountUgx,
+      notes: e.notes ?? "",
+    })),
+    expensesByCategory,
   });
 });
 

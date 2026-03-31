@@ -13,7 +13,7 @@ const router: IRouter = Router();
 /** Cache vaccination schedule per flockId for 5 minutes (changes rarely). */
 export const vaccinationCache = new TtlCache<unknown>(5 * 60_000);
 
-const DEFAULT_VACCINATIONS = [
+const LAYER_DEFAULT_VACCINATIONS = [
   {
     dayOffset: 1,
     ageLabel: "Day 1",
@@ -72,6 +72,58 @@ const DEFAULT_VACCINATIONS = [
   },
 ];
 
+const BROILER_DEFAULT_VACCINATIONS = [
+  {
+    dayOffset: 1,
+    ageLabel: "Day 1",
+    vaccine: "Newcastle Disease (ND) + Infectious Bronchitis (IB) + Gumboro (IBD)",
+    method: "SC / Coarse Spray",
+    notes: "Administered at hatchery; Use INNOVAX ND-IBD, MA5+CLONE 30, IB 4-91 or Gallivac IBD",
+  },
+  {
+    dayOffset: 7,
+    ageLabel: "Day 7",
+    vaccine: "Newcastle Disease + Infectious Bronchitis (LaSota + H120)",
+    method: "Eye Drop",
+    notes: "Done at the farm; Withhold water 1hr before; Use LaSota ND + IB H120",
+  },
+  {
+    dayOffset: 10,
+    ageLabel: "Day 10",
+    vaccine: "Gumboro (IBD) — First Dose",
+    method: "Drinking Water",
+    notes: "Done at the farm; Withhold water 1–2 hr before; Use IBD S706 or Bursavac",
+  },
+  {
+    dayOffset: 14,
+    ageLabel: "Day 14",
+    vaccine: "Newcastle Disease + Infectious Bronchitis Booster",
+    method: "Drinking Water",
+    notes: "Done at the farm; Use LaSota ND + IB 4-91; Ensure clean drinkers",
+  },
+  {
+    dayOffset: 18,
+    ageLabel: "Day 18",
+    vaccine: "Gumboro (IBD) — Booster",
+    method: "Drinking Water",
+    notes: "Done at the farm; Second IBD dose for solid immunity; Use IBD S706",
+  },
+  {
+    dayOffset: 28,
+    ageLabel: "Day 28",
+    vaccine: "Newcastle Disease (Clone 30)",
+    method: "Eye Drop / Drinking Water",
+    notes: "Done at the farm; Use ND Clone 30; Critical for pre-harvest immunity",
+  },
+  {
+    dayOffset: 35,
+    ageLabel: "Day 35",
+    vaccine: "Newcastle Disease — Final Boost (LaSota)",
+    method: "Drinking Water",
+    notes: "Done at the farm; Final ND boost before harvest; Ensure clean drinkers",
+  },
+];
+
 function addDays(dateStr: string, days: number): string {
   const d = new Date(dateStr);
   d.setDate(d.getDate() + days);
@@ -89,9 +141,13 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
   }
 
   let startDate = new Date().toISOString().split("T")[0];
+  let birdType = "layer";
   if (flockId) {
     const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
-    if (flock) startDate = flock.startDate;
+    if (flock) {
+      startDate = flock.startDate;
+      birdType = (flock as any).birdType ?? "layer";
+    }
   }
 
   const filter = flockId ? eq(vaccinationsTable.flockId, flockId) : undefined;
@@ -101,13 +157,22 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
     .where(filter)
     .orderBy(asc(vaccinationsTable.dayOffset));
 
+  const defaults = birdType === "broiler" ? BROILER_DEFAULT_VACCINATIONS : LAYER_DEFAULT_VACCINATIONS;
+
   let payload;
   if (dbRows.length === 0) {
-    const toInsert = DEFAULT_VACCINATIONS.map((v) => ({
-      ...v,
-      flockId: flockId ?? null,
-      done: v.dayOffset <= 28,
-    }));
+    const today = new Date();
+    const start = new Date(startDate);
+    const toInsert = defaults.map((v) => {
+      const dueDate = new Date(start);
+      dueDate.setDate(dueDate.getDate() + v.dayOffset - 1);
+      const alreadyPast = dueDate <= today;
+      return {
+        ...v,
+        flockId: flockId ?? null,
+        done: alreadyPast,
+      };
+    });
     const inserted = await db.insert(vaccinationsTable).values(toInsert).returning();
     const result = inserted.map((row) => ({
       ...row,
