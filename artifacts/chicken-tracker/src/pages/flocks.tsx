@@ -4,7 +4,7 @@ import { useGetFlocks, useCreateFlock, useArchiveFlock, customFetch } from "@wor
 import { useQueryClient } from "@tanstack/react-query";
 import { useFlock } from "@/lib/flock-context";
 import { useAuth } from "@/lib/auth";
-import { Layers, Plus, X, Loader2, Archive, CheckCircle2, ArrowRightLeft, Flame, Egg, ChevronRight, ArrowLeft, Trash2 } from "lucide-react";
+import { Layers, Plus, X, Loader2, Archive, CheckCircle2, ArrowRightLeft, Drumstick, Egg, ChevronRight, ArrowLeft, Trash2 } from "lucide-react";
 
 type BirdType = "layer" | "broiler";
 type CreateStep = "choose-type" | "fill-details";
@@ -150,7 +150,7 @@ export default function FlocksPage() {
                     className="group flex flex-col items-center gap-4 p-6 rounded-2xl border-2 border-border hover:border-orange-400 hover:bg-orange-50 transition-all text-center cursor-pointer"
                   >
                     <div className="w-16 h-16 rounded-2xl bg-orange-100 flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <Flame className="w-9 h-9 text-orange-500" />
+                      <Drumstick className="w-9 h-9 text-orange-500" />
                     </div>
                     <div>
                       <p className="font-bold text-foreground text-base">Broiler</p>
@@ -176,7 +176,7 @@ export default function FlocksPage() {
                     </button>
                     <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${isBroiler ? "bg-orange-100" : "bg-emerald-100"}`}>
                       {isBroiler
-                        ? <Flame className="w-5 h-5 text-orange-500" />
+                        ? <Drumstick className="w-5 h-5 text-orange-500" />
                         : <Egg className="w-5 h-5 text-emerald-600" />
                       }
                     </div>
@@ -317,7 +317,7 @@ export default function FlocksPage() {
                     <span className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-semibold ${
                       flockIsBroiler ? "bg-orange-50 text-orange-600" : "bg-emerald-50 text-emerald-600"
                     }`}>
-                      {flockIsBroiler ? <Flame className="w-3 h-3" /> : <Egg className="w-3 h-3" />}
+                      {flockIsBroiler ? <Drumstick className="w-3 h-3" /> : <Egg className="w-3 h-3" />}
                       {flockIsBroiler ? "Broiler" : "Layer"}
                     </span>
                     {isActive && (
