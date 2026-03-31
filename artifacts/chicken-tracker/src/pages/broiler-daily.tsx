@@ -3,7 +3,7 @@ import { Layout } from "@/components/layout";
 import { useFlock } from "@/lib/flock-context";
 import { useAuth } from "@/lib/auth";
 import { customFetch } from "@workspace/api-client-react";
-import { Scale, Drumstick, Save, ChevronLeft, ChevronRight, AlertCircle, ArrowRight, Layers } from "lucide-react";
+import { Scale, Drumstick, Save, ChevronLeft, ChevronRight, ArrowRight, Layers, ShoppingCart, Plus, Trash2 } from "lucide-react";
 
 import { Link } from "wouter";
 import type { BroilerDailyRecord } from "@workspace/api-zod";
@@ -39,6 +39,18 @@ export default function BroilerDailyPage() {
   const [avgWeightG, setAvgWeightG] = useState("");
   const [notes, setNotes] = useState("");
 
+  // Bird sale state
+  interface BroilerSale { id: number; date: string; birdsQty: number; avgWeightKg: number; pricePerKgUgx: number; totalRevenueUgx: number; notes: string; }
+  const [daySales, setDaySales] = useState<BroilerSale[]>([]);
+  const [saleQty, setSaleQty] = useState("");
+  const [saleWeightKg, setSaleWeightKg] = useState("");
+  const [salePricePerKg, setSalePricePerKg] = useState("");
+  const [saleNotes, setSaleNotes] = useState("");
+  const [saleSaving, setSaleSaving] = useState(false);
+  const [saleSaved, setSaleSaved] = useState(false);
+  const [saleError, setSaleError] = useState("");
+  const [deletingSaleId, setDeletingSaleId] = useState<number | null>(null);
+
   const load = useCallback(async () => {
     if (!activeFlock) return;
     try {
@@ -48,6 +60,52 @@ export default function BroilerDailyPage() {
   }, [activeFlock]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Load sales for current flock (all, filtered by date in UI)
+  const loadSales = useCallback(async () => {
+    if (!activeFlock) return;
+    try {
+      const all = await customFetch<BroilerSale[]>("/api/broiler-sales");
+      setDaySales(all);
+    } catch {}
+  }, [activeFlock]);
+
+  useEffect(() => { loadSales(); }, [loadSales]);
+
+  const handleSubmitSale = async () => {
+    setSaleError("");
+    const birdsQty = Number(saleQty);
+    const avgWeightKg = Number(saleWeightKg);
+    const pricePerKgUgx = Number(salePricePerKg);
+    if (birdsQty <= 0 || avgWeightKg <= 0 || pricePerKgUgx <= 0) {
+      setSaleError("Fill in all required sale fields with positive values.");
+      return;
+    }
+    setSaleSaving(true);
+    try {
+      await customFetch("/api/broiler-sales", {
+        method: "POST",
+        body: JSON.stringify({ date: selectedDate, birdsQty, avgWeightKg, pricePerKgUgx, notes: saleNotes }),
+      });
+      setSaleQty(""); setSaleWeightKg(""); setSalePricePerKg(""); setSaleNotes("");
+      setSaleSaved(true);
+      setTimeout(() => setSaleSaved(false), 2000);
+      await loadSales();
+    } catch {
+      setSaleError("Failed to save sale. Please try again.");
+    } finally {
+      setSaleSaving(false);
+    }
+  };
+
+  const handleDeleteSale = async (id: number) => {
+    setDeletingSaleId(id);
+    try {
+      await customFetch(`/api/broiler-sales/${id}`, { method: "DELETE" });
+      await loadSales();
+    } catch {}
+    finally { setDeletingSaleId(null); }
+  };
 
   const currentRecord = useMemo(
     () => records.find(r => r.date === selectedDate),
@@ -292,6 +350,128 @@ export default function BroilerDailyPage() {
         </div>
 
       </div>
+
+      {/* Bird Sale Section */}
+      {!isUser && (() => {
+        const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
+        const salesToday = daySales.filter(s => s.date === selectedDate);
+        const q = Number(saleQty), w = Number(saleWeightKg), p = Number(salePricePerKg);
+        const previewRev = q > 0 && w > 0 && p > 0 ? Math.round(q * w * p) : null;
+        return (
+          <div className="mt-6 bg-card border border-border rounded-2xl shadow-sm p-6">
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="w-5 h-5 text-emerald-600" />
+                <h2 className="font-display font-bold text-lg text-foreground">Bird Sale</h2>
+              </div>
+              {salesToday.length > 0 && (
+                <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
+                  {salesToday.length} sale{salesToday.length !== 1 ? "s" : ""} · {UGX(salesToday.reduce((s, r) => s + r.totalRevenueUgx, 0))}
+                </span>
+              )}
+            </div>
+
+            {saleError && (
+              <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{saleError}</div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Birds Sold *</label>
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="e.g. 500"
+                  value={saleQty}
+                  onChange={e => setSaleQty(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Avg Live Weight (kg/bird) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0.1}
+                  placeholder="e.g. 2.10"
+                  value={saleWeightKg}
+                  onChange={e => setSaleWeightKg(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Price per kg (UGX) *</label>
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="e.g. 7000"
+                  value={salePricePerKg}
+                  onChange={e => setSalePricePerKg(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Notes (optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Sold to local market"
+                  value={saleNotes}
+                  onChange={e => setSaleNotes(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
+                />
+              </div>
+            </div>
+
+            {previewRev != null && (
+              <div className="mb-4 flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <span className="text-sm text-emerald-700 font-medium">Revenue for this sale</span>
+                <span className="font-display font-bold text-emerald-700 text-lg">{UGX(previewRev)}</span>
+              </div>
+            )}
+
+            <button
+              onClick={handleSubmitSale}
+              disabled={saleSaving}
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-sm ${
+                saleSaved ? "bg-emerald-500 text-white" : "bg-emerald-600 hover:bg-emerald-700 text-white"
+              } disabled:opacity-50`}
+            >
+              <Plus className="w-4 h-4" />
+              {saleSaving ? "Saving…" : saleSaved ? "Saved!" : "Record Sale"}
+            </button>
+
+            {salesToday.length > 0 && (
+              <div className="mt-5 pt-5 border-t border-border">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Sales recorded this day</p>
+                <div className="space-y-2">
+                  {salesToday.map(s => (
+                    <div key={s.id} className="flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                      <div className="text-sm">
+                        <span className="font-semibold text-foreground">{s.birdsQty.toLocaleString()} birds</span>
+                        <span className="text-muted-foreground mx-1.5">·</span>
+                        <span className="text-muted-foreground">{s.avgWeightKg.toFixed(2)} kg/bird</span>
+                        <span className="text-muted-foreground mx-1.5">·</span>
+                        <span className="text-muted-foreground">{UGX(s.pricePerKgUgx)}/kg</span>
+                        {s.notes && <span className="text-muted-foreground ml-2 italic">— {s.notes}</span>}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="font-bold text-emerald-700 text-sm">{UGX(s.totalRevenueUgx)}</span>
+                        <button
+                          onClick={() => handleDeleteSale(s.id)}
+                          disabled={deletingSaleId === s.id}
+                          className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-red-50 transition-colors disabled:opacity-40"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Records history */}
       {records.length > 0 && (

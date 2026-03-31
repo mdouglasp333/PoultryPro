@@ -6,7 +6,7 @@ import {
 } from "recharts";
 import {
   Drumstick, Scale, Wheat, TrendingUp, CircleDollarSign,
-  BarChart3, FileDown, Calendar, Receipt, ShoppingCart, Plus, Trash2, CheckCircle,
+  BarChart3, FileDown, Calendar, Receipt, ShoppingCart, Trash2, CheckCircle,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
@@ -104,15 +104,6 @@ export default function BroilerReport() {
   const [tab, setTab] = useState<Tab>("overview");
   const { canAdmin } = useAuth();
 
-  const [saleForm, setSaleForm] = useState({
-    date: new Date().toISOString().split("T")[0],
-    birdsQty: "",
-    avgWeightKg: "",
-    pricePerKgUgx: "",
-    notes: "",
-  });
-  const [saleLoading, setSaleLoading] = useState(false);
-  const [saleError, setSaleError] = useState("");
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const reload = () => {
@@ -160,38 +151,6 @@ export default function BroilerReport() {
     "Deaths": r.deaths,
     "Feed Cost": r.feedCostUgx,
   }));
-
-  const previewRevenue = (() => {
-    const q = Number(saleForm.birdsQty);
-    const w = Number(saleForm.avgWeightKg);
-    const p = Number(saleForm.pricePerKgUgx);
-    if (q > 0 && w > 0 && p > 0) return Math.round(q * w * p);
-    return null;
-  })();
-
-  const submitSale = async () => {
-    setSaleError("");
-    const birdsQty = Number(saleForm.birdsQty);
-    const avgWeightKg = Number(saleForm.avgWeightKg);
-    const pricePerKgUgx = Number(saleForm.pricePerKgUgx);
-    if (!saleForm.date || birdsQty <= 0 || avgWeightKg <= 0 || pricePerKgUgx <= 0) {
-      setSaleError("Please fill in all required fields with valid positive values.");
-      return;
-    }
-    setSaleLoading(true);
-    try {
-      await customFetch("/api/broiler-sales", {
-        method: "POST",
-        body: JSON.stringify({ date: saleForm.date, birdsQty, avgWeightKg, pricePerKgUgx, notes: saleForm.notes }),
-      });
-      setSaleForm({ date: new Date().toISOString().split("T")[0], birdsQty: "", avgWeightKg: "", pricePerKgUgx: "", notes: "" });
-      reload();
-    } catch {
-      setSaleError("Failed to save sale. Please try again.");
-    } finally {
-      setSaleLoading(false);
-    }
-  };
 
   const deleteSale = async (id: number) => {
     setDeletingId(id);
@@ -528,92 +487,8 @@ export default function BroilerReport() {
               <ShoppingCart className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-semibold text-blue-800">No bird sales recorded yet</p>
-                <p className="text-xs text-blue-600 mt-0.5">Add sales below. Net profit will automatically switch from estimated to actual revenue once the first sale is recorded.</p>
+                <p className="text-xs text-blue-600 mt-0.5">Record sales from the <strong>Broiler Daily Records</strong> page. Net profit will switch from estimated to actual revenue once the first sale is saved.</p>
               </div>
-            </div>
-          )}
-
-          {/* Add sale form */}
-          {canAdmin && (
-            <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
-              <h3 className="font-display font-bold text-foreground mb-4 flex items-center gap-2">
-                <Plus className="w-5 h-5 text-emerald-600" />
-                Record Bird Sale
-              </h3>
-              {saleError && (
-                <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{saleError}</div>
-              )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                <div>
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Date *</label>
-                  <input
-                    type="date"
-                    value={saleForm.date}
-                    onChange={e => setSaleForm(f => ({ ...f, date: e.target.value }))}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/30"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Birds Sold (qty) *</label>
-                  <input
-                    type="number"
-                    min={1}
-                    placeholder="e.g. 500"
-                    value={saleForm.birdsQty}
-                    onChange={e => setSaleForm(f => ({ ...f, birdsQty: e.target.value }))}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/30"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Avg Live Weight per Bird (kg) *</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min={0.1}
-                    placeholder="e.g. 2.10"
-                    value={saleForm.avgWeightKg}
-                    onChange={e => setSaleForm(f => ({ ...f, avgWeightKg: e.target.value }))}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/30"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Price per kg Live Weight (UGX) *</label>
-                  <input
-                    type="number"
-                    min={1}
-                    placeholder="e.g. 7000"
-                    value={saleForm.pricePerKgUgx}
-                    onChange={e => setSaleForm(f => ({ ...f, pricePerKgUgx: e.target.value }))}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/30"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1.5">Notes (optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Sold to local market"
-                    value={saleForm.notes}
-                    onChange={e => setSaleForm(f => ({ ...f, notes: e.target.value }))}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-400/30"
-                  />
-                </div>
-              </div>
-
-              {previewRevenue != null && (
-                <div className="mb-4 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
-                  <span className="text-sm text-emerald-700 font-medium">Calculated Revenue</span>
-                  <span className="text-lg font-display font-bold text-emerald-700">{UGX(previewRevenue)}</span>
-                </div>
-              )}
-
-              <button
-                onClick={submitSale}
-                disabled={saleLoading}
-                className="flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition-colors disabled:opacity-50"
-              >
-                <Plus className="w-4 h-4" />
-                {saleLoading ? "Saving…" : "Add Sale"}
-              </button>
             </div>
           )}
 
