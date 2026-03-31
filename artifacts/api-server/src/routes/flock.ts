@@ -1,6 +1,14 @@
 import { Router, type IRouter } from "express";
 import { and, eq, asc } from "drizzle-orm";
-import { db, flocksTable } from "@workspace/db";
+import {
+  db,
+  flocksTable,
+  dailyRecordsTable,
+  expensesTable,
+  eggProductionTable,
+  vaccinationsTable,
+  feedIngredientsTable,
+} from "@workspace/db";
 import {
   GetFlockResponse,
   UpdateFlockBody,
@@ -149,7 +157,45 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
   });
 });
 
-/** DELETE /flocks/:id — deactivate a flock */
+/** DELETE /flocks/:id/permanent — permanently delete a flock and all its data */
+router.delete("/flocks/:id/permanent", requireRole("admin"), async (req, res): Promise<void> => {
+  const flockId = parseInt(req.params.id, 10);
+  const farmId = req.user?.farmId;
+
+  if (!farmId) {
+    res.status(400).json({ error: "No farm associated with this user" });
+    return;
+  }
+
+  const [existing] = await db
+    .select()
+    .from(flocksTable)
+    .where(and(eq(flocksTable.id, flockId), eq(flocksTable.farmId, farmId)))
+    .limit(1);
+
+  if (!existing) {
+    res.status(404).json({ error: "Flock not found" });
+    return;
+  }
+
+  // Delete related records that don't have CASCADE (broiler tables cascade automatically)
+  await db.delete(dailyRecordsTable).where(eq(dailyRecordsTable.flockId, flockId));
+  await db.delete(eggProductionTable).where(eq(eggProductionTable.flockId, flockId));
+  await db.delete(expensesTable).where(eq(expensesTable.flockId, flockId));
+  await db.delete(vaccinationsTable).where(eq(vaccinationsTable.flockId, flockId));
+  await db.delete(feedIngredientsTable).where(eq(feedIngredientsTable.flockId, flockId));
+
+  // Delete the flock (broiler_daily_records and broiler_sales cascade automatically)
+  await db.delete(flocksTable).where(eq(flocksTable.id, flockId));
+
+  if (req.session?.activeFlockId === flockId) {
+    req.session.activeFlockId = undefined;
+  }
+
+  res.sendStatus(204);
+});
+
+/** DELETE /flocks/:id — archive a flock (deactivate) */
 router.delete("/flocks/:id", requireRole("admin"), async (req, res): Promise<void> => {
   const flockId = parseInt(req.params.id, 10);
   const farmId = req.user?.farmId;

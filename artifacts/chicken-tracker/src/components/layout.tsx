@@ -127,7 +127,7 @@ function FlockSwitcher() {
           <div className="px-3 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider border-b border-border">
             Switch Flock
           </div>
-          {flocks.map(flock => {
+          {flocks.filter(f => f.isActive).map(flock => {
             const isBroiler = (flock as any).birdType === "broiler";
             const isSelected = activeFlock?.id === flock.id;
             return (
@@ -152,9 +152,6 @@ function FlockSwitcher() {
                 )}>
                   {isBroiler ? "Broiler" : "Layer"}
                 </span>
-                {!flock.isActive && (
-                  <span className="text-xs text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full">archived</span>
-                )}
               </button>
             );
           })}

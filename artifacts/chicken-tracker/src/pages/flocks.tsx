@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Layout } from "@/components/layout";
-import { useGetFlocks, useCreateFlock, useArchiveFlock } from "@workspace/api-client-react";
+import { useGetFlocks, useCreateFlock, useArchiveFlock, customFetch } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useFlock } from "@/lib/flock-context";
 import { useAuth } from "@/lib/auth";
-import { Layers, Plus, X, Loader2, Archive, CheckCircle2, ArrowRightLeft, Flame, Egg, ChevronRight, ArrowLeft } from "lucide-react";
+import { Layers, Plus, X, Loader2, Archive, CheckCircle2, ArrowRightLeft, Flame, Egg, ChevronRight, ArrowLeft, Trash2 } from "lucide-react";
 
 type BirdType = "layer" | "broiler";
 type CreateStep = "choose-type" | "fill-details";
@@ -17,6 +17,24 @@ export default function FlocksPage() {
 
   const createMutation = useCreateFlock();
   const archiveMutation = useArchiveFlock();
+
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  const handlePermanentDelete = async (flock: { id: number; name: string }) => {
+    if (!confirm(
+      `⚠️ PERMANENTLY DELETE "${flock.name}"?\n\nThis will erase ALL records including daily entries, expenses, vaccinations, and sales. This cannot be undone.\n\nClick OK to confirm.`
+    )) return;
+    setDeletingId(flock.id);
+    try {
+      await customFetch(`/api/flocks/${flock.id}/permanent`, { method: "DELETE" });
+      queryClient.invalidateQueries({ queryKey: ["/api/flocks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/active-flock"] });
+    } catch {
+      alert("Failed to delete flock. Please try again.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const [showCreate, setShowCreate] = useState(false);
   const [createStep, setCreateStep] = useState<CreateStep>("choose-type");
@@ -337,6 +355,20 @@ export default function FlocksPage() {
                     >
                       <Archive className="w-3.5 h-3.5" />
                       Archive
+                    </button>
+                  )}
+                  {canAdmin && !flock.isActive && (
+                    <button
+                      onClick={() => handlePermanentDelete({ id: flock.id, name: flock.name })}
+                      disabled={deletingId === flock.id}
+                      title="Permanently delete this flock and all its data"
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-destructive/30 text-destructive hover:bg-destructive hover:text-white transition-colors disabled:opacity-50"
+                    >
+                      {deletingId === flock.id
+                        ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : <Trash2 className="w-3.5 h-3.5" />
+                      }
+                      {deletingId === flock.id ? "Deleting..." : "Delete"}
                     </button>
                   )}
                 </div>

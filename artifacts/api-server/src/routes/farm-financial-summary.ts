@@ -1,0 +1,81 @@
+import { Router, type IRouter } from "express";
+import { eq } from "drizzle-orm";
+import {
+  db,
+  flocksTable,
+  dailyRecordsTable,
+  expensesTable,
+  broilerSalesTable,
+} from "@workspace/db";
+import { sql } from "drizzle-orm";
+
+const router: IRouter = Router();
+
+router.get("/farm-financial-summary", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  if (!farmId) {
+    res.status(400).json({ error: "No farm associated with this user" });
+    return;
+  }
+
+  const flocks = await db
+    .select()
+    .from(flocksTable)
+    .where(eq(flocksTable.farmId, farmId));
+
+  const results = await Promise.all(
+    flocks.map(async (flock) => {
+      const isBroiler = flock.birdType === "broiler";
+
+      let totalRevenue = 0;
+
+      if (!isBroiler) {
+        const [rev] = await db
+          .select({
+            total: sql<number>`COALESCE(SUM(egg_revenue_ugx),0) + COALESCE(SUM(cull_revenue_ugx),0) + COALESCE(SUM(poo_revenue_ugx),0)`,
+          })
+          .from(dailyRecordsTable)
+          .where(eq(dailyRecordsTable.flockId, flock.id));
+        totalRevenue = Number(rev?.total ?? 0);
+      } else {
+        const [rev] = await db
+          .select({
+            total: sql<number>`COALESCE(SUM(total_revenue_ugx),0)`,
+          })
+          .from(broilerSalesTable)
+          .where(eq(broilerSalesTable.flockId, flock.id));
+        totalRevenue = Number(rev?.total ?? 0);
+      }
+
+      const [exp] = await db
+        .select({
+          total: sql<number>`COALESCE(SUM(amount_ugx),0)`,
+        })
+        .from(expensesTable)
+        .where(eq(expensesTable.flockId, flock.id));
+      const totalExpenses = Number(exp?.total ?? 0);
+
+      return {
+        flockId: flock.id,
+        flockName: flock.name,
+        birdType: flock.birdType ?? "layer",
+        startDate: flock.startDate,
+        isActive: flock.isActive,
+        numberOfBirds: flock.numberOfBirds,
+        totalRevenue,
+        totalExpenses,
+        netProfit: totalRevenue - totalExpenses,
+      };
+    })
+  );
+
+  const farmTotal = {
+    totalRevenue: results.reduce((s, r) => s + r.totalRevenue, 0),
+    totalExpenses: results.reduce((s, r) => s + r.totalExpenses, 0),
+    netProfit: results.reduce((s, r) => s + r.netProfit, 0),
+  };
+
+  res.json({ flocks: results, farmTotal });
+});
+
+export default router;

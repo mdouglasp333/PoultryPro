@@ -8,7 +8,9 @@ import {
   useGetEggProduction,
   useGetSummary,
   useGetFeedFormulation,
+  customFetch,
 } from "@workspace/api-client-react";
+import { useQuery } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
 import { useAuth } from "@/lib/auth";
 import { useFlock } from "@/lib/flock-context";
@@ -960,16 +962,157 @@ function FinancialTab({
   expenses: any[];
   feedCostForRecord: (date: string, kg: number) => number;
 }) {
-  if (!summary) return <div className="p-8 text-center text-muted-foreground">Loading financial data...</div>;
+  const { flocks, activeFlock } = useFlock();
+  const [viewMode, setViewMode] = useState<"active" | "farm" | number>("active");
 
-  const s = summary;
   const formatUGX = (v: number) =>
     new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
 
-  // Build monthly feed cost from records
+  const { data: farmData, isLoading: farmLoading } = useQuery({
+    queryKey: ["/api/farm-financial-summary"],
+    queryFn: () => customFetch<any>("/api/farm-financial-summary"),
+    enabled: viewMode !== "active",
+  });
+
+  const archivedFlocks = flocks.filter(f => !f.isActive);
+
+  const viewSelector = (
+    <div className="bg-card rounded-xl border border-border p-3 flex flex-wrap items-center gap-3 mb-5">
+      <span className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
+        <TrendingUp className="w-4 h-4" /> Viewing:
+      </span>
+      <select
+        value={viewMode === "active" ? "active" : viewMode === "farm" ? "farm" : String(viewMode)}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === "active") setViewMode("active");
+          else if (v === "farm") setViewMode("farm");
+          else setViewMode(Number(v));
+        }}
+        className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+      >
+        <option value="active">Active Flock — {activeFlock?.name ?? "None"}</option>
+        {archivedFlocks.map(f => (
+          <option key={f.id} value={String(f.id)}>{f.name} (archived)</option>
+        ))}
+        <option value="farm">All Flocks — Entire Farm</option>
+      </select>
+    </div>
+  );
+
+  // ── Farm-wide overview ──────────────────────────────────────────────────
+  if (viewMode === "farm") {
+    if (farmLoading || !farmData) {
+      return <div className="p-8 text-center text-muted-foreground">Loading farm data…</div>;
+    }
+    const { flocks: flockList, farmTotal } = farmData;
+    return (
+      <div className="space-y-6">
+        {viewSelector}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            { label: "Farm Total Revenue", value: formatUGX(farmTotal.totalRevenue), color: "text-green-600" },
+            { label: "Farm Total Expenses", value: formatUGX(farmTotal.totalExpenses), color: "text-destructive" },
+            { label: "Farm Net Profit / Loss", value: formatUGX(farmTotal.netProfit), color: farmTotal.netProfit >= 0 ? "text-green-600" : "text-destructive" },
+          ].map(k => (
+            <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-4 shadow-sm">
+              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{k.label}</p>
+              <p className={`font-display font-bold text-xl ${k.color}`}>{k.value}</p>
+            </div>
+          ))}
+        </div>
+        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+          <div className="p-5 border-b border-border flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-primary" />
+            <h3 className="font-display font-bold text-base">Per-Flock Breakdown</h3>
+          </div>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-muted/40">
+                <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">Flock</th>
+                <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">Type</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wide">Revenue</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wide">Expenses</th>
+                <th className="px-5 py-3 text-right text-xs font-semibold text-muted-foreground uppercase tracking-wide">Net Profit</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {flockList.map((f: any) => (
+                <tr key={f.flockId} className="hover:bg-muted/20 transition-colors">
+                  <td className="px-5 py-3 font-medium">
+                    {f.flockName}
+                    {!f.isActive && (
+                      <span className="ml-2 text-xs text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full">archived</span>
+                    )}
+                    {f.isActive && activeFlock?.id === f.flockId && (
+                      <span className="ml-2 text-xs text-primary bg-primary/10 px-1.5 py-0.5 rounded-full">active</span>
+                    )}
+                  </td>
+                  <td className="px-5 py-3 text-muted-foreground capitalize">{f.birdType}</td>
+                  <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(f.totalRevenue)}</td>
+                  <td className="px-5 py-3 text-right font-semibold text-destructive">{formatUGX(f.totalExpenses)}</td>
+                  <td className={`px-5 py-3 text-right font-bold ${f.netProfit >= 0 ? "text-green-600" : "text-destructive"}`}>
+                    {formatUGX(f.netProfit)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="bg-muted/30 font-bold border-t-2 border-border">
+                <td className="px-5 py-3" colSpan={2}>Farm Total ({flockList.length} flocks)</td>
+                <td className="px-5 py-3 text-right text-green-600">{formatUGX(farmTotal.totalRevenue)}</td>
+                <td className="px-5 py-3 text-right text-destructive">{formatUGX(farmTotal.totalExpenses)}</td>
+                <td className={`px-5 py-3 text-right ${farmTotal.netProfit >= 0 ? "text-green-600" : "text-destructive"}`}>
+                  {formatUGX(farmTotal.netProfit)}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Specific archived flock view ────────────────────────────────────────
+  if (typeof viewMode === "number") {
+    if (farmLoading || !farmData) {
+      return <div className="p-8 text-center text-muted-foreground">Loading…</div>;
+    }
+    const flockData = farmData.flocks.find((f: any) => f.flockId === viewMode);
+    if (!flockData) {
+      return <div className="p-8 text-center text-muted-foreground">Flock not found.</div>;
+    }
+    return (
+      <div className="space-y-6">
+        {viewSelector}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            { label: "Total Revenue", value: formatUGX(flockData.totalRevenue), color: "text-green-600" },
+            { label: "Total Expenses", value: formatUGX(flockData.totalExpenses), color: "text-destructive" },
+            { label: "Net Profit / Loss", value: formatUGX(flockData.netProfit), color: flockData.netProfit >= 0 ? "text-green-600" : "text-destructive" },
+          ].map(k => (
+            <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-4 shadow-sm">
+              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{k.label}</p>
+              <p className={`font-display font-bold text-xl ${k.color}`}>{k.value}</p>
+            </div>
+          ))}
+        </div>
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-sm text-amber-800">
+          <TrendingUp className="w-4 h-4 flex-shrink-0 mt-0.5" />
+          <span>This is a simplified summary for an archived flock (revenue from sales + expenses). Switch to this flock using the sidebar dropdown for full daily records, charts, and detailed analysis.</span>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Active flock detailed view ──────────────────────────────────────────
+  if (!summary) return <div className="p-8 text-center text-muted-foreground">Loading financial data...</div>;
+
+  const s = summary;
+
   const monthlyCosts: Record<string, { feedCost: number; revenue: number; otherExpenses: number }> = {};
   for (const r of records) {
-    const month = r.date.substring(0, 7); // "YYYY-MM"
+    const month = r.date.substring(0, 7);
     if (!monthlyCosts[month]) monthlyCosts[month] = { feedCost: 0, revenue: 0, otherExpenses: 0 };
     monthlyCosts[month].feedCost += feedCostForRecord(r.date, r.feedConsumedKg ?? 0);
     monthlyCosts[month].revenue += (r.eggRevenueUgx ?? 0) + (r.cullRevenueUgx ?? 0);
@@ -1003,6 +1146,8 @@ function FinancialTab({
 
   return (
     <div className="space-y-6">
+      {viewSelector}
+
       {/* KPI cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {kpis.map((k) => (
