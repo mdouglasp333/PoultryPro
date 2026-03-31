@@ -261,7 +261,14 @@ const BROILER_INGREDIENTS = [
 const STORAGE_KEY = "broiler_ingredient_prices";
 
 function BroilerFeedFormulationView({ flock }: { flock: any }) {
-  const [selectedFormula, setSelectedFormula] = useState<BroilerFormulaKey>("ugachick");
+  const [selectedFormula, setSelectedFormula] = useState<BroilerFormulaKey>(
+    () => (localStorage.getItem("broiler_selected_formula") as BroilerFormulaKey) ?? "ugachick"
+  );
+
+  const changeFormula = (f: BroilerFormulaKey) => {
+    setSelectedFormula(f);
+    localStorage.setItem("broiler_selected_formula", f);
+  };
   const [flockAgeDays, setFlockAgeDays] = useState(0);
 
   // Fetch live bird count directly from the broiler summary (birdsAlive = start − deaths)
@@ -343,7 +350,7 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
               {(["ugachick", "koudijs", "hendrix"] as BroilerFormulaKey[]).map(f => (
                 <button
                   key={f}
-                  onClick={() => setSelectedFormula(f)}
+                  onClick={() => changeFormula(f)}
                   className={`px-3.5 py-1.5 text-xs font-bold capitalize transition-colors ${selectedFormula === f ? "bg-orange-500 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}
                 >
                   {f === "ugachick" ? "Ugachick" : f === "koudijs" ? "Koudijs" : "Hendrix"}

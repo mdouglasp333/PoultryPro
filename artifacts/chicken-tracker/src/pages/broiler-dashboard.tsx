@@ -153,6 +153,17 @@ export default function BroilerDashboard() {
   const [vaccinations, setVaccinations] = useState<VaccinationEntry[]>([]);
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "feed">("overview");
+  const [selectedFormula, setSelectedFormula] = useState<"ugachick" | "koudijs" | "hendrix">(
+    () => (localStorage.getItem("broiler_selected_formula") as "ugachick" | "koudijs" | "hendrix") ?? "ugachick"
+  );
+
+  const changeFormula = (f: "ugachick" | "koudijs" | "hendrix") => {
+    setSelectedFormula(f);
+    localStorage.setItem("broiler_selected_formula", f);
+  };
+
+  const formulaLabel = (f: string) =>
+    f === "ugachick" ? "Ugachick" : f === "koudijs" ? "Koudijs" : "Hendrix";
 
   useEffect(() => {
     setLoading(true);
@@ -289,6 +300,29 @@ export default function BroilerDashboard() {
 
         return (
           <div className="space-y-6">
+            {/* Formula selector */}
+            <div className="bg-card rounded-2xl border border-border shadow-sm p-4 flex flex-wrap items-center gap-3">
+              <span className="text-sm font-semibold text-muted-foreground">Feed Formula:</span>
+              <div className="flex rounded-xl overflow-hidden border border-border">
+                {(["ugachick", "koudijs", "hendrix"] as const).map(f => (
+                  <button
+                    key={f}
+                    onClick={() => changeFormula(f)}
+                    className={`px-4 py-1.5 text-xs font-bold capitalize transition-colors ${
+                      selectedFormula === f
+                        ? "bg-orange-500 text-white"
+                        : "bg-card text-muted-foreground hover:bg-muted"
+                    }`}
+                  >
+                    {formulaLabel(f)}
+                  </button>
+                ))}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                Selection also applies in Feed Formulation page
+              </span>
+            </div>
+
             {/* Today's feed card */}
             <div className="bg-orange-50 border border-orange-200 rounded-2xl p-5">
               <div className="flex items-center gap-2 mb-3">
@@ -313,8 +347,8 @@ export default function BroilerDashboard() {
                   </div>
                   <div className="text-sm space-y-0.5 text-muted-foreground">
                     <p><span className="font-semibold text-foreground">{todayG} g</span> / bird today</p>
-                    <p><span className="font-semibold text-foreground">{(todayKg / (birds / 1000)).toFixed(1)}</span> bags of 1 000 kg (approx)</p>
-                    <p className="text-xs">Standard: Ugachick Broiler 2023</p>
+                    <p><span className="font-semibold text-foreground">{(todayKg / 50).toFixed(1)}</span> bags of 50 kg (approx)</p>
+                    <p className="text-xs">Standard: {formulaLabel(selectedFormula)} Broiler</p>
                   </div>
                 </div>
               )}
@@ -359,7 +393,7 @@ export default function BroilerDashboard() {
                 <Calendar className="w-4 h-4 text-orange-500" />
                 <div>
                   <h3 className="font-display font-bold text-foreground">7-Day Feed Schedule</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">Based on {birds.toLocaleString()} live birds · Ugachick standard</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Based on {birds.toLocaleString()} live birds · {formulaLabel(selectedFormula)} standard</p>
                 </div>
               </div>
               <div className="overflow-x-auto">
