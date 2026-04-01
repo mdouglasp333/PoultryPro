@@ -29,14 +29,15 @@ export const FORMULA_PRESETS: Record<string, FormulaPreset> = {
   klc5: {
     label: 'Koudijs KLC5%',
     ingredients: [
-      { name: 'Galdus Layer',     preStarter:11, starter:0,  grower:0,  developer:0,   preLayer:0,   prePeak:0,   layer1:0,   layer2:0   },
+      // Pre-Starter: Galdus Layer at 84 g/bird (not a bag quantity — stored as g/bird convention)
+      { name: 'Galdus Layer',     preStarter:84, starter:0,  grower:0,  developer:0,   preLayer:0,   prePeak:0,   layer1:0,   layer2:0   },
       { name: 'KBC 30/35',        preStarter:0,  starter:50, grower:50, developer:0,   preLayer:0,   prePeak:0,   layer1:0,   layer2:0   },
-      { name: 'KLC 5',            defaultPricePerKgUgx:4200, preStarter:0,  starter:0,  grower:0,  developer:50,  preLayer:50,  prePeak:50,  layer1:50,  layer2:50  },
-      { name: 'Broken Maize',     preStarter:0,  starter:76, grower:87, developer:260, preLayer:50,  prePeak:50,  layer1:40,  layer2:30  },
-      { name: 'Maize Bran',       preStarter:0,  starter:17, grower:30, developer:110, preLayer:180, prePeak:100, layer1:70,  layer2:60  },
-      { name: 'Soya Cake',        preStarter:0,  starter:0,  grower:0,  developer:180, preLayer:100, prePeak:70,  layer1:60,  layer2:60  },
-      { name: 'Sun Flower',       preStarter:0,  starter:0,  grower:0,  developer:100, preLayer:70,  prePeak:60,  layer1:50,  layer2:50  },
-      { name: 'Limestone/Shells', preStarter:0,  starter:0,  grower:0,  developer:60,  preLayer:80,  prePeak:110, layer1:120, layer2:117 },
+      { name: 'KLC 5',            defaultPricePerKgUgx:4200, preStarter:0, starter:0,  grower:0,  developer:50,  preLayer:50,  prePeak:50,  layer1:50,  layer2:50  },
+      { name: 'Broken Maize',     preStarter:0,  starter:76, grower:87, developer:560, preLayer:350, prePeak:360, layer1:390, layer2:390 },
+      { name: 'Maize Bran',       preStarter:0,  starter:17, grower:30, developer:260, preLayer:260, prePeak:240, layer1:240, layer2:230 },
+      { name: 'Soya Cake',        preStarter:0,  starter:0,  grower:0,  developer:110, preLayer:180, prePeak:200, layer1:150, layer2:150 },
+      { name: 'Sun Flower',       preStarter:0,  starter:0,  grower:0,  developer:0,   preLayer:100, prePeak:70,  layer1:60,  layer2:60  },
+      { name: 'Limestone/Shells', preStarter:0,  starter:0,  grower:0,  developer:20,  preLayer:60,  prePeak:80,  layer1:110, layer2:120 },
     ],
   },
   klc10: {
