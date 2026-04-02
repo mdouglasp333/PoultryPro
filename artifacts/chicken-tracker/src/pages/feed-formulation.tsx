@@ -548,25 +548,13 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                               const row = KOUDIJS_FORMULA[ph.key]?.find(r => r.ingredient === ing);
                               const kg = row?.kg ?? null;
                               const note = row?.note ?? null;
-                              const gPerBird = row?.gPerBird ?? null;
-                              const cost = kg != null && pricePerKg > 0 ? kg * pricePerKg : null;
-                              const costPerBird = gPerBird != null && pricePerKg > 0
-                                ? (gPerBird / 1000) * pricePerKg : null;
-                              const hasBg = kg != null || gPerBird != null;
+                              const hasBg = kg != null || note != null;
                               return (
                                 <td key={ph.key} className="px-3 py-2.5 text-center border-x" style={{ background: hasBg ? ph.bg : 'transparent', borderColor: `${ph.color}22` }}>
                                   {note ? (
-                                    <>
-                                      <div className="text-xs font-semibold text-violet-700">{note}</div>
-                                      {costPerBird != null && (
-                                        <div className="text-xs mt-0.5 text-violet-500 font-medium">{UGX(costPerBird)}/bird</div>
-                                      )}
-                                    </>
+                                    <div className="text-xs font-semibold text-violet-700">{note}</div>
                                   ) : kg != null ? (
-                                    <>
-                                      <div className="font-bold text-foreground">{kg} kg</div>
-                                      {cost != null && <div className="text-xs mt-0.5" style={{ color: ph.color }}>{UGX(cost)}</div>}
-                                    </>
+                                    <div className="font-bold text-foreground">{kg} kg</div>
                                   ) : (
                                     <span className="text-muted-foreground/40 text-xs">—</span>
                                   )}
@@ -585,61 +573,30 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                         <td className="px-3 py-3 text-center text-muted-foreground" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
                         {koudijsBagCosts.map(ph => (
                           <td key={ph.key} className="px-3 py-3 text-center border-x font-bold" style={{ color: ph.color, borderColor: `${ph.color}22` }}>
-                            {ph.bagTotal ? (
-                              <>
-                                <div>{ph.bagTotal} Kg</div>
-                                {anyPricedK && ph.costPerBag! > 0 && (
-                                  <div className="text-xs font-normal text-amber-700 mt-0.5">{UGX(ph.costPerBag!)}/bag</div>
-                                )}
-                              </>
-                            ) : "—"}
+                            {ph.bagTotal ? ph.bagTotal + " Kg" : "—"}
                           </td>
                         ))}
                       </tr>
-                      {anyPricedK && (
-                        <tr className="border-t border-border/60" style={{ background: 'rgba(251,191,36,0.06)' }}>
-                          <td className="sticky left-0 z-10 px-4 py-2.5 text-sm font-semibold text-amber-800 bg-amber-50/60 italic" style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
-                            Cost / kg of mix
-                          </td>
-                          <td className="px-3 py-2.5 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
-                          {koudijsBagCosts.map(ph => (
-                            <td key={ph.key} className="px-3 py-2.5 text-center border-x text-xs font-medium text-amber-600 italic" style={{ borderColor: `${ph.color}22` }}>
-                              {ph.costPerKg ? UGX(ph.costPerKg) : "—"}
-                            </td>
-                          ))}
-                        </tr>
-                      )}
                       <tr className="border-t border-border/60 bg-muted/20">
                         <td className="sticky left-0 z-10 px-4 py-2 text-xs font-medium text-muted-foreground bg-muted/20" style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
                           Total feed for flock
                         </td>
                         <td className="px-3 py-2 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
                         {KOUDIJS_PHASES.map(ph => {
-                          // Pre-starter: Galdus at 134 g/bird × starting birds
                           if (ph.key === "preStarter") {
                             const totalKg = (134 / 1000) * startingBirds;
-                            const priceGaldus = Number(ingredientPrices["Galdus Pre-Starter"]) || 0;
-                            const totalCost = priceGaldus > 0 ? totalKg * priceGaldus : null;
                             return (
                               <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-semibold text-muted-foreground" style={{ borderColor: `${ph.color}22` }}>
                                 <div>{totalKg.toFixed(1)} kg</div>
                                 <div className="text-violet-500 text-[10px] mt-0.5">{startingBirds.toLocaleString()} birds × 134 g</div>
-                                {totalCost != null && <div className="text-amber-600 font-bold mt-0.5">{UGX(totalCost)}</div>}
                               </td>
                             );
                           }
                           const req = phaseReqs.find(r => r.key === ph.key);
-                          const bc = koudijsBagCosts.find(b => b.key === ph.key);
                           const totalKg = req?.totalKgFlock ?? null;
-                          const totalCost = bc?.costPerKg && totalKg ? bc.costPerKg * totalKg : null;
                           return (
                             <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-semibold text-muted-foreground" style={{ borderColor: `${ph.color}22` }}>
-                              {totalKg != null && totalKg > 0 ? (
-                                <>
-                                  <div>{Math.round(totalKg).toLocaleString()} kg</div>
-                                  {totalCost && <div className="text-amber-600 font-bold">{UGX(totalCost)}</div>}
-                                </>
-                              ) : "—"}
+                              {totalKg != null && totalKg > 0 ? `${Math.round(totalKg).toLocaleString()} kg` : "—"}
                             </td>
                           );
                         })}
@@ -784,7 +741,6 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                           {BROILER_PHASES.map(ph => {
                             const row = BROILER_FORMULAS[ph.key].find(r => r.ingredient === ing);
                             const kgPer100 = row ? row[selectedFormula] : 0;
-                            const cost = pricePerKg > 0 && kgPer100 > 0 ? kgPer100 * pricePerKg : null;
                             return (
                               <td
                                 key={ph.key}
@@ -792,9 +748,6 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                                 style={{ background: kgPer100 > 0 ? ph.bg : 'transparent', borderColor: `${ph.color}22` }}
                               >
                                 <div className="font-bold text-foreground text-sm">{kgPer100 > 0 ? `${kgPer100.toFixed(1)} kg` : "—"}</div>
-                                {cost !== null && (
-                                  <div className="text-xs mt-0.5" style={{ color: ph.color }}>{UGX(cost)}</div>
-                                )}
                               </td>
                             );
                           })}
@@ -822,40 +775,6 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                         );
                       })}
                     </tr>
-                    {/* Cost per 100kg row */}
-                    {anyPriced && (
-                      <tr className="border-t border-border/60" style={{ background: 'rgba(251,191,36,0.06)' }}>
-                        <td
-                          className="sticky left-0 z-10 px-4 py-2.5 text-sm font-semibold text-amber-800 bg-amber-50/60"
-                          style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
-                        >
-                          Cost / 100 kg batch
-                        </td>
-                        <td className="px-3 py-2.5 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
-                        {phaseCosts.map(ph => (
-                          <td key={ph.key} className="px-3 py-2.5 text-center border-x font-bold text-amber-700 text-sm" style={{ borderColor: `${ph.color}22` }}>
-                            {ph.costPer100kg > 0 ? UGX(ph.costPer100kg) : "—"}
-                          </td>
-                        ))}
-                      </tr>
-                    )}
-                    {/* Cost per kg of feed */}
-                    {anyPriced && (
-                      <tr className="border-t border-border/40" style={{ background: 'rgba(251,191,36,0.04)' }}>
-                        <td
-                          className="sticky left-0 z-10 px-4 py-2 text-xs font-medium text-amber-700 bg-amber-50/40 italic"
-                          style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
-                        >
-                          Cost / kg of feed
-                        </td>
-                        <td className="px-3 py-2 text-center" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
-                        {phaseCosts.map(ph => (
-                          <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-medium text-amber-600 italic" style={{ borderColor: `${ph.color}22` }}>
-                            {ph.costPerKg > 0 ? UGX(ph.costPerKg) : "—"}
-                          </td>
-                        ))}
-                      </tr>
-                    )}
                     {/* Flock total kg row */}
                     <tr className="border-t border-border/60 bg-muted/20">
                       <td
@@ -868,7 +787,6 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                       {phaseCosts.map(ph => (
                         <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-semibold text-muted-foreground" style={{ borderColor: `${ph.color}22` }}>
                           {Math.round(ph.totalKgFlock).toLocaleString()} kg
-                          {ph.totalPhaseCost > 0 && <div className="text-amber-600 font-bold">{UGX(ph.totalPhaseCost)}</div>}
                         </td>
                       ))}
                     </tr>
@@ -1290,8 +1208,6 @@ export default function FeedFormulationPage() {
                       {phases.map(phase => {
                         const t    = phaseTheme(phase);
                         const val  = ing[phase] ?? 0;
-                        const cost = val > 0 && (ing.pricePerKgUgx || 0) > 0
-                          ? val * (ing.pricePerKgUgx || 0) : null;
                         return (
                           <td
                             key={phase}
@@ -1318,11 +1234,6 @@ export default function FeedFormulationPage() {
                               style={val > 0 ? { color: ingColor, fontWeight: 600 } : {}}
                               placeholder="—"
                             />
-                            {cost !== null && (
-                              <div className="text-[10px] text-amber-700 font-medium mt-0.5 leading-tight">
-                                {UGX(cost)}
-                              </div>
-                            )}
                           </td>
                         );
                       })}
@@ -1359,54 +1270,6 @@ export default function FeedFormulationPage() {
                   })}
                 </tr>
 
-                {/* Total Cost / batch row */}
-                {ingredients.some(ing => (ing.pricePerKgUgx || 0) > 0) && (() => {
-                  const anyPrice = ingredients.some(ing => (ing.pricePerKgUgx || 0) > 0);
-                  if (!anyPrice) return null;
-                  return (
-                    <>
-                      <tr className="border-t border-border/60" style={{ background: 'rgba(251,191,36,0.07)' }}>
-                        <td className="sticky left-0 z-10 px-4 py-3 font-semibold text-amber-800" style={{ background: 'rgba(251,191,36,0.10)', boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
-                          Total Cost / batch
-                          <div className="text-xs font-normal text-amber-700/70">at current prices</div>
-                        </td>
-                        <td style={{ background: 'rgba(251,191,36,0.05)' }} />
-                        {phases.map(phase => {
-                          const t = phaseTheme(phase);
-                          const batchCost = ingredients.reduce((s, ing) =>
-                            s + ((ing[phase] || 0) * (ing.pricePerKgUgx || 0)), 0);
-                          return (
-                            <td key={phase} className="px-3 py-3 text-center border-x font-bold text-amber-700"
-                              style={{ borderColor: `${t.pillBorder}44` }}>
-                              {batchCost > 0
-                                ? UGX(batchCost)
-                                : <span className="text-muted-foreground/30 font-normal text-xs">—</span>}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                      <tr className="border-t border-border/40" style={{ background: 'rgba(251,191,36,0.04)' }}>
-                        <td className="sticky left-0 z-10 px-4 py-2 text-xs font-medium text-amber-700 italic" style={{ background: 'rgba(251,191,36,0.06)', boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
-                          Cost / kg of feed
-                        </td>
-                        <td style={{ background: 'rgba(251,191,36,0.03)' }} />
-                        {phases.map(phase => {
-                          const t = phaseTheme(phase);
-                          const batchSize = ingredients.reduce((s, ing) => s + (ing[phase] || 0), 0);
-                          const batchCost = ingredients.reduce((s, ing) =>
-                            s + ((ing[phase] || 0) * (ing.pricePerKgUgx || 0)), 0);
-                          const cpk = batchSize > 0 ? batchCost / batchSize : 0;
-                          return (
-                            <td key={phase} className="px-3 py-2 text-center border-x text-xs font-medium text-amber-600 italic"
-                              style={{ borderColor: `${t.pillBorder}44` }}>
-                              {cpk > 0 ? UGX(cpk) : <span className="text-muted-foreground/30">—</span>}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    </>
-                  );
-                })()}
               </tbody>
             </table>
           </div>
