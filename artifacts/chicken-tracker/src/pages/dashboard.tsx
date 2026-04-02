@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { 
   useGetSummary, 
   useGetVaccinationSchedule,
-  useUpdateVaccinationEntry
+  useUpdateVaccinationEntry,
+  useGetFeedFormulation,
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { playAlert, playWarning, playAlertAuto, playWarningAuto } from "@/lib/sounds";
@@ -65,6 +66,17 @@ function layerFeedPhase(ageWeeks: number): string {
   return "Layer 2";
 }
 
+const PHASE_KEYS: Record<string, string> = {
+  "Pre Starter": "preStarter",
+  Starter:       "starter",
+  Grower:        "grower",
+  Developer:     "developer",
+  "Pre Layer":   "preLayer",
+  "Pre Peak":    "prePeak",
+  "Layer 1":     "layer1",
+  "Layer 2":     "layer2",
+};
+
 const LAYER_PHASE_META: Record<string, { color: string; bg: string; border: string }> = {
   "Pre Starter": { color: "text-slate-700",  bg: "bg-slate-100",   border: "border-slate-200" },
   "Starter":     { color: "text-amber-700",  bg: "bg-amber-50",    border: "border-amber-200" },
@@ -79,6 +91,7 @@ const LAYER_PHASE_META: Record<string, { color: string; bg: string; border: stri
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetSummary();
   const { data: vaccines, isLoading: loadingVaccines } = useGetVaccinationSchedule();
+  const { data: formulation } = useGetFeedFormulation();
   const updateVaccine = useUpdateVaccinationEntry();
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -684,6 +697,20 @@ export default function Dashboard() {
         const todayKg = data.dailyFeedRequirementKg || 0;
         const phaseMeta = LAYER_PHASE_META[todayPhase] ?? LAYER_PHASE_META["Starter"];
 
+        // Build cost-per-kg lookup from feed ingredient prices
+        const phaseCostPerKg: Record<string, number> = {};
+        if (formulation?.ingredients) {
+          for (const phaseKey of ["preStarter","starter","grower","developer","preLayer","prePeak","layer1","layer2"]) {
+            let totalQty = 0, totalCost = 0;
+            for (const ing of formulation.ingredients) {
+              const qty = (ing as any)[phaseKey] ?? 0;
+              totalQty += qty;
+              totalCost += qty * ing.pricePerKgUgx;
+            }
+            phaseCostPerKg[phaseKey] = totalQty > 0 ? totalCost / totalQty : 0;
+          }
+        }
+
         const upcoming = Array.from({ length: 7 }, (_, i) => {
           const dayN = totalDays + i;
           const weeksN = dayN / 7;
@@ -693,7 +720,9 @@ export default function Dashboard() {
           const dateObj = new Date();
           dateObj.setDate(dateObj.getDate() + i);
           const dateStr = format(dateObj, "d MMM");
-          return { dayN, weeksN, phase, gPerBird, totalKg, dateStr };
+          const phaseKey = PHASE_KEYS[phase] ?? "starter";
+          const costUgx = totalKg * (phaseCostPerKg[phaseKey] ?? 0);
+          return { dayN, weeksN, phase, gPerBird, totalKg, dateStr, costUgx };
         });
 
         const phases = [
@@ -755,7 +784,7 @@ export default function Dashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-muted/40">
-                      {["Date", "Day", "Phase", "g/bird", "Total (kg)", "Bags (50kg)"].map(h => (
+                      {["Date", "Day", "Phase", "g/bird", "Total (kg)", "Cost (UGX)", "Bags (50kg)"].map(h => (
                         <th key={h} className={`px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide ${h === "Date" || h === "Phase" ? "text-left" : "text-right"}`}>{h}</th>
                       ))}
                     </tr>
@@ -774,6 +803,9 @@ export default function Dashboard() {
                           </td>
                           <td className="px-4 py-3 text-right font-medium">{row.gPerBird.toFixed(0)} g</td>
                           <td className="px-4 py-3 text-right font-semibold">{row.totalKg.toFixed(1)} kg</td>
+                          <td className="px-4 py-3 text-right font-semibold text-amber-700">
+                            {row.costUgx > 0 ? Math.round(row.costUgx).toLocaleString() : "—"}
+                          </td>
                           <td className="px-4 py-3 text-right text-muted-foreground">{(row.totalKg / 50).toFixed(2)}</td>
                         </tr>
                       );
