@@ -835,6 +835,11 @@ export default function BroilerReport() {
                 <ProfitBreakdown
                   dailyFinancials={data.dailyFinancials}
                   flockType="broiler"
+                  overrideTotals={{
+                    revenue: data.totalActualRevenueUgx,
+                    expenses: data.totalOtherExpensesUgx,
+                    profit: data.netProfitUgx,
+                  }}
                 />
               )}
             </>

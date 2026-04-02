@@ -101,20 +101,25 @@ function aggregate(data: DailyFinancial[], period: Period) {
 interface Props {
   dailyFinancials: DailyFinancial[];
   flockType?: "layer" | "broiler";
+  /** Pass the API's authoritative totals so KPI cards are always accurate */
+  overrideTotals?: { revenue: number; expenses: number; profit: number };
 }
 
-export function ProfitBreakdown({ dailyFinancials, flockType = "layer" }: Props) {
+export function ProfitBreakdown({ dailyFinancials, flockType = "layer", overrideTotals }: Props) {
   const [period, setPeriod] = useState<Period>("week");
 
   const rows = useMemo(() => aggregate(dailyFinancials, period), [dailyFinancials, period]);
 
-  const totals = useMemo(() => {
+  const computedTotals = useMemo(() => {
     const t = rows.reduce(
       (acc, r) => ({ revenue: acc.revenue + r.revenue, expenses: acc.expenses + r.expenses }),
       { revenue: 0, expenses: 0 }
     );
     return { ...t, profit: t.revenue - t.expenses };
   }, [rows]);
+
+  // Use authoritative API totals for KPI cards if provided; fall back to aggregated
+  const totals = overrideTotals ?? computedTotals;
 
   if (!dailyFinancials || dailyFinancials.length === 0) {
     return (

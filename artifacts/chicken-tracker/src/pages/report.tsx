@@ -1111,29 +1111,6 @@ function FinancialTab({
 
   const s = summary;
 
-  const monthlyCosts: Record<string, { feedCost: number; revenue: number; otherExpenses: number }> = {};
-  for (const r of records) {
-    const month = r.date.substring(0, 7);
-    if (!monthlyCosts[month]) monthlyCosts[month] = { feedCost: 0, revenue: 0, otherExpenses: 0 };
-    monthlyCosts[month].feedCost += feedCostForRecord(r.date, r.feedConsumedKg ?? 0);
-    monthlyCosts[month].revenue += (r.eggRevenueUgx ?? 0) + (r.cullRevenueUgx ?? 0);
-  }
-  for (const e of expenses) {
-    const month = e.date.substring(0, 7);
-    if (!monthlyCosts[month]) monthlyCosts[month] = { feedCost: 0, revenue: 0, otherExpenses: 0 };
-    monthlyCosts[month].otherExpenses += e.amountUgx ?? 0;
-  }
-
-  const monthlyData = Object.entries(monthlyCosts)
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([month, data]) => ({
-      month: format(parseISO(month + "-01"), "MMM yyyy"),
-      feedCostRef: Math.round(data.feedCost),
-      expenses: Math.round(data.otherExpenses),
-      revenue: Math.round(data.revenue),
-      profit: Math.round(data.revenue - data.otherExpenses),
-    }));
-
   const kpis = [
     { label: "Total Revenue", value: formatUGX(s.totalRevenue), color: "text-green-600" },
     { label: "Total Expenses", value: formatUGX(s.totalExpenses), color: "text-destructive" },
@@ -1158,32 +1135,6 @@ function FinancialTab({
           </div>
         ))}
       </div>
-
-      {/* Monthly breakdown chart */}
-      {monthlyData.length > 0 && (
-        <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
-          <div className="flex items-center gap-2 mb-4">
-            <BarChart3 className="w-5 h-5 text-primary" />
-            <h3 className="font-display font-bold text-lg">Monthly Breakdown</h3>
-          </div>
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={monthlyData}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fill: "hsl(var(--muted-foreground))", fontSize: 11 }} tickFormatter={(v) => `${(v / 1000).toFixed(0)}k`} />
-                <Tooltip
-                  formatter={(v: number) => formatUGX(v)}
-                  contentStyle={{ borderRadius: "8px", border: "none", boxShadow: "0 4px 20px rgba(0,0,0,0.1)" }}
-                />
-                <Legend />
-                <Bar dataKey="expenses" name="Expenses" fill="hsl(var(--destructive)/0.7)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="revenue" name="Revenue" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
 
       {/* Expense breakdown table */}
       <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
@@ -1230,6 +1181,11 @@ function FinancialTab({
         <ProfitBreakdown
           dailyFinancials={(summary as any).dailyFinancials}
           flockType="layer"
+          overrideTotals={{
+            revenue: s.totalRevenue,
+            expenses: s.totalOtherExpenses,
+            profit: s.netProfit,
+          }}
         />
       )}
     </div>
