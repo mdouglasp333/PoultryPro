@@ -69,7 +69,7 @@ router.get("/egg-production", async (req, res): Promise<void> => {
     const recordMs = dateToUtcMs(row.date);
     const daysSinceStart = Math.floor((recordMs - startMs) / 86400000);
     if (daysSinceStart < 0) continue; // record before flock start — skip
-    const week = Math.floor(daysSinceStart / 7) + 1;
+    const week = Math.max(1, Math.ceil(daysSinceStart / 7));
     dailyEggsByWeek.set(week, (dailyEggsByWeek.get(week) ?? 0) + (row.eggsCollected ?? 0));
   }
 
