@@ -69,9 +69,39 @@ const PHASE_KEYS: Record<string, string> = {
   "Layer 2": "layer2",
 };
 
+/** Returns today's date string in EAT (UTC+3), e.g. "2026-04-02" */
+function getTodayEAT(): string {
+  return new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0];
+}
+
+/** Milliseconds until the next midnight in EAT */
+function msUntilMidnightEAT(): number {
+  const nowUtcMs = Date.now();
+  const eatNow = new Date(nowUtcMs + 3 * 60 * 60 * 1000);
+  const nextMidnightUtcMs =
+    Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate() + 1)
+    - 3 * 60 * 60 * 1000;
+  return nextMidnightUtcMs - nowUtcMs;
+}
+
 export default function DailyRecords() {
-  const today = new Date().toISOString().split("T")[0];
-  const [selectedDate, setSelectedDate] = useState(today);
+  const [todayEAT, setTodayEAT] = useState(getTodayEAT);
+  const [selectedDate, setSelectedDate] = useState(getTodayEAT);
+
+  // Auto-advance to the next day at EAT midnight
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const scheduleAdvance = (currentToday: string) => {
+      timer = setTimeout(() => {
+        const newToday = getTodayEAT();
+        setTodayEAT(newToday);
+        setSelectedDate(prev => (prev === currentToday ? newToday : prev));
+        scheduleAdvance(newToday);
+      }, msUntilMidnightEAT());
+    };
+    scheduleAdvance(getTodayEAT());
+    return () => clearTimeout(timer);
+  }, []);
 
   const { user } = useAuth();
   const isUser = user?.role === "user";
@@ -113,7 +143,7 @@ export default function DailyRecords() {
   };
 
   const existing = records?.find((r) => r.date === selectedDate);
-  const isPastDate = selectedDate < today;
+  const isPastDate = selectedDate < todayEAT;
 
   // For past records: use the stored price snapshot from the DB.
   // These were captured when the record was first saved, so they reflect

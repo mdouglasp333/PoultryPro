@@ -30,10 +30,35 @@ export default function BroilerDailyPage() {
 
   const [records, setRecords] = useState<BroilerDailyRecord[]>([]);
   // Use EAT (UTC+3) for today's date so the date picker aligns with the local calendar
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const eatNow = new Date(Date.now() + 3 * 60 * 60 * 1000);
-    return eatNow.toISOString().split("T")[0];
-  });
+  const [selectedDate, setSelectedDate] = useState(() =>
+    new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0]
+  );
+
+  // Auto-advance to the next day at EAT midnight
+  useEffect(() => {
+    const getTodayEAT = () =>
+      new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0];
+    const msUntilMidnightEAT = () => {
+      const nowUtcMs = Date.now();
+      const eatNow = new Date(nowUtcMs + 3 * 60 * 60 * 1000);
+      return (
+        Date.UTC(eatNow.getUTCFullYear(), eatNow.getUTCMonth(), eatNow.getUTCDate() + 1)
+        - 3 * 60 * 60 * 1000
+        - nowUtcMs
+      );
+    };
+    let timer: ReturnType<typeof setTimeout>;
+    const scheduleAdvance = (currentToday: string) => {
+      timer = setTimeout(() => {
+        const newToday = getTodayEAT();
+        setSelectedDate(prev => (prev === currentToday ? newToday : prev));
+        scheduleAdvance(newToday);
+      }, msUntilMidnightEAT());
+    };
+    scheduleAdvance(getTodayEAT());
+    return () => clearTimeout(timer);
+  }, []);
+
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 

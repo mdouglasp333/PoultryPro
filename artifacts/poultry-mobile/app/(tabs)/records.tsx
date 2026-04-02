@@ -22,8 +22,9 @@ import { Colors } from "@/constants/colors";
 import { useAuth } from "@/contexts/auth-context";
 import { useGetDailyRecords, useCreateDailyRecord } from "@workspace/api-client-react";
 
+/** Returns today's date in EAT (UTC+3) — matches Uganda / Kenya / Tanzania local calendar */
 function today(): string {
-  return new Date().toISOString().split("T")[0];
+  return new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0];
 }
 
 function formatDate(d: string): string {
