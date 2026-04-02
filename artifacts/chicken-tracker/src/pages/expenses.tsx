@@ -47,7 +47,7 @@ export default function Expenses() {
   const userModifiedRef = useRef(false);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0];
 
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
