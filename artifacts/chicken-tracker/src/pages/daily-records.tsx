@@ -172,7 +172,7 @@ export default function DailyRecords() {
 
   const form = useForm<RecordFormValues>({
     resolver: zodResolver(recordSchema),
-    defaultValues: emptyValues(today),
+    defaultValues: emptyValues(todayEAT),
   });
 
   useEffect(() => {
@@ -250,7 +250,7 @@ export default function DailyRecords() {
 
   const goToNext = () => {
     const next = format(addDays(parseISO(selectedDate), 1), "yyyy-MM-dd");
-    if (next <= today) setSelectedDate(next);
+    if (next <= todayEAT) setSelectedDate(next);
   };
 
   const [saved, setSaved] = useState(false);
@@ -258,8 +258,8 @@ export default function DailyRecords() {
   const userModifiedRef = useRef(false);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const isToday = selectedDate === today;
-  const isFuture = selectedDate > today;
+  const isToday = selectedDate === todayEAT;
+  const isFuture = selectedDate > todayEAT;
   const displayDate = format(parseISO(selectedDate), "EEEE, MMMM d, yyyy");
 
   const onSubmit = (data: RecordFormValues) => {
@@ -345,7 +345,7 @@ export default function DailyRecords() {
             <input
               type="date"
               value={selectedDate}
-              max={today}
+              max={todayEAT}
               onChange={(e) => setSelectedDate(e.target.value)}
               className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
