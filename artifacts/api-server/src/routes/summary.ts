@@ -270,14 +270,20 @@ router.get("/summary", async (req, res): Promise<void> => {
   }
 
   // Build daily financials for profit breakdown panels
+  // Expenses = only actual recorded expenses (feed cost is "reference only" and excluded from P&L)
   const expByDate: Record<string, number> = {};
   for (const e of expenseRows) {
     expByDate[e.date] = (expByDate[e.date] ?? 0) + (e.amountUgx ?? 0);
   }
-  const dailyFinancials = dailyRows.map(r => {
-    const revenue = (r.eggRevenueUgx ?? 0) + (r.cullRevenueUgx ?? 0) + (r.pooRevenueUgx ?? 0);
-    const expenses = (r.feedCostUgx ?? 0) + (expByDate[r.date] ?? 0);
-    return { date: r.date, revenue, expenses, profit: revenue - expenses };
+  const revByDate: Record<string, number> = {};
+  for (const r of dailyRows) {
+    revByDate[r.date] = (revByDate[r.date] ?? 0) + (r.eggRevenueUgx ?? 0) + (r.cullRevenueUgx ?? 0) + (r.pooRevenueUgx ?? 0);
+  }
+  const allFinDates = new Set([...dailyRows.map(r => r.date), ...expenseRows.map(e => e.date)]);
+  const dailyFinancials = Array.from(allFinDates).sort().map(date => {
+    const revenue = revByDate[date] ?? 0;
+    const expenses = expByDate[date] ?? 0;
+    return { date, revenue, expenses, profit: revenue - expenses };
   });
 
   const payload = GetSummaryResponse.parse({

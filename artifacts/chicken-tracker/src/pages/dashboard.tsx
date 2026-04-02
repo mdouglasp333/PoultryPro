@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { 
   useGetSummary, 
   useGetVaccinationSchedule,
@@ -12,13 +12,69 @@ import {
 } from "recharts";
 import { 
   Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
-  Wheat, Scale, CircleDollarSign
+  Wheat, Scale, CircleDollarSign, LayoutDashboard
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
 import { useFlock } from "@/lib/flock-context";
 import BroilerDashboard from "./broiler-dashboard";
+
+function layerFeedPerBird(ageWeeks: number): number {
+  if (ageWeeks < 1)  return 0.011;
+  if (ageWeeks < 2)  return 0.019;
+  if (ageWeeks < 3)  return 0.026;
+  if (ageWeeks < 4)  return 0.032;
+  if (ageWeeks < 5)  return 0.038;
+  if (ageWeeks < 6)  return 0.043;
+  if (ageWeeks < 7)  return 0.048;
+  if (ageWeeks < 8)  return 0.052;
+  if (ageWeeks < 9)  return 0.055;
+  if (ageWeeks < 10) return 0.059;
+  if (ageWeeks < 11) return 0.062;
+  if (ageWeeks < 12) return 0.065;
+  if (ageWeeks < 13) return 0.068;
+  if (ageWeeks < 14) return 0.071;
+  if (ageWeeks < 15) return 0.075;
+  if (ageWeeks < 16) return 0.080;
+  if (ageWeeks < 17) return 0.086;
+  if (ageWeeks < 18) return 0.095;
+  if (ageWeeks < 19) return 0.101;
+  if (ageWeeks < 20) return 0.105;
+  if (ageWeeks < 21) return 0.108;
+  if (ageWeeks < 22) return 0.110;
+  if (ageWeeks < 23) return 0.112;
+  if (ageWeeks < 24) return 0.114;
+  if (ageWeeks < 25) return 0.116;
+  if (ageWeeks < 26) return 0.118;
+  if (ageWeeks < 27) return 0.120;
+  if (ageWeeks < 28) return 0.122;
+  if (ageWeeks < 29) return 0.123;
+  if (ageWeeks < 30) return 0.124;
+  return 0.125;
+}
+
+function layerFeedPhase(ageWeeks: number): string {
+  if (ageWeeks < 1)  return "Pre Starter";
+  if (ageWeeks < 6)  return "Starter";
+  if (ageWeeks < 10) return "Grower";
+  if (ageWeeks < 17) return "Developer";
+  if (ageWeeks < 19) return "Pre Layer";
+  if (ageWeeks < 28) return "Pre Peak";
+  if (ageWeeks < 45) return "Layer 1";
+  return "Layer 2";
+}
+
+const LAYER_PHASE_META: Record<string, { color: string; bg: string; border: string }> = {
+  "Pre Starter": { color: "text-slate-700",  bg: "bg-slate-100",   border: "border-slate-200" },
+  "Starter":     { color: "text-amber-700",  bg: "bg-amber-50",    border: "border-amber-200" },
+  "Grower":      { color: "text-green-700",  bg: "bg-green-50",    border: "border-green-200" },
+  "Developer":   { color: "text-blue-700",   bg: "bg-blue-50",     border: "border-blue-200"  },
+  "Pre Layer":   { color: "text-purple-700", bg: "bg-purple-50",   border: "border-purple-200"},
+  "Pre Peak":    { color: "text-pink-700",   bg: "bg-pink-50",     border: "border-pink-200"  },
+  "Layer 1":     { color: "text-emerald-700",bg: "bg-emerald-50",  border: "border-emerald-200"},
+  "Layer 2":     { color: "text-teal-700",   bg: "bg-teal-50",     border: "border-teal-200"  },
+};
 
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetSummary();
@@ -29,6 +85,7 @@ export default function Dashboard() {
   const { activeFlock, isLoading: flockLoading } = useFlock();
   const isUser = user?.role === "user";
   const isBroilerFlock = activeFlock?.birdType === "broiler";
+  const [activeTab, setActiveTab] = useState<"overview" | "feed">("overview");
 
   const handleToggleVaccine = (id: number, currentStatus: boolean) => {
     updateVaccine.mutate(
@@ -179,6 +236,30 @@ export default function Dashboard() {
           `}</style>
         </div>
       </div>
+
+      {/* Tab strip */}
+      <div className="flex gap-1 p-1 bg-muted rounded-xl mb-6 w-fit">
+        {([
+          { key: "overview", label: "Overview",   Icon: LayoutDashboard },
+          { key: "feed",     label: "Daily Feed",  Icon: Wheat           },
+        ] as const).map(({ key, label, Icon }) => (
+          <button
+            key={key}
+            onClick={() => setActiveTab(key)}
+            className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+              activeTab === key
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Icon className="w-3.5 h-3.5" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* ══ OVERVIEW TAB ══════════════════════════════════════════════════════ */}
+      {activeTab === "overview" && (<>
 
       {/* KPI Grid — hidden entirely for user role */}
       {!isUser && (
@@ -591,6 +672,149 @@ export default function Dashboard() {
           </table>
         </div>
       </div>
+
+      </>)} {/* end overview tab */}
+
+      {/* ══ DAILY FEED TAB ══════════════════════════════════════════════════ */}
+      {activeTab === "feed" && (() => {
+        const birds = data.currentLiveBirds || 0;
+        const todayWeeks = _totalWeeks;
+        const todayPhase = data.currentFeedPhase || layerFeedPhase(todayWeeks);
+        const todayGPerBird = layerFeedPerBird(todayWeeks) * 1000;
+        const todayKg = data.dailyFeedRequirementKg || 0;
+        const phaseMeta = LAYER_PHASE_META[todayPhase] ?? LAYER_PHASE_META["Starter"];
+
+        // Next 7 days (today + 6)
+        const upcoming = Array.from({ length: 7 }, (_, i) => {
+          const dayN = totalDays + i;
+          const weeksN = dayN / 7;
+          const phase = layerFeedPhase(weeksN);
+          const gPerBird = layerFeedPerBird(weeksN) * 1000;
+          const totalKg = layerFeedPerBird(weeksN) * birds;
+          const dateObj = new Date();
+          dateObj.setDate(dateObj.getDate() + i);
+          const dateStr = format(dateObj, "d MMM");
+          return { dayN, weeksN, phase, gPerBird, totalKg, dateStr };
+        });
+
+        // Phase summary (weeks boundaries)
+        const phases = [
+          { label: "Pre Starter", startW: 0,  endW: 1  },
+          { label: "Starter",     startW: 1,  endW: 6  },
+          { label: "Grower",      startW: 6,  endW: 10 },
+          { label: "Developer",   startW: 10, endW: 17 },
+          { label: "Pre Layer",   startW: 17, endW: 19 },
+          { label: "Pre Peak",    startW: 19, endW: 28 },
+          { label: "Layer 1",     startW: 28, endW: 45 },
+          { label: "Layer 2",     startW: 45, endW: 80 },
+        ].map(ph => {
+          const isDone    = todayWeeks >= ph.endW;
+          const isActive  = todayWeeks >= ph.startW && todayWeeks < ph.endW;
+          const weeksLeft = Math.max(0, ph.endW - Math.max(todayWeeks, ph.startW));
+          const meta = LAYER_PHASE_META[ph.label] ?? LAYER_PHASE_META["Starter"];
+          return { ...ph, isDone, isActive, weeksLeft, meta };
+        });
+
+        return (
+          <div className="space-y-6">
+            {/* Today's feed card */}
+            <div className={`${phaseMeta.bg} border ${phaseMeta.border} rounded-2xl p-5`}>
+              <div className="flex items-center gap-2 mb-3">
+                <Wheat className={`w-5 h-5 ${phaseMeta.color}`} />
+                <span className={`font-semibold ${phaseMeta.color}`}>
+                  Today's Feed Requirement — Week {ageWeeks}, Day {ageDays}
+                </span>
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ml-1 ${phaseMeta.bg} ${phaseMeta.color} border ${phaseMeta.border}`}>
+                  {todayPhase}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div className="bg-white/70 rounded-xl p-3 text-center">
+                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">g / bird / day</p>
+                  <p className={`text-2xl font-display font-bold ${phaseMeta.color}`}>{todayGPerBird.toFixed(0)}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">grams</p>
+                </div>
+                <div className="bg-white/70 rounded-xl p-3 text-center">
+                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Total Today</p>
+                  <p className={`text-2xl font-display font-bold ${phaseMeta.color}`}>{todayKg.toFixed(1)}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">kg for {birds.toLocaleString()} birds</p>
+                </div>
+                <div className="bg-white/70 rounded-xl p-3 text-center">
+                  <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide mb-1">Bags (50kg)</p>
+                  <p className={`text-2xl font-display font-bold ${phaseMeta.color}`}>{(todayKg / 50).toFixed(2)}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">bags of 50 kg</p>
+                </div>
+              </div>
+            </div>
+
+            {/* 7-day schedule */}
+            <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+              <div className="p-5 border-b border-border flex items-center gap-2">
+                <Wheat className="w-5 h-5 text-primary" />
+                <h3 className="font-display font-bold text-base">7-Day Feed Schedule</h3>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="bg-muted/40">
+                      {["Date", "Day", "Phase", "g/bird", "Total (kg)", "Bags (50kg)"].map(h => (
+                        <th key={h} className={`px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide ${h === "Date" || h === "Phase" ? "text-left" : "text-right"}`}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/50">
+                    {upcoming.map((row, i) => {
+                      const m = LAYER_PHASE_META[row.phase] ?? LAYER_PHASE_META["Starter"];
+                      return (
+                        <tr key={row.dayN} className={i === 0 ? `${m.bg}` : "hover:bg-muted/20 transition-colors"}>
+                          <td className="px-4 py-3 font-medium text-foreground">
+                            {row.dateStr}{i === 0 && <span className="ml-2 text-xs font-bold text-primary">Today</span>}
+                          </td>
+                          <td className="px-4 py-3 text-right text-muted-foreground">{row.dayN}</td>
+                          <td className="px-4 py-3 text-left">
+                            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${m.bg} ${m.color} border ${m.border}`}>{row.phase}</span>
+                          </td>
+                          <td className="px-4 py-3 text-right font-medium">{row.gPerBird.toFixed(0)} g</td>
+                          <td className="px-4 py-3 text-right font-semibold">{row.totalKg.toFixed(1)} kg</td>
+                          <td className="px-4 py-3 text-right text-muted-foreground">{(row.totalKg / 50).toFixed(2)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Phase progress */}
+            <div className="bg-card border border-border rounded-2xl p-5 shadow-sm">
+              <h3 className="font-display font-bold text-base mb-4">Feed Phase Progress</h3>
+              <div className="space-y-3">
+                {phases.map(ph => (
+                  <div key={ph.label}>
+                    <div className="flex items-center justify-between mb-1">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${ph.meta.bg} ${ph.meta.color} border ${ph.meta.border}`}>{ph.label}</span>
+                        {ph.isActive && <span className="text-xs font-semibold text-primary animate-pulse">● Active</span>}
+                        {ph.isDone  && <span className="text-xs text-muted-foreground">✓ Complete</span>}
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {ph.isDone ? "Done" : ph.isActive ? `${ph.weeksLeft.toFixed(1)} wks left` : `${(ph.endW - ph.startW)} wks total`}
+                      </span>
+                    </div>
+                    <div className="h-2 bg-muted rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${ph.isDone ? "bg-green-400" : ph.isActive ? "bg-primary" : "bg-muted-foreground/20"}`}
+                        style={{ width: ph.isDone ? "100%" : ph.isActive ? `${Math.min(100, ((todayWeeks - ph.startW) / (ph.endW - ph.startW)) * 100).toFixed(0)}%` : "0%" }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
     </Layout>
   );
 }

@@ -128,7 +128,8 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
   }
   const dailyFinancials = Array.from(allDates).sort().map(date => {
     const revenue = salesByDate[date] ?? 0;
-    const exp = (feedCostByDate[date] ?? 0) + (expByDate[date] ?? 0);
+    // Expenses = only actual recorded expenses; feed cost is "reference only" and excluded from P&L
+    const exp = expByDate[date] ?? 0;
     return { date, revenue, expenses: exp, profit: revenue - exp };
   });
 
