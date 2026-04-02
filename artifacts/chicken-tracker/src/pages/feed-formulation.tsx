@@ -13,6 +13,8 @@ import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { Save, AlertCircle, FlaskConical, Bird, ChevronDown, Check } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
+const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
+
 // ── Preset labels (mirrors backend FORMULA_PRESETS) ──────────────────────────
 const PRESETS: Record<string, { label: string; description: string; color: string }> = {
   klc5:  { label: 'Koudijs KLC5%',  description: 'KLC 5 concentrate · variable batch sizes',   color: '#2d6a4f' },
@@ -1286,20 +1288,18 @@ export default function FeedFormulationPage() {
 
                       {/* Phase cells */}
                       {phases.map(phase => {
-                        const t   = phaseTheme(phase);
-                        const val = ing[phase] ?? 0;
+                        const t    = phaseTheme(phase);
+                        const val  = ing[phase] ?? 0;
+                        const cost = val > 0 && (ing.pricePerKgUgx || 0) > 0
+                          ? val * (ing.pricePerKgUgx || 0) : null;
                         return (
                           <td
                             key={phase}
-                            className="px-2 py-3 text-center border-x transition-colors"
+                            className="px-2 py-2 text-center border-x transition-colors"
                             style={{
                               background: val > 0
-                                ? isHovered
-                                  ? `${ingColor}18`
-                                  : t.rowBg
-                                : isHovered
-                                  ? `${ingColor}0a`
-                                  : 'transparent',
+                                ? isHovered ? `${ingColor}18` : t.rowBg
+                                : isHovered ? `${ingColor}0a` : 'transparent',
                               borderColor: `${t.pillBorder}44`,
                             }}
                           >
@@ -1318,6 +1318,11 @@ export default function FeedFormulationPage() {
                               style={val > 0 ? { color: ingColor, fontWeight: 600 } : {}}
                               placeholder="—"
                             />
+                            {cost !== null && (
+                              <div className="text-[10px] text-amber-700 font-medium mt-0.5 leading-tight">
+                                {UGX(cost)}
+                              </div>
+                            )}
                           </td>
                         );
                       })}
@@ -1353,6 +1358,55 @@ export default function FeedFormulationPage() {
                     );
                   })}
                 </tr>
+
+                {/* Total Cost / batch row */}
+                {ingredients.some(ing => (ing.pricePerKgUgx || 0) > 0) && (() => {
+                  const anyPrice = ingredients.some(ing => (ing.pricePerKgUgx || 0) > 0);
+                  if (!anyPrice) return null;
+                  return (
+                    <>
+                      <tr className="border-t border-border/60" style={{ background: 'rgba(251,191,36,0.07)' }}>
+                        <td className="sticky left-0 z-10 px-4 py-3 font-semibold text-amber-800" style={{ background: 'rgba(251,191,36,0.10)', boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
+                          Total Cost / batch
+                          <div className="text-xs font-normal text-amber-700/70">at current prices</div>
+                        </td>
+                        <td style={{ background: 'rgba(251,191,36,0.05)' }} />
+                        {phases.map(phase => {
+                          const t = phaseTheme(phase);
+                          const batchCost = ingredients.reduce((s, ing) =>
+                            s + ((ing[phase] || 0) * (ing.pricePerKgUgx || 0)), 0);
+                          return (
+                            <td key={phase} className="px-3 py-3 text-center border-x font-bold text-amber-700"
+                              style={{ borderColor: `${t.pillBorder}44` }}>
+                              {batchCost > 0
+                                ? UGX(batchCost)
+                                : <span className="text-muted-foreground/30 font-normal text-xs">—</span>}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      <tr className="border-t border-border/40" style={{ background: 'rgba(251,191,36,0.04)' }}>
+                        <td className="sticky left-0 z-10 px-4 py-2 text-xs font-medium text-amber-700 italic" style={{ background: 'rgba(251,191,36,0.06)', boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
+                          Cost / kg of feed
+                        </td>
+                        <td style={{ background: 'rgba(251,191,36,0.03)' }} />
+                        {phases.map(phase => {
+                          const t = phaseTheme(phase);
+                          const batchSize = ingredients.reduce((s, ing) => s + (ing[phase] || 0), 0);
+                          const batchCost = ingredients.reduce((s, ing) =>
+                            s + ((ing[phase] || 0) * (ing.pricePerKgUgx || 0)), 0);
+                          const cpk = batchSize > 0 ? batchCost / batchSize : 0;
+                          return (
+                            <td key={phase} className="px-3 py-2 text-center border-x text-xs font-medium text-amber-600 italic"
+                              style={{ borderColor: `${t.pillBorder}44` }}>
+                              {cpk > 0 ? UGX(cpk) : <span className="text-muted-foreground/30">—</span>}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    </>
+                  );
+                })()}
               </tbody>
             </table>
           </div>
@@ -1434,6 +1488,15 @@ export default function FeedFormulationPage() {
                   >
                     Total Feed (kg)
                   </th>
+                  {ingredients.some(ing => (ing.pricePerKgUgx || 0) > 0) && (
+                    <th
+                      className="sticky top-0 z-[24] px-3 py-3.5 text-center font-bold whitespace-nowrap"
+                      style={{ background: '#f8f8f6', borderTop: '3px solid #d97706', color: '#92400e', boxShadow: '0 3px 8px -2px rgba(0,0,0,0.12)' }}
+                    >
+                      Phase Cost
+                      <div className="text-xs font-normal opacity-60">(UGX)</div>
+                    </th>
+                  )}
                   {ingredients.map((ing, ii) => {
                     const ingColor = ING_COLORS[ii % ING_COLORS.length];
                     return (
@@ -1516,27 +1579,52 @@ export default function FeedFormulationPage() {
 
                         {/* Total feed */}
                         <td className="px-4 py-3.5 text-center">
-                          <span
-                            className="font-extrabold text-base"
-                            style={{ color: theme.feedColor }}
-                          >
+                          <span className="font-extrabold text-base" style={{ color: theme.feedColor }}>
                             {fmt(row.totalFeedKg)}
                           </span>
+                          <div className="text-xs text-muted-foreground">kg</div>
                         </td>
+
+                        {/* Phase Cost column */}
+                        {ingredients.some(ing => (ing.pricePerKgUgx || 0) > 0) && (() => {
+                          const batchCost = ingredients.reduce((s, ing) =>
+                            s + ((ing[row.phase.key] || 0) * (ing.pricePerKgUgx || 0)), 0);
+                          const batchSize = row.mixTotal;
+                          const cpk = batchSize > 0 ? batchCost / batchSize : 0;
+                          const phaseTotalCost = cpk * row.totalFeedKg;
+                          return (
+                            <td className="px-3 py-3.5 text-center" style={{ background: 'rgba(251,191,36,0.06)' }}>
+                              {phaseTotalCost > 0 ? (
+                                <>
+                                  <div className="font-bold text-amber-700">{UGX(phaseTotalCost)}</div>
+                                  <div className="text-[10px] text-amber-600/70 mt-0.5">{UGX(cpk)}/kg</div>
+                                </>
+                              ) : <span className="text-muted-foreground/30">—</span>}
+                            </td>
+                          );
+                        })()}
 
                         {/* Per-ingredient */}
                         {row.ingBreakdown.map((ing, ii) => {
-                          const ingColor = ING_COLORS[ii % ING_COLORS.length];
+                          const ingColor  = ING_COLORS[ii % ING_COLORS.length];
+                          const ingPrice  = ingredients[ii]?.pricePerKgUgx || 0;
+                          const ingCost   = ingPrice > 0 && ing.kg > 0 ? ing.kg * ingPrice : null;
                           return (
                             <td
                               key={ing.name}
-                              className="px-3 py-3.5 text-center"
+                              className="px-3 py-3 text-center"
                               style={{ background: ii % 2 === 0 ? `${ingColor}07` : 'transparent' }}
                             >
                               {ing.inMix === 0 ? (
                                 <span className="text-muted-foreground/30 text-base">—</span>
                               ) : (
-                                <span className="font-semibold" style={{ color: ingColor }}>{fmt(ing.kg)}</span>
+                                <>
+                                  <span className="font-semibold" style={{ color: ingColor }}>{fmt(ing.kg)}</span>
+                                  <div className="text-xs text-muted-foreground">kg</div>
+                                  {ingCost !== null && (
+                                    <div className="text-[10px] text-amber-700 font-medium mt-0.5">{UGX(ingCost)}</div>
+                                  )}
+                                </>
                               )}
                             </td>
                           );
@@ -1566,8 +1654,25 @@ export default function FeedFormulationPage() {
                     <span className="text-primary text-xl font-black">{fmt(grandTotalFeed)}</span>
                     <div className="text-xs text-muted-foreground font-normal">kg total</div>
                   </td>
+                  {/* Grand total cost */}
+                  {ingredients.some(ing => (ing.pricePerKgUgx || 0) > 0) && (() => {
+                    const grandTotalCost = reqRows.reduce((sum, row) => {
+                      const batchCost = ingredients.reduce((s, ing) =>
+                        s + ((ing[row.phase.key] || 0) * (ing.pricePerKgUgx || 0)), 0);
+                      const cpk = row.mixTotal > 0 ? batchCost / row.mixTotal : 0;
+                      return sum + cpk * row.totalFeedKg;
+                    }, 0);
+                    return (
+                      <td className="px-3 py-4 text-center" style={{ background: 'rgba(251,191,36,0.10)' }}>
+                        <div className="font-black text-amber-800 text-base">{UGX(grandTotalCost)}</div>
+                        <div className="text-xs text-amber-700/60 font-normal">full cycle</div>
+                      </td>
+                    );
+                  })()}
                   {grandIngTotals.map((kg, i) => {
-                    const ingColor = ING_COLORS[i % ING_COLORS.length];
+                    const ingColor  = ING_COLORS[i % ING_COLORS.length];
+                    const ingPrice  = ingredients[i]?.pricePerKgUgx || 0;
+                    const ingCost   = ingPrice > 0 && kg > 0 ? kg * ingPrice : null;
                     return (
                       <td
                         key={i}
@@ -1576,6 +1681,9 @@ export default function FeedFormulationPage() {
                       >
                         <span style={{ color: ingColor }}>{fmt(kg)}</span>
                         <div className="text-xs font-normal opacity-60" style={{ color: ingColor }}>kg</div>
+                        {ingCost !== null && (
+                          <div className="text-[10px] text-amber-700 font-semibold mt-0.5">{UGX(ingCost)}</div>
+                        )}
                       </td>
                     );
                   })}
