@@ -78,13 +78,13 @@ function formatPeriodLabel(key: string, period: Period): string {
 }
 
 function aggregate(data: DailyFinancial[], period: Period) {
-  const map = new Map<string, { revenue: number; expenses: number; profit: number }>();
+  const map = new Map<string, { revenue: number; expenses: number }>();
   for (const row of data) {
     const key = getPeriodKey(row.date, period);
-    const existing = map.get(key) ?? { revenue: 0, expenses: 0, profit: 0 };
+    const existing = map.get(key) ?? { revenue: 0, expenses: 0 };
     existing.revenue  += row.revenue;
+    // expenses = only recorded expenses; feed cost is excluded (reference only)
     existing.expenses += row.expenses;
-    existing.profit   += row.profit;
     map.set(key, existing);
   }
   return Array.from(map.entries())
@@ -92,7 +92,9 @@ function aggregate(data: DailyFinancial[], period: Period) {
     .map(([key, vals]) => ({
       key,
       label: formatPeriodLabel(key, period),
-      ...vals,
+      revenue: vals.revenue,
+      expenses: vals.expenses,
+      profit: vals.revenue - vals.expenses,
     }));
 }
 
@@ -106,10 +108,13 @@ export function ProfitBreakdown({ dailyFinancials, flockType = "layer" }: Props)
 
   const rows = useMemo(() => aggregate(dailyFinancials, period), [dailyFinancials, period]);
 
-  const totals = useMemo(() => rows.reduce(
-    (acc, r) => ({ revenue: acc.revenue + r.revenue, expenses: acc.expenses + r.expenses, profit: acc.profit + r.profit }),
-    { revenue: 0, expenses: 0, profit: 0 }
-  ), [rows]);
+  const totals = useMemo(() => {
+    const t = rows.reduce(
+      (acc, r) => ({ revenue: acc.revenue + r.revenue, expenses: acc.expenses + r.expenses }),
+      { revenue: 0, expenses: 0 }
+    );
+    return { ...t, profit: t.revenue - t.expenses };
+  }, [rows]);
 
   if (!dailyFinancials || dailyFinancials.length === 0) {
     return (
@@ -124,8 +129,8 @@ export function ProfitBreakdown({ dailyFinancials, flockType = "layer" }: Props)
 
   const isBroiler = flockType === "broiler";
   const note = isBroiler
-    ? "Daily feed costs vs. sale revenue; expenses spread across active days"
-    : "Revenue from eggs, culls & manure minus daily feed and other expenses";
+    ? "Sale revenue minus recorded expenses only — feed cost is reference only and not counted here"
+    : "Revenue from eggs, culls & manure minus recorded expenses only — feed cost is reference only and not counted here";
 
   return (
     <div className="bg-card rounded-2xl border border-border p-6 shadow-sm">
