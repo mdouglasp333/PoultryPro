@@ -1351,15 +1351,13 @@ export default function FeedFormulationPage() {
                   >
                     Total Feed (kg)
                   </th>
-                  {ingredients.some(ing => (ing.pricePerKgUgx || 0) > 0) && (
-                    <th
-                      className="sticky top-0 z-[24] px-3 py-3.5 text-center font-bold whitespace-nowrap"
-                      style={{ background: '#f8f8f6', borderTop: '3px solid #d97706', color: '#92400e', boxShadow: '0 3px 8px -2px rgba(0,0,0,0.12)' }}
-                    >
-                      Phase Cost
-                      <div className="text-xs font-normal opacity-60">(UGX)</div>
-                    </th>
-                  )}
+                  <th
+                    className="sticky top-0 z-[24] px-3 py-3.5 text-center font-bold whitespace-nowrap"
+                    style={{ background: '#f8f8f6', borderTop: '3px solid #d97706', color: '#92400e', boxShadow: '0 3px 8px -2px rgba(0,0,0,0.12)' }}
+                  >
+                    Phase Cost
+                    <div className="text-xs font-normal opacity-60">(UGX)</div>
+                  </th>
                   {ingredients.map((ing, ii) => {
                     const ingColor = ING_COLORS[ii % ING_COLORS.length];
                     return (
@@ -1393,7 +1391,7 @@ export default function FeedFormulationPage() {
                       {isFirstInGroup && (
                         <tr key={`sep-${row.phase.group}`}>
                           <td
-                            colSpan={3 + ingredients.length}
+                            colSpan={4 + ingredients.length}
                             className="px-4 py-1.5 text-xs font-bold uppercase tracking-widest border-b border-t"
                             style={{
                               background: theme.pillBg,
@@ -1448,8 +1446,8 @@ export default function FeedFormulationPage() {
                           <div className="text-xs text-muted-foreground">kg</div>
                         </td>
 
-                        {/* Phase Cost column */}
-                        {ingredients.some(ing => (ing.pricePerKgUgx || 0) > 0) && (() => {
+                        {/* Phase Cost column — always visible */}
+                        {(() => {
                           const batchCost = ingredients.reduce((s, ing) =>
                             s + ((ing[row.phase.key] || 0) * (ing.pricePerKgUgx || 0)), 0);
                           const batchSize = row.mixTotal;
@@ -1462,7 +1460,9 @@ export default function FeedFormulationPage() {
                                   <div className="font-bold text-amber-700">{UGX(phaseTotalCost)}</div>
                                   <div className="text-[10px] text-amber-600/70 mt-0.5">{UGX(cpk)}/kg</div>
                                 </>
-                              ) : <span className="text-muted-foreground/30">—</span>}
+                              ) : (
+                                <span className="text-xs text-muted-foreground/50">Set prices</span>
+                              )}
                             </td>
                           );
                         })()}
