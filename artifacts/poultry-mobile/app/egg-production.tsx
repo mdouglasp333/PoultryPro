@@ -91,17 +91,25 @@ export default function EggProductionScreen() {
           refreshing={refreshing}
           onRefresh={async () => { setRefreshing(true); await refetch(); setRefreshing(false); }}
           renderItem={({ item }) => {
-            const achievement = item.projectedEggs > 0 && item.actualEggs != null && item.actualEggs > 0
-              ? (item.actualEggs / item.projectedEggs) * 100
-              : null;
+            const isPreLaying = item.productionPct === 0;
             const hasActual = item.actualEggs != null && item.actualEggs > 0;
+            const achievement = item.projectedEggs > 0 && hasActual
+              ? (item.actualEggs! / item.projectedEggs) * 100
+              : null;
             return (
               <View style={[styles.card, !hasActual && styles.cardMuted]}>
                 <View style={styles.cardHeader}>
-                  <View style={[styles.weekBadge, !hasActual && { backgroundColor: Colors.border }]}>
-                    <Text style={[styles.weekText, !hasActual && { color: Colors.textLight }]}>
-                      Wk {item.week}
-                    </Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <View style={[styles.weekBadge, !hasActual && { backgroundColor: Colors.border }]}>
+                      <Text style={[styles.weekText, !hasActual && { color: Colors.textLight }]}>
+                        Wk {item.week}
+                      </Text>
+                    </View>
+                    {isPreLaying && (
+                      <View style={{ backgroundColor: '#fef3c7', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                        <Text style={{ fontSize: 9, color: '#d97706', fontWeight: '700', textTransform: 'uppercase' }}>Pre-lay</Text>
+                      </View>
+                    )}
                   </View>
                   {achievement != null && (
                     <View style={[styles.achieveBadge, { backgroundColor: achievement >= 90 ? Colors.successLight : Colors.warningLight }]}>
@@ -113,7 +121,11 @@ export default function EggProductionScreen() {
                 </View>
                 <View style={styles.statsRow}>
                   <View style={styles.stat}>
-                    <Text style={styles.statValue}>{Math.round(item.projectedEggs).toLocaleString()}</Text>
+                    {isPreLaying ? (
+                      <Text style={[styles.statValue, { color: Colors.textLight }]}>—</Text>
+                    ) : (
+                      <Text style={styles.statValue}>{Math.round(item.projectedEggs).toLocaleString()}</Text>
+                    )}
                     <Text style={styles.statLabel}>Projected</Text>
                   </View>
                   {hasActual && (
@@ -125,8 +137,17 @@ export default function EggProductionScreen() {
                     </View>
                   )}
                   <View style={styles.stat}>
-                    <Text style={styles.statValue}>{(item.productionPct * 100).toFixed(1)}%</Text>
-                    <Text style={styles.statLabel}>Target Rate</Text>
+                    {isPreLaying ? (
+                      <>
+                        <Text style={[styles.statValue, { color: Colors.textLight }]}>—</Text>
+                        <Text style={styles.statLabel}>Lay Rate</Text>
+                      </>
+                    ) : (
+                      <>
+                        <Text style={styles.statValue}>{(item.productionPct * 100).toFixed(1)}%</Text>
+                        <Text style={styles.statLabel}>Target Rate</Text>
+                      </>
+                    )}
                   </View>
                 </View>
               </View>

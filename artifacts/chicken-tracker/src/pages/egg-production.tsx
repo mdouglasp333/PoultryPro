@@ -5,7 +5,7 @@ import {
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useQueryClient } from "@tanstack/react-query";
-import { Egg, TrendingUp, TrendingDown, Target } from "lucide-react";
+import { Egg, TrendingUp, TrendingDown } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useFlock } from "@/lib/flock-context";
 import { Redirect } from "wouter";
@@ -24,7 +24,6 @@ export default function EggProductionPage() {
   const isUser = user?.role === "user";
 
   if (isUser) return <Redirect to="/" />;
-  // Egg production is not relevant for broiler flocks
   if (activeFlock?.birdType === "broiler") return <Redirect to="/" />;
 
   const handleUpdate = (week: number, value: string) => {
@@ -40,22 +39,35 @@ export default function EggProductionPage() {
     );
   };
 
-  // Build chart data — only weeks with production (18+)
-  const layingWeeks = production?.filter(p => p.productionPct > 0) ?? [];
   const _cwDays = Math.round((summary?.flockAgeWeeks ?? 0) * 7);
   const currentWeek = _cwDays === 0 ? 0 : Math.floor((_cwDays - 1) / 7) + 1;
 
-  const chartData = layingWeeks.map(row => ({
-    week: row.week,
-    projected: Math.round(row.projectedEggs),
-    actual: (row.actualEggs && row.actualEggs > 0) ? Math.round(row.actualEggs) : null,
-  }));
+  // Effective birds for computing actual lay rate on pre-18 weeks
+  const effectiveBirds = (activeFlock?.numberOfBirds ?? 0) * 0.995;
 
-  // Summary stats
-  const weeksWithActual = layingWeeks.filter(r => r.actualEggs && r.actualEggs > 0);
-  const totalActual = weeksWithActual.reduce((s, r) => s + (r.actualEggs || 0), 0);
-  const totalProjectedToDate = layingWeeks
-    .filter(r => r.week <= currentWeek)
+  // Compute actual lay % for any week (used for pre-18 weeks that have actual eggs)
+  const actualLayPct = (actualEggs: number): number =>
+    effectiveBirds > 0 ? (actualEggs / (effectiveBirds * 7)) * 100 : 0;
+
+  // Rows shown in the table: pre-18 weeks that are ≤ currentWeek or have eggs, plus all weeks 18+
+  const tableRows = (production ?? []).filter(row =>
+    row.week >= 18 || row.week <= currentWeek || (row.actualEggs ?? 0) > 0
+  );
+
+  // Chart data: standard projected curve from week 18 onward + actual dots for ALL weeks
+  const chartData = (production ?? [])
+    .filter(row => row.week >= 18 || (row.actualEggs ?? 0) > 0)
+    .map(row => ({
+      week: row.week,
+      projected: row.productionPct > 0 ? Math.round(row.projectedEggs) : null,
+      actual: (row.actualEggs && row.actualEggs > 0) ? Math.round(row.actualEggs) : null,
+    }));
+
+  // Summary stats — include all actual eggs regardless of week
+  const allWithActual = (production ?? []).filter(r => (r.actualEggs ?? 0) > 0);
+  const totalActual = allWithActual.reduce((s, r) => s + (r.actualEggs || 0), 0);
+  const totalProjectedToDate = (production ?? [])
+    .filter(r => r.week <= currentWeek && r.productionPct > 0)
     .reduce((s, r) => s + r.projectedEggs, 0);
   const performancePct = totalProjectedToDate > 0
     ? (totalActual / totalProjectedToDate) * 100
@@ -68,7 +80,7 @@ export default function EggProductionPage() {
     return (
       <div className="bg-white border border-border rounded-xl shadow-lg px-4 py-3 text-sm">
         <p className="font-bold text-foreground mb-1">Week {label}</p>
-        {projected && <p className="text-muted-foreground">Projected: <span className="font-semibold text-primary">{projected.value?.toLocaleString()} eggs</span></p>}
+        {projected?.value != null && <p className="text-muted-foreground">Projected: <span className="font-semibold text-primary">{projected.value?.toLocaleString()} eggs</span></p>}
         {actual?.value != null && <p className="text-muted-foreground">Actual: <span className="font-semibold text-orange-500">{actual.value?.toLocaleString()} eggs</span></p>}
         {actual?.value != null && projected?.value != null && (
           <p className={`mt-1 font-semibold ${actual.value >= projected.value ? 'text-green-600' : 'text-red-500'}`}>
@@ -86,7 +98,7 @@ export default function EggProductionPage() {
           <Egg className="w-8 h-8 text-secondary-foreground" />
           Egg Production Tracker
         </h1>
-        <p className="text-muted-foreground mt-2">Log actual eggs collected per week against projected targets.</p>
+        <p className="text-muted-foreground mt-2">Log actual eggs collected per week against projected targets. Early laying (before Week 18) is captured with actual lay rate shown.</p>
       </div>
 
       {/* Summary stat cards */}
@@ -94,12 +106,12 @@ export default function EggProductionPage() {
         <div className="bg-card rounded-2xl border border-border px-6 py-4 shadow-sm">
           <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium mb-1">Total Actual Eggs</p>
           <p className="text-2xl font-display font-bold text-foreground">{totalActual.toLocaleString()}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">{weeksWithActual.length} week{weeksWithActual.length !== 1 ? 's' : ''} logged</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{allWithActual.length} week{allWithActual.length !== 1 ? 's' : ''} logged</p>
         </div>
         <div className="bg-card rounded-2xl border border-border px-6 py-4 shadow-sm">
           <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium mb-1">Projected to Date</p>
           <p className="text-2xl font-display font-bold text-primary">{Math.round(totalProjectedToDate).toLocaleString()}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Through Week {currentWeek}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Through Week {currentWeek} (Wks 18+)</p>
         </div>
         <div className="bg-card rounded-2xl border border-border px-6 py-4 shadow-sm">
           <div className="flex items-center justify-between mb-1">
@@ -122,7 +134,7 @@ export default function EggProductionPage() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h2 className="font-display font-bold text-lg">Expected vs Actual Egg Production</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Weekly egg counts across the full laying cycle (Weeks 18–80)</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Standard projection from Week 18 — actual dots appear for any week with recorded eggs</p>
           </div>
           <div className="flex items-center gap-4 text-xs">
             <span className="flex items-center gap-1.5">
@@ -168,7 +180,6 @@ export default function EggProductionPage() {
                 />
                 <Tooltip content={<CustomTooltip />} />
 
-                {/* Projected shaded area */}
                 <Area
                   type="monotone"
                   dataKey="projected"
@@ -179,9 +190,9 @@ export default function EggProductionPage() {
                   dot={false}
                   name="Projected"
                   activeDot={{ r: 4, fill: 'hsl(var(--primary))' }}
+                  connectNulls={false}
                 />
 
-                {/* Actual solid line */}
                 <Line
                   type="monotone"
                   dataKey="actual"
@@ -193,8 +204,7 @@ export default function EggProductionPage() {
                   connectNulls={false}
                 />
 
-                {/* Current week reference line */}
-                {currentWeek >= 18 && currentWeek <= 80 && (
+                {currentWeek > 0 && (
                   <ReferenceLine
                     x={currentWeek}
                     stroke="#6b7280"
@@ -207,20 +217,13 @@ export default function EggProductionPage() {
             </ResponsiveContainer>
           </div>
         )}
-
-        {currentWeek < 18 && (
-          <div className="mt-4 flex items-center gap-2 text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            <Target className="w-4 h-4 flex-shrink-0" />
-            Flock is currently at Week {currentWeek} — laying begins around Week 18. The chart shows the full projected production curve for planning.
-          </div>
-        )}
       </div>
 
       {/* Data table */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-border bg-muted/20">
           <h2 className="font-display font-bold text-base">Weekly Log</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Enter actual egg counts as you collect them each week</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Enter actual egg counts as you collect them each week. Pre-laying weeks show actual lay rate when eggs are recorded.</p>
         </div>
         {isLoading ? (
           <div className="p-8 text-center text-muted-foreground">Loading production data...</div>
@@ -237,22 +240,63 @@ export default function EggProductionPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/50">
-                {production?.filter(p => p.productionPct > 0).map((row) => {
-                  const variance = (row.actualEggs || 0) - row.projectedEggs;
-                  const hasActual = row.actualEggs !== undefined && row.actualEggs > 0;
-                  const isPositive = variance >= 0;
+                {tableRows.map((row) => {
+                  const isPreLaying = row.productionPct === 0;
+                  const hasActual = (row.actualEggs ?? 0) > 0;
+                  const variance = hasActual && !isPreLaying
+                    ? (row.actualEggs || 0) - row.projectedEggs
+                    : null;
+                  const isPositive = (variance ?? 0) >= 0;
                   const isCurrent = row.week === currentWeek;
 
+                  // Lay rate display:
+                  // - Standard weeks (18+): standard productionPct
+                  // - Pre-18 with actual eggs: actual rate from eggs / (birds × 7)
+                  // - Pre-18 no eggs: "—"
+                  let layRateDisplay: string;
+                  if (!isPreLaying) {
+                    layRateDisplay = `${(row.productionPct * 100).toFixed(1)}%`;
+                  } else if (hasActual) {
+                    layRateDisplay = `${actualLayPct(row.actualEggs || 0).toFixed(1)}%`;
+                  } else {
+                    layRateDisplay = "—";
+                  }
+
                   return (
-                    <tr key={row.week} className={`transition-colors ${isCurrent ? 'bg-primary/5 border-l-2 border-primary' : 'hover:bg-muted/20'}`}>
+                    <tr
+                      key={row.week}
+                      className={`transition-colors ${
+                        isCurrent
+                          ? 'bg-primary/5 border-l-2 border-primary'
+                          : isPreLaying
+                          ? 'bg-amber-50/40 dark:bg-amber-950/10'
+                          : 'hover:bg-muted/20'
+                      }`}
+                    >
                       <td className="px-6 py-2.5 text-center">
-                        <span className={`font-bold ${isCurrent ? 'text-primary' : 'text-muted-foreground'}`}>
-                          {row.week}{isCurrent ? ' ◀' : ''}
-                        </span>
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span className={`font-bold ${isCurrent ? 'text-primary' : 'text-muted-foreground'}`}>
+                            {row.week}{isCurrent ? ' ◀' : ''}
+                          </span>
+                          {isPreLaying && (
+                            <span className="text-[9px] text-amber-600 font-medium uppercase tracking-wide">Pre-lay</span>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-6 py-2.5 text-center text-muted-foreground">{(row.productionPct * 100).toFixed(1)}%</td>
+                      <td className="px-6 py-2.5 text-center">
+                        <span className={isPreLaying && hasActual ? 'text-amber-700 font-medium' : 'text-muted-foreground'}>
+                          {layRateDisplay}
+                        </span>
+                        {isPreLaying && hasActual && (
+                          <span className="block text-[9px] text-amber-500 uppercase tracking-wide">actual</span>
+                        )}
+                      </td>
                       <td className="px-6 py-2.5 text-right text-muted-foreground font-medium">
-                        {Math.round(row.projectedEggs).toLocaleString()}
+                        {isPreLaying ? (
+                          <span className="text-muted-foreground/40">—</span>
+                        ) : (
+                          Math.round(row.projectedEggs).toLocaleString()
+                        )}
                       </td>
                       <td className="px-6 py-2.5">
                         {isUser ? (
@@ -270,7 +314,7 @@ export default function EggProductionPage() {
                         )}
                       </td>
                       <td className="px-6 py-2.5 text-center">
-                        {hasActual ? (
+                        {variance != null ? (
                           <span className={`inline-flex items-center px-2 py-1 rounded-lg text-xs font-bold ${
                             isPositive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'
                           }`}>
