@@ -19,7 +19,6 @@ import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
 import { useFlock } from "@/lib/flock-context";
 import BroilerDashboard from "./broiler-dashboard";
-import { ProfitBreakdown } from "@/components/ProfitBreakdown";
 
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetSummary();
@@ -402,16 +401,6 @@ export default function Dashboard() {
           })()}
         </div>
       </div>}
-
-      {/* Profit Breakdown */}
-      {!isUser && (summary as any)?.dailyFinancials && (
-        <div className="mb-8">
-          <ProfitBreakdown
-            dailyFinancials={(summary as any).dailyFinancials}
-            flockType="layer"
-          />
-        </div>
-      )}
 
       {/* Vaccination Schedule */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">

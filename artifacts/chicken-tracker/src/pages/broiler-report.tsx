@@ -13,6 +13,7 @@ import {
 import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
 import { useAuth } from "@/lib/auth";
+import { ProfitBreakdown } from "@/components/ProfitBreakdown";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
 const fmt = (n: number | null | undefined, dec = 0) =>
@@ -67,6 +68,7 @@ interface BroilerSummary {
   }>;
   expensesByCategory: Record<string, number>;
   sales: SaleEntry[];
+  dailyFinancials?: Array<{ date: string; revenue: number; expenses: number; profit: number }>;
 }
 
 type Tab = "overview" | "records" | "expenses" | "revenue" | "financial";
@@ -826,6 +828,14 @@ export default function BroilerReport() {
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
+              )}
+
+              {/* Profit trend chart */}
+              {data.dailyFinancials && data.dailyFinancials.length > 0 && (
+                <ProfitBreakdown
+                  dailyFinancials={data.dailyFinancials}
+                  flockType="broiler"
+                />
               )}
             </>
           )}

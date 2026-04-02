@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ProfitBreakdown } from "@/components/ProfitBreakdown";
 import {
   useGetDailyRecords,
   useDeleteDailyRecord,
@@ -1223,6 +1224,14 @@ function FinancialTab({
           </tbody>
         </table>
       </div>
+
+      {/* Profit trend chart */}
+      {(summary as any)?.dailyFinancials?.length > 0 && (
+        <ProfitBreakdown
+          dailyFinancials={(summary as any).dailyFinancials}
+          flockType="layer"
+        />
+      )}
     </div>
   );
 }
