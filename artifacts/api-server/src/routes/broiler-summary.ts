@@ -107,6 +107,31 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
     expensesByCategory[cat] = (expensesByCategory[cat] ?? 0) + (e.amountUgx ?? 0);
   }
 
+  // Build daily financials for profit breakdown
+  const salesByDate: Record<string, number> = {};
+  for (const s of sales) {
+    salesByDate[s.date] = (salesByDate[s.date] ?? 0) + (s.totalRevenueUgx ?? 0);
+  }
+  const expByDate: Record<string, number> = {};
+  for (const e of expenses) {
+    expByDate[e.date] = (expByDate[e.date] ?? 0) + (e.amountUgx ?? 0);
+  }
+  // Collect all unique dates from records, sales, expenses
+  const allDates = new Set([
+    ...records.map(r => r.date),
+    ...sales.map(s => s.date),
+    ...expenses.map(e => e.date),
+  ]);
+  const feedCostByDate: Record<string, number> = {};
+  for (const r of records) {
+    feedCostByDate[r.date] = (feedCostByDate[r.date] ?? 0) + (r.feedCostUgx ?? 0);
+  }
+  const dailyFinancials = Array.from(allDates).sort().map(date => {
+    const revenue = salesByDate[date] ?? 0;
+    const exp = (feedCostByDate[date] ?? 0) + (expByDate[date] ?? 0);
+    return { date, revenue, expenses: exp, profit: revenue - exp };
+  });
+
   res.json({
     birdsStart,
     birdsAlive,
@@ -151,6 +176,7 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
       totalRevenueUgx: s.totalRevenueUgx,
       notes: s.notes ?? "",
     })),
+    dailyFinancials,
   });
 });
 

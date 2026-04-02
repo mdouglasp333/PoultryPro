@@ -269,6 +269,17 @@ router.get("/summary", async (req, res): Promise<void> => {
     nextDewormingDate = addDaysToDate(flock.startDate, nextDewormDay);
   }
 
+  // Build daily financials for profit breakdown panels
+  const expByDate: Record<string, number> = {};
+  for (const e of expenseRows) {
+    expByDate[e.date] = (expByDate[e.date] ?? 0) + (e.amountUgx ?? 0);
+  }
+  const dailyFinancials = dailyRows.map(r => {
+    const revenue = (r.eggRevenueUgx ?? 0) + (r.cullRevenueUgx ?? 0) + (r.pooRevenueUgx ?? 0);
+    const expenses = (r.feedCostUgx ?? 0) + (expByDate[r.date] ?? 0);
+    return { date: r.date, revenue, expenses, profit: revenue - expenses };
+  });
+
   const payload = GetSummaryResponse.parse({
     totalFeedCost,
     totalOtherExpenses,
@@ -298,8 +309,9 @@ router.get("/summary", async (req, res): Promise<void> => {
     nextDewormingDate,
   });
 
-  summaryCache.set(cacheKey, payload);
-  res.json(payload);
+  const fullPayload = { ...payload, dailyFinancials };
+  summaryCache.set(cacheKey, fullPayload);
+  res.json(fullPayload);
 });
 
 export default router;

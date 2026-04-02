@@ -10,6 +10,7 @@ import {
   LayoutDashboard, Calendar, Tag,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { ProfitBreakdown } from "@/components/ProfitBreakdown";
 
 import { format, parseISO, addDays } from "date-fns";
 
@@ -68,6 +69,12 @@ interface BroilerSummary {
     birdsAlive: number;
     deaths: number;
     feedCostUgx: number;
+  }>;
+  dailyFinancials?: Array<{
+    date: string;
+    revenue: number;
+    expenses: number;
+    profit: number;
   }>;
 }
 
@@ -653,6 +660,16 @@ export default function BroilerDashboard() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ── Profit Breakdown ── */}
+      {!isUser && data.dailyFinancials && (
+        <div className="mb-6">
+          <ProfitBreakdown
+            dailyFinancials={data.dailyFinancials}
+            flockType="broiler"
+          />
         </div>
       )}
 
