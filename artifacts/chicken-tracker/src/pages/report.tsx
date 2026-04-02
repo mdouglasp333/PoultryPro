@@ -318,6 +318,7 @@ export default function Report() {
                 onSuccess: () => {
                   queryClient.invalidateQueries({ queryKey: ["/api/daily-records"] });
                   queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+                  queryClient.invalidateQueries({ queryKey: ["/api/egg-production"] });
                 },
               });
             }
@@ -465,6 +466,7 @@ function DailyTab({
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ["/api/daily-records"] });
           queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/egg-production"] });
           setEditingId(null);
           setEditDraft({});
           setSavingId(null);

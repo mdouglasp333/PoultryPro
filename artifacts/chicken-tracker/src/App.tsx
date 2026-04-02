@@ -107,6 +107,7 @@ function AppContent() {
         qc.invalidateQueries({ queryKey: ["/api/daily-records"] });
         qc.invalidateQueries({ queryKey: ["/api/expenses"] });
         qc.invalidateQueries({ queryKey: ["/api/summary"] });
+        qc.invalidateQueries({ queryKey: ["/api/egg-production"] });
         console.log(`[Offline] Synced ${synced} queued mutation(s)`);
         playBell();
       }}

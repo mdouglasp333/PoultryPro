@@ -264,6 +264,7 @@ export default function DailyRecords() {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ["/api/daily-records"] });
           queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/egg-production"] });
           playSuccess();
           setSaved(true);
           setAutoSaveStatus("saved");

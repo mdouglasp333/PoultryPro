@@ -70,6 +70,7 @@ export default function RecordsScreen() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       queryClient.invalidateQueries({ queryKey: ["/api/daily-records"] });
       queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/egg-production"] });
       setShowModal(false);
       setForm({ date: today(), feedConsumedKg: "", eggsCollected: "", eggsSold: "", eggRevenueUgx: "", deadBirdsToday: "", notes: "" });
     } catch (e: any) {

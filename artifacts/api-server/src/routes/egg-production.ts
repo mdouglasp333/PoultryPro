@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, eq, asc } from "drizzle-orm";
-import { db, eggProductionTable, flocksTable } from "@workspace/db";
+import { db, eggProductionTable, flocksTable, dailyRecordsTable } from "@workspace/db";
 import {
   GetEggProductionResponse,
   UpdateEggProductionWeekBody,
@@ -25,6 +25,11 @@ function getProductionPct(week: number): number {
   return PRODUCTION_PCT_TABLE[week] ?? 0;
 }
 
+/** Convert a date string "YYYY-MM-DD" to midnight UTC ms */
+function dateToUtcMs(dateStr: string): number {
+  return new Date(dateStr + "T00:00:00Z").getTime();
+}
+
 router.get("/egg-production", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   if (!flockId) {
@@ -40,25 +45,48 @@ router.get("/egg-production", async (req, res): Promise<void> => {
 
   const endWeek = flock.endOfCycleWeek || 80;
   const effectiveBirds = flock.numberOfBirds * (1 - 0.005);
+  const startMs = dateToUtcMs(flock.startDate);
 
-  const dbRows = await db
-    .select()
-    .from(eggProductionTable)
-    .where(eq(eggProductionTable.flockId, flockId))
-    .orderBy(asc(eggProductionTable.week));
-  const dbMap = new Map(dbRows.map((r) => [r.week, r]));
+  // Fetch manual egg-production entries and daily records in parallel
+  const [manualRows, dailyRows] = await Promise.all([
+    db.select().from(eggProductionTable)
+      .where(eq(eggProductionTable.flockId, flockId))
+      .orderBy(asc(eggProductionTable.week)),
+    db.select({
+      date: dailyRecordsTable.date,
+      eggsCollected: dailyRecordsTable.eggsCollected,
+    }).from(dailyRecordsTable)
+      .where(eq(dailyRecordsTable.flockId, flockId))
+      .orderBy(asc(dailyRecordsTable.date)),
+  ]);
+
+  const manualMap = new Map(manualRows.map((r) => [r.week, r]));
+
+  // Aggregate eggsCollected from daily records into weeks
+  // Week number = floor(daysSinceStart / 7) + 1
+  const dailyEggsByWeek = new Map<number, number>();
+  for (const row of dailyRows) {
+    const recordMs = dateToUtcMs(row.date);
+    const daysSinceStart = Math.floor((recordMs - startMs) / 86400000);
+    if (daysSinceStart < 0) continue; // record before flock start — skip
+    const week = Math.floor(daysSinceStart / 7) + 1;
+    dailyEggsByWeek.set(week, (dailyEggsByWeek.get(week) ?? 0) + (row.eggsCollected ?? 0));
+  }
 
   const weeks = [];
   for (let w = 1; w <= endWeek; w++) {
     const productionPct = getProductionPct(w) / 100;
     const projectedEggs = productionPct * effectiveBirds * 7;
-    const dbRow = dbMap.get(w);
-    weeks.push({
-      week: w,
-      productionPct,
-      projectedEggs,
-      actualEggs: dbRow?.actualEggs ?? 0,
-    });
+
+    // Priority: daily records aggregate → manual entry → 0
+    let actualEggs = 0;
+    if (dailyEggsByWeek.has(w)) {
+      actualEggs = dailyEggsByWeek.get(w)!;
+    } else {
+      actualEggs = manualMap.get(w)?.actualEggs ?? 0;
+    }
+
+    weeks.push({ week: w, productionPct, projectedEggs, actualEggs });
   }
 
   res.json(GetEggProductionResponse.parse(weeks));
