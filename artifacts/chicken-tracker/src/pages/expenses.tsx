@@ -713,24 +713,6 @@ export default function Expenses() {
                     </div>
                   </div>
 
-                  {invType === "in" && (
-                    <div>
-                      <label className="block text-sm font-medium mb-2">Cost (UGX) <span className="text-muted-foreground font-normal">— optional</span></label>
-                      <input
-                        type="number"
-                        min="0"
-                        step="100"
-                        value={invCost}
-                        onChange={e => setInvCost(e.target.value)}
-                        placeholder="0"
-                        className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
-                      />
-                      {invCost && Number(invCost) > 0 && (
-                        <p className="text-xs text-muted-foreground mt-1">= {formatUGX(Number(invCost))}</p>
-                      )}
-                    </div>
-                  )}
-
                   <div>
                     <label className="block text-sm font-medium mb-2">Notes <span className="text-muted-foreground font-normal">— optional</span></label>
                     <textarea

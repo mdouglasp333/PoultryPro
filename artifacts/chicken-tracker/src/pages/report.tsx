@@ -29,6 +29,9 @@ import {
   Save,
   X,
   FileDown,
+  Package,
+  ArrowDownCircle,
+  ArrowUpCircle,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
@@ -85,6 +88,10 @@ export default function Report() {
   const { data: production } = useGetEggProduction();
   const { data: summary } = useGetSummary();
   const { data: formulation } = useGetFeedFormulation();
+  const { data: inventory } = useQuery({
+    queryKey: ["/api/inventory"],
+    queryFn: () => customFetch<any[]>("/api/inventory"),
+  });
   const deleteRecord = useDeleteDailyRecord();
   const deleteExpense = useDeleteExpense();
   const queryClient = useQueryClient();
@@ -330,6 +337,7 @@ export default function Report() {
       {tab === "expenses" && (
         <ExpensesTab
           expenses={sortedExpenses}
+          inventory={inventory ?? []}
           deleteExpense={(id) => {
             if (confirm("Delete this expense?")) {
               deleteExpense.mutate({ id }, {
@@ -781,9 +789,11 @@ function DailyTab({
 
 function ExpensesTab({
   expenses,
+  inventory,
   deleteExpense,
 }: {
   expenses: any[];
+  inventory: any[];
   deleteExpense: (id: number) => void;
 }) {
   const total = expenses.reduce((s, e) => s + (e.amountUgx ?? 0), 0);
@@ -796,8 +806,80 @@ function ExpensesTab({
     .sort((a, b) => b[1] - a[1])
     .map(([name, value]) => ({ name, value }));
 
+  // ── Inventory stock summary ──────────────────────────────────────────────────
+  const invItems = Array.from(new Set(inventory.map((e: any) => e.item)));
+  const stockSummary = invItems.map((item) => {
+    const entries = inventory.filter((e: any) => e.item === item);
+    const bought = entries.filter((e: any) => e.type === "in").reduce((s: number, e: any) => s + e.quantityKg, 0);
+    const used = entries.filter((e: any) => e.type === "out").reduce((s: number, e: any) => s + e.quantityKg, 0);
+    const remaining = Math.max(0, bought - used);
+    const unit = entries[0]?.unit ?? "kg";
+    const pctUsed = bought > 0 ? Math.min(100, (used / bought) * 100) : 0;
+    return { item, bought, used, remaining, unit, pctUsed };
+  }).sort((a, b) => b.bought - a.bought);
+
   return (
     <div>
+      {/* ── Inventory Stock Summary ── */}
+      {stockSummary.length > 0 && (
+        <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden mb-6">
+          <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center gap-3">
+            <Package className="w-4 h-4 text-muted-foreground" />
+            <div>
+              <h3 className="font-display font-bold text-base">Inventory Stock Summary</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">{inventory.length} log entries · {stockSummary.length} items tracked</p>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/10">
+                  <th className="text-left px-6 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Item</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bought</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Used</th>
+                  <th className="text-right px-6 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Remaining</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/50">
+                {stockSummary.map((s) => {
+                  const low = s.pctUsed >= 80;
+                  const out = s.remaining <= 0 && s.bought > 0;
+                  return (
+                    <tr key={s.item} className="hover:bg-muted/20 transition-colors">
+                      <td className="px-6 py-3">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 ${out ? "bg-red-100" : low ? "bg-amber-100" : "bg-emerald-100"}`}>
+                            {out
+                              ? <ArrowUpCircle className="w-3.5 h-3.5 text-red-500" />
+                              : <ArrowDownCircle className="w-3.5 h-3.5 text-emerald-600" />}
+                          </div>
+                          <div>
+                            <p className="font-semibold text-foreground">{s.item}</p>
+                            <div className="mt-1 w-24 h-1.5 bg-muted rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${out ? "bg-red-500" : low ? "bg-amber-500" : "bg-emerald-500"}`}
+                                style={{ width: `${s.pctUsed}%` }}
+                              />
+                            </div>
+                          </div>
+                          {out && <span className="text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">OUT</span>}
+                          {!out && low && <span className="text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">LOW</span>}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{s.bought.toLocaleString()} {s.unit}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{s.used.toLocaleString()} {s.unit}</td>
+                      <td className={`px-6 py-3 text-right tabular-nums font-bold ${out ? "text-red-600" : low ? "text-amber-600" : "text-emerald-600"}`}>
+                        {s.remaining.toLocaleString()} {s.unit}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Summary + Category chart */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-5">
         <div className="bg-card border border-border rounded-xl px-5 py-4 shadow-sm flex flex-col justify-center">
