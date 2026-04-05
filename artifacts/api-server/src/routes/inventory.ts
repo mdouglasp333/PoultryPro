@@ -17,7 +17,12 @@ router.get("/inventory", async (req, res): Promise<void> => {
     .from(inventoryEntriesTable)
     .where(filter)
     .orderBy(desc(inventoryEntriesTable.date), desc(inventoryEntriesTable.createdAt));
-  res.json(GetInventoryResponse.parse(rows));
+  const serialized = rows.map(r => ({
+    ...r,
+    date: typeof r.date === "string" ? r.date : (r.date as Date).toISOString().split("T")[0],
+    createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt),
+  }));
+  res.json(GetInventoryResponse.parse(serialized));
 });
 
 router.post("/inventory", async (req, res): Promise<void> => {

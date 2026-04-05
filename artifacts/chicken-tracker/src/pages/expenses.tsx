@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useCreateExpense, useGetExpenses, useUpdateExpense, useDeleteExpense, customFetch } from "@workspace/api-client-react";
+import { useCreateExpense, useGetExpenses, useUpdateExpense, useDeleteExpense, customFetch, ApiError } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,6 +12,17 @@ import {
 import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
 import { useOffline } from "@/lib/offline-context";
+
+function handleApiError(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.status === 401) {
+      window.dispatchEvent(new Event("spf:unauthorized"));
+      return "Session expired — please log in again.";
+    }
+    if (err.status === 403) return "You do not have permission to perform this action.";
+  }
+  return "Failed to save. Please try again.";
+}
 
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
@@ -234,7 +245,6 @@ export default function Expenses() {
     try {
       await customFetch<InvEntry>("/api/inventory", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: invType,
           item: invItem,
@@ -252,8 +262,8 @@ export default function Expenses() {
       setInvCost("");
       setInvNotes("");
       setTimeout(() => setInvSaved(false), 3000);
-    } catch {
-      setInvError("Failed to save entry. Please try again.");
+    } catch (err) {
+      setInvError(handleApiError(err));
     }
     setInvSaving(false);
   };
@@ -268,7 +278,9 @@ export default function Expenses() {
       await customFetch(`/api/inventory/${id}`, { method: "DELETE" });
       setInvDeleteConfirm(null);
       await loadInventory();
-    } catch {}
+    } catch (err) {
+      handleApiError(err);
+    }
   };
 
   // Stock summary aggregated by item
