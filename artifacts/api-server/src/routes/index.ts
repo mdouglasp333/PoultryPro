@@ -13,6 +13,7 @@ import broilerRecordsRouter from "./broiler-records";
 import broilerSummaryRouter from "./broiler-summary";
 import broilerSalesRouter from "./broiler-sales";
 import farmFinancialSummaryRouter from "./farm-financial-summary";
+import inventoryRouter from "./inventory";
 import { requireAuth, resolveActiveFlock } from "../middlewares/authMiddleware";
 
 const router: IRouter = Router();
@@ -52,6 +53,7 @@ protectedRouter.use(broilerRecordsRouter);
 protectedRouter.use(broilerSummaryRouter);
 protectedRouter.use(broilerSalesRouter);
 protectedRouter.use(farmFinancialSummaryRouter);
+protectedRouter.use(inventoryRouter);
 router.use(protectedRouter);
 
 export default router;

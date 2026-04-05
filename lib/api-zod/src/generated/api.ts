@@ -448,3 +448,36 @@ export const UpdateVaccinationEntryResponse = zod.object({
   done: zod.boolean(),
   notes: zod.string().optional(),
 });
+
+/**
+ * @summary Inventory entries
+ */
+export const InventoryEntryItem = zod.object({
+  id: zod.number(),
+  type: zod.enum(["in", "out"]),
+  item: zod.string(),
+  category: zod.string(),
+  quantityKg: zod.number(),
+  unit: zod.string(),
+  costUgx: zod.number().nullable().optional(),
+  date: zod.string(),
+  notes: zod.string().nullable().optional(),
+  createdAt: zod.string().optional(),
+});
+
+export const GetInventoryResponse = zod.array(InventoryEntryItem);
+
+export const CreateInventoryBody = zod.object({
+  type: zod.enum(["in", "out"]),
+  item: zod.string().min(1),
+  category: zod.string().min(1),
+  quantityKg: zod.number().positive(),
+  unit: zod.string().min(1),
+  costUgx: zod.number().nonnegative().optional(),
+  date: zod.string().min(1),
+  notes: zod.string().optional(),
+});
+
+export const DeleteInventoryParams = zod.object({
+  id: zod.coerce.number(),
+});

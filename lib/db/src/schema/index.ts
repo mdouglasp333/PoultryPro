@@ -8,3 +8,4 @@ export * from "./vaccinations";
 export * from "./users";
 export * from "./broiler-daily-records";
 export * from "./broiler-sales";
+export * from "./inventory";

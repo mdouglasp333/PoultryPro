@@ -1,0 +1,48 @@
+import { Router, type IRouter } from "express";
+import { and, eq, desc } from "drizzle-orm";
+import { db, inventoryEntriesTable } from "@workspace/db";
+import {
+  GetInventoryResponse,
+  CreateInventoryBody,
+  DeleteInventoryParams,
+} from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+router.get("/inventory", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  const filter = flockId ? eq(inventoryEntriesTable.flockId, flockId) : undefined;
+  const rows = await db
+    .select()
+    .from(inventoryEntriesTable)
+    .where(filter)
+    .orderBy(desc(inventoryEntriesTable.date), desc(inventoryEntriesTable.createdAt));
+  res.json(GetInventoryResponse.parse(rows));
+});
+
+router.post("/inventory", async (req, res): Promise<void> => {
+  const parsed = CreateInventoryBody.safeParse(req.body);
+  if (!parsed.success) {
+    req.log.warn({ errors: parsed.error.message }, "Invalid inventory body");
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [row] = await db
+    .insert(inventoryEntriesTable)
+    .values({ ...parsed.data, flockId: req.activeFlockId ?? null })
+    .returning();
+  res.json(row);
+});
+
+router.delete("/inventory/:id", async (req, res): Promise<void> => {
+  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const params = DeleteInventoryParams.safeParse({ id: parseInt(rawId, 10) });
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  await db.delete(inventoryEntriesTable).where(eq(inventoryEntriesTable.id, params.data.id));
+  res.sendStatus(204);
+});
+
+export default router;
