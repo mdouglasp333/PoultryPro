@@ -58,9 +58,9 @@ const LAYER_DEFAULT_VACCINATIONS = [
     notes: "Done at the farm",
   },
   {
-    dayOffset: 70,
-    ageLabel: "Week 10",
-    vaccine: "Fowl Typhoid",
+    dayOffset: 56,
+    ageLabel: "Week 8",
+    vaccine: "Fowl Typhoid — 1st Dose",
     method: "Breast Muscle (Intramuscular)",
     notes: "Done at the farm",
   },
@@ -74,12 +74,19 @@ const LAYER_DEFAULT_VACCINATIONS = [
   {
     dayOffset: 98,
     ageLabel: "Week 14",
+    vaccine: "Fowl Typhoid — Booster Dose",
+    method: "Breast Muscle (Intramuscular)",
+    notes: "Done at the farm",
+  },
+  {
+    dayOffset: 99,
+    ageLabel: "Week 14",
     vaccine: "Infectious Coryza",
     method: "Subcutaneous",
     notes: "Done at the farm",
   },
   {
-    dayOffset: 99,
+    dayOffset: 100,
     ageLabel: "Week 14",
     vaccine: "Deworming",
     method: "Drinking Water",
