@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -33,6 +33,10 @@ app.listen(port, (err) => {
 
   runDataMigration().catch((e) =>
     logger.warn({ err: e }, "Data migration failed (non-fatal)")
+  );
+
+  resetStaleVaccinationSchedule().catch((e) =>
+    logger.warn({ err: e }, "Vaccination schedule reset failed (non-fatal)")
   );
 
   ensureDefaultFeedIngredients().catch((e) =>

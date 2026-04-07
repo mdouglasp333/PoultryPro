@@ -1,5 +1,5 @@
-import { db, dailyRecordsTable, expensesTable } from "@workspace/db";
-import { count } from "drizzle-orm";
+import { db, dailyRecordsTable, expensesTable, vaccinationsTable } from "@workspace/db";
+import { count, like } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 
 const FLOCK_ID = 1;
@@ -127,4 +127,27 @@ export async function runDataMigration(): Promise<void> {
   }
 
   console.log("[migration] Complete.");
+}
+
+/**
+ * Detects and clears the old (pre-PDF) vaccination schedule so the route
+ * can re-seed it with the current LAYER_DEFAULT_VACCINATIONS on next request.
+ * Safe to run every startup — exits immediately if schedule is already current.
+ */
+export async function resetStaleVaccinationSchedule(): Promise<void> {
+  // Old schedule is identified by the original Day-1 vaccine text.
+  const staleRows = await db
+    .select({ id: vaccinationsTable.id })
+    .from(vaccinationsTable)
+    .where(like(vaccinationsTable.vaccine, "%Marek's Disease (MD)%"))
+    .limit(1);
+
+  if (staleRows.length === 0) {
+    console.log("[vaccination-migration] Schedule is current — skipping.");
+    return;
+  }
+
+  console.log("[vaccination-migration] Stale schedule detected — clearing for re-seed.");
+  await db.delete(vaccinationsTable);
+  console.log("[vaccination-migration] Vaccination rows cleared. Will re-seed on next request.");
 }
