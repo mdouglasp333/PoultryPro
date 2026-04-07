@@ -188,6 +188,7 @@ function addDays(dateStr: string, days: number): string {
 }
 
 router.get("/vaccination-schedule", async (req, res): Promise<void> => {
+  res.setHeader("Cache-Control", "no-store");
   const flockId = req.activeFlockId;
   const cacheKey = String(flockId ?? "none");
 
