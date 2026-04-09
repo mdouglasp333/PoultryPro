@@ -1,5 +1,5 @@
 import { db, dailyRecordsTable, expensesTable, vaccinationsTable } from "@workspace/db";
-import { count, like } from "drizzle-orm";
+import { count, ne, and } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 
 const FLOCK_ID = 1;
@@ -135,11 +135,11 @@ export async function runDataMigration(): Promise<void> {
  * Safe to run every startup — exits immediately if schedule is already current.
  */
 export async function resetStaleVaccinationSchedule(): Promise<void> {
-  // Old schedule is identified by the original Day-1 vaccine text.
+  // Stale: any Day-1 row whose vaccine is not the current "Mareks" text.
   const staleRows = await db
     .select({ id: vaccinationsTable.id })
     .from(vaccinationsTable)
-    .where(like(vaccinationsTable.vaccine, "%Marek's Disease (MD)%"))
+    .where(and(eq(vaccinationsTable.dayOffset, 1), ne(vaccinationsTable.vaccine, "Mareks")))
     .limit(1);
 
   if (staleRows.length === 0) {
