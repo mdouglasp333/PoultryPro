@@ -72,6 +72,36 @@ router.get("/customers", async (req, res): Promise<void> => {
   res.json(rows);
 });
 
+// ── PATCH /customers/:id ───────────────────────────────────────────────────────
+router.patch("/customers/:id", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  if (!farmId) { res.status(400).json({ error: "No farm" }); return; }
+
+  const customerId = Number(req.params.id);
+  if (!Number.isFinite(customerId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { name, phone } = req.body ?? {};
+  if (typeof name !== "string" || name.trim().length === 0) {
+    res.status(400).json({ error: "name is required" });
+    return;
+  }
+
+  const [existing] = await db
+    .select()
+    .from(customersTable)
+    .where(and(eq(customersTable.id, customerId), eq(customersTable.farmId, farmId)));
+
+  if (!existing) { res.status(404).json({ error: "Customer not found" }); return; }
+
+  const [updated] = await db
+    .update(customersTable)
+    .set({ name: name.trim(), phone: phone?.trim() || null })
+    .where(and(eq(customersTable.id, customerId), eq(customersTable.farmId, farmId)))
+    .returning();
+
+  res.json(updated);
+});
+
 // ── POST /customers ────────────────────────────────────────────────────────────
 router.post("/customers", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;

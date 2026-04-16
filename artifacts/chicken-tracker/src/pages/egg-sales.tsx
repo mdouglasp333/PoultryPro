@@ -7,6 +7,7 @@ import {
   useUpdateEggSalePayment,
   useSearchCustomers,
   useCreateCustomer,
+  useUpdateCustomer,
   useGetCustomerBalance,
   type EggSale,
   type CreateEggSaleInput,
@@ -34,6 +35,8 @@ import {
   Search,
   UserPlus,
   Sparkles,
+  Pencil,
+  Check,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -296,6 +299,7 @@ interface AddModalProps {
 function AddSaleModal({ onClose }: AddModalProps) {
   const createMutation = useCreateEggSale();
   const createCustomerMutation = useCreateCustomer();
+  const updateCustomerMutation = useUpdateCustomer();
   const [form, setForm] = useState<CreateEggSaleInput>({
     buyerName: "",
     date: today(),
@@ -316,6 +320,10 @@ function AddSaleModal({ onClose }: AddModalProps) {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [creditApplied, setCreditApplied] = useState(false);
   const [registering, setRegistering] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -503,14 +511,86 @@ function AddSaleModal({ onClose }: AddModalProps) {
                   ? "bg-amber-50 border-amber-200 text-amber-800"
                   : "bg-green-50 border-green-200 text-green-800"
               }`}>
+                {editingCustomer ? (
+                  <div className="space-y-2">
+                    <div className="font-semibold text-xs mb-1 flex items-center gap-1">
+                      <Pencil className="w-3 h-3" /> Edit Customer Details
+                    </div>
+                    <input
+                      type="text"
+                      value={editName}
+                      onChange={e => setEditName(e.target.value)}
+                      placeholder="Customer name"
+                      className="w-full border border-current/30 rounded-lg px-2.5 py-1.5 text-sm bg-white/60 focus:outline-none focus:ring-1 focus:ring-current/40"
+                    />
+                    <input
+                      type="text"
+                      value={editPhone}
+                      onChange={e => setEditPhone(e.target.value)}
+                      placeholder="Phone (optional)"
+                      className="w-full border border-current/30 rounded-lg px-2.5 py-1.5 text-sm bg-white/60 focus:outline-none focus:ring-1 focus:ring-current/40"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        disabled={editSaving || !editName.trim()}
+                        onClick={async () => {
+                          if (!selectedCustomer || !editName.trim()) return;
+                          setEditSaving(true);
+                          try {
+                            const updated = await updateCustomerMutation.mutateAsync({
+                              id: selectedCustomer.id,
+                              name: editName.trim(),
+                              phone: editPhone.trim() || undefined,
+                            });
+                            setSelectedCustomer(updated);
+                            setSearchQuery(updated.name);
+                            set("buyerName", updated.name);
+                            setEditingCustomer(false);
+                          } catch (err: any) {
+                            setError(err?.data?.error ?? err?.message ?? "Failed to update customer");
+                          } finally {
+                            setEditSaving(false);
+                          }
+                        }}
+                        className="flex-1 py-1.5 bg-current/20 rounded-lg text-xs font-semibold hover:bg-current/30 transition-colors flex items-center justify-center gap-1 disabled:opacity-50"
+                      >
+                        <Check className="w-3 h-3" />
+                        {editSaving ? "Saving…" : "Save"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingCustomer(false)}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-current/10 hover:bg-current/20 transition-colors"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                <>
                 <div className="flex items-center justify-between mb-1">
                   <span className="font-semibold flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5" />
                     {customerBalance.name}'s Account
                   </span>
-                  <span className="font-bold">
-                    {custNet > 0 ? `${UGX(custNet)} credit` : custNet < 0 ? `${UGX(-custNet)} owed` : "Settled ✓"}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold">
+                      {custNet > 0 ? `${UGX(custNet)} credit` : custNet < 0 ? `${UGX(-custNet)} owed` : "Settled ✓"}
+                    </span>
+                    <button
+                      type="button"
+                      title="Edit customer name"
+                      onClick={() => {
+                        setEditName(selectedCustomer.name);
+                        setEditPhone(selectedCustomer.phone ?? "");
+                        setEditingCustomer(true);
+                      }}
+                      className="p-1 rounded-md hover:bg-current/20 transition-colors opacity-60 hover:opacity-100"
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
                 {custCredit > 0 && <div className="text-xs">Credit on account: {UGX(custCredit)}</div>}
                 {custOutstanding > 0 && <div className="text-xs">Outstanding from prev. sales: {UGX(custOutstanding)}</div>}
@@ -530,6 +610,8 @@ function AddSaleModal({ onClose }: AddModalProps) {
                     Credit applied — {custCredit >= total ? "no cash needed" : `collect ${UGX(Math.max(0, total - custCredit))} in cash`}
                     <button type="button" onClick={() => { setCreditApplied(false); set("amountPaidUgx", 0); set("paymentStatus", "paid"); }} className="ml-auto underline text-xs">undo</button>
                   </div>
+                )}
+                </>
                 )}
               </div>
             )}

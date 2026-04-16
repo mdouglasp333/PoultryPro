@@ -169,6 +169,25 @@ export function useCreateCustomer(options?: UseMutationOptions<Customer, Error, 
   });
 }
 
+export const updateCustomer = (id: number, data: { name: string; phone?: string }) =>
+  customFetch<Customer>(`/api/customers/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+
+export function useUpdateCustomer(options?: UseMutationOptions<Customer, Error, { id: number; name: string; phone?: string }>) {
+  const queryClient = useQueryClient();
+  return useMutation<Customer, Error, { id: number; name: string; phone?: string }>({
+    mutationFn: ({ id, ...data }) => updateCustomer(id, data),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/search"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/balance"] });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
 export interface EggSale {
   id: number;
   flockId: number;
