@@ -869,6 +869,7 @@ export default function FeedFormulationPage() {
   const onIngLeave = useCallback(() => setHoveredIng(null), []);
 
   const activePreset = flock?.feedFormulaPreset ?? 'klc5';
+  const isHendrix = activePreset.startsWith('hendrix');
 
   const handleApplyPreset = (presetKey: string) => {
     setPresetOpen(false);
@@ -893,10 +894,13 @@ export default function FeedFormulationPage() {
 
   const handleChange = (index: number, field: keyof FeedIngredient, value: string) => {
     const updated = [...ingredients];
-    updated[index] = {
-      ...updated[index],
-      [field]: field === 'name' ? value : (value === "" ? 0 : parseFloat(value))
-    };
+    const parsed = field === 'name' ? value : (value === "" ? 0 : parseFloat(value));
+    updated[index] = { ...updated[index], [field]: parsed };
+    // Hendrix: keep linked columns in sync (starter↔grower, preLayer↔prePeak)
+    if (isHendrix && field !== 'name') {
+      if (field === 'starter') updated[index] = { ...updated[index], grower: parsed as number };
+      if (field === 'preLayer') updated[index] = { ...updated[index], prePeak: parsed as number };
+    }
     setIngredients(updated);
   };
 
@@ -913,8 +917,11 @@ export default function FeedFormulationPage() {
     );
   };
 
-  const phases: PhaseKey[] = ['preStarter', 'starter', 'grower', 'developer', 'preLayer', 'prePeak', 'layer1', 'layer2'];
-  const phaseLabels = ['Pre Starter', 'Starter', 'Grower', 'Developer', 'Pre Layer', 'Pre Peak', 'Layer 1', 'Layer 2'];
+  // For Hendrix: 5 phases matching the Hendrix chart exactly.
+  // For Koudijs: original 8 phases.
+  const phases: PhaseKey[] = isHendrix
+    ? ['starter', 'developer', 'preLayer', 'layer1', 'layer2']
+    : ['preStarter', 'starter', 'grower', 'developer', 'preLayer', 'prePeak', 'layer1', 'layer2'];
 
   // ── Live birds (auto-updates from summary) ───────────────────────────────
   const liveBirds     = summary?.currentLiveBirds ?? flock?.numberOfBirds ?? 0;
@@ -923,19 +930,24 @@ export default function FeedFormulationPage() {
   const endOfCycleWeek = flock?.endOfCycleWeek ?? 80;
 
   // ── Phase definitions ─────────────────────────────────────────────────────
-  // endWeek  = inclusive display label (shown in column header)
-  // calcEndWeek = exclusive upper bound for feed loop (phaseFeedPerBird uses < calcEndWeek)
-  // Pre-Starter Wk 0–1 = 7 days (week 0 only); all others use inclusive endWeek range.
-  const PHASE_DEFS = useMemo<PhaseDef[]>(() => [
-    { key: 'preStarter', label: 'Pre Starter', startWeek:  0, endWeek:  1, calcEndWeek:  1,                  group: 'chick'      },
-    { key: 'starter',    label: 'Starter',     startWeek:  2, endWeek:  6, calcEndWeek:  7,                  group: 'chick'      },
-    { key: 'grower',     label: 'Grower',      startWeek:  7, endWeek: 10, calcEndWeek: 11,                  group: 'growth'     },
-    { key: 'developer',  label: 'Developer',   startWeek: 11, endWeek: 17, calcEndWeek: 18,                  group: 'growth'     },
-    { key: 'preLayer',   label: 'Pre Layer',   startWeek: 18, endWeek: 19, calcEndWeek: 20,                  group: 'prelay'     },
-    { key: 'prePeak',    label: 'Pre Peak',    startWeek: 20, endWeek: 28, calcEndWeek: 29,                  group: 'production' },
-    { key: 'layer1',     label: 'Layer 1',     startWeek: 29, endWeek: 45, calcEndWeek: 46,                  group: 'production' },
+  const PHASE_DEFS = useMemo<PhaseDef[]>(() => isHendrix ? [
+    // Hendrix 5 phases — matches the chart columns exactly
+    { key: 'starter',   label: 'Chick',   startWeek:  0, endWeek:  8, calcEndWeek:  8, group: 'chick'      },
+    { key: 'developer', label: 'Grower',  startWeek:  8, endWeek: 17, calcEndWeek: 17, group: 'growth'     },
+    { key: 'preLayer',  label: 'Pre-lay', startWeek: 17, endWeek: 20, calcEndWeek: 20, group: 'prelay'     },
+    { key: 'layer1',    label: 'Layer 1', startWeek: 20, endWeek: 40, calcEndWeek: 40, group: 'production' },
+    { key: 'layer2',    label: 'Layer 2', startWeek: 40, endWeek: endOfCycleWeek, calcEndWeek: endOfCycleWeek + 1, group: 'production' },
+  ] : [
+    // Koudijs / custom: original 8 phases
+    { key: 'preStarter', label: 'Pre Starter', startWeek:  0, endWeek:  1, calcEndWeek:  1,                           group: 'chick'      },
+    { key: 'starter',    label: 'Starter',     startWeek:  2, endWeek:  6, calcEndWeek:  7,                           group: 'chick'      },
+    { key: 'grower',     label: 'Grower',      startWeek:  7, endWeek: 10, calcEndWeek: 11,                           group: 'growth'     },
+    { key: 'developer',  label: 'Developer',   startWeek: 11, endWeek: 17, calcEndWeek: 18,                           group: 'growth'     },
+    { key: 'preLayer',   label: 'Pre Layer',   startWeek: 18, endWeek: 19, calcEndWeek: 20,                           group: 'prelay'     },
+    { key: 'prePeak',    label: 'Pre Peak',    startWeek: 20, endWeek: 28, calcEndWeek: 29,                           group: 'production' },
+    { key: 'layer1',     label: 'Layer 1',     startWeek: 29, endWeek: 45, calcEndWeek: 46,                           group: 'production' },
     { key: 'layer2',     label: 'Layer 2',     startWeek: 46, endWeek: endOfCycleWeek, calcEndWeek: endOfCycleWeek + 1, group: 'production' },
-  ], [endOfCycleWeek]);
+  ], [isHendrix, endOfCycleWeek]);
 
   // ── Requirements calculation ──────────────────────────────────────────────
   const reqRows = useMemo(() => {

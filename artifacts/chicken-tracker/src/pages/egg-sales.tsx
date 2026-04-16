@@ -59,7 +59,7 @@ function printReceipt(sale: EggSale) {
 </head>
 <body>
   <div class="center">
-    <div class="farm-logo">STEPHENS POULTRY</div>
+    <div class="farm-logo">STEPHENS POULTRY FARM</div>
     <div class="subtitle">Egg Sales Receipt</div>
     <div class="receipt-num">${sale.receiptNumber}</div>
   </div>
