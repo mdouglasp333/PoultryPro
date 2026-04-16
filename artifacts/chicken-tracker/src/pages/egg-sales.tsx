@@ -144,7 +144,7 @@ function RecordPaymentModal({ sale, onClose }: PaymentModalProps) {
   const [amountPaid, setAmountPaid] = useState<number>(balance);
   const [error, setError] = useState("");
 
-  const newBalance = status === "paid" ? 0 : Math.max(0, sale.totalUgx - amountPaid);
+  const newBalance = status === "paid" ? 0 : Math.max(0, balance - amountPaid);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
