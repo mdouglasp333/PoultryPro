@@ -141,7 +141,7 @@ function RecordPaymentModal({ sale, onClose }: PaymentModalProps) {
   const updateMutation = useUpdateEggSalePayment();
   const balance = getBalance(sale);
   const [status, setStatus] = useState<"paid" | "partial">("paid");
-  const [amountPaid, setAmountPaid] = useState<number>(balance);
+  const [amountPaid, setAmountPaid] = useState<number>(0);
   const [error, setError] = useState("");
 
   const newBalance = status === "paid" ? 0 : Math.max(0, balance - amountPaid);
