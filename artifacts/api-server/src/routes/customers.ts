@@ -40,7 +40,7 @@ router.get("/customers/:id/balance", async (req, res): Promise<void> => {
 
   if (!customer) { res.status(404).json({ error: "Customer not found" }); return; }
 
-  const [balance] = await db.execute<{ credit: number; outstanding: number }>(sql`
+  const balanceResult = await db.execute<{ credit: number; outstanding: number }>(sql`
     SELECT
       COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0) AS credit,
       COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding
@@ -50,6 +50,7 @@ router.get("/customers/:id/balance", async (req, res): Promise<void> => {
       SELECT amount_paid_ugx, total_ugx FROM bird_sales WHERE customer_id = ${customerId}
     ) sales
   `);
+  const balance = balanceResult.rows[0];
 
   const credit = Number(balance?.credit ?? 0);
   const outstanding = Number(balance?.outstanding ?? 0);
