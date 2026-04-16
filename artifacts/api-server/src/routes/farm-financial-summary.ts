@@ -6,6 +6,8 @@ import {
   dailyRecordsTable,
   expensesTable,
   broilerSalesTable,
+  eggSalesTable,
+  birdSalesTable,
 } from "@workspace/db";
 import { sql } from "drizzle-orm";
 
@@ -30,13 +32,26 @@ router.get("/farm-financial-summary", async (req, res): Promise<void> => {
       let totalRevenue = 0;
 
       if (!isBroiler) {
-        const [rev] = await db
+        const [dailyRev] = await db
           .select({
             total: sql<number>`COALESCE(SUM(egg_revenue_ugx),0) + COALESCE(SUM(cull_revenue_ugx),0) + COALESCE(SUM(poo_revenue_ugx),0)`,
           })
           .from(dailyRecordsTable)
           .where(eq(dailyRecordsTable.flockId, flock.id));
-        totalRevenue = Number(rev?.total ?? 0);
+
+        const [eggSalesRev] = await db
+          .select({ total: sql<number>`COALESCE(SUM(total_ugx),0)` })
+          .from(eggSalesTable)
+          .where(eq(eggSalesTable.flockId, flock.id));
+
+        const [birdSalesRev] = await db
+          .select({ total: sql<number>`COALESCE(SUM(total_ugx),0)` })
+          .from(birdSalesTable)
+          .where(eq(birdSalesTable.flockId, flock.id));
+
+        totalRevenue = Number(dailyRev?.total ?? 0)
+          + Number(eggSalesRev?.total ?? 0)
+          + Number(birdSalesRev?.total ?? 0);
       } else {
         const [rev] = await db
           .select({
