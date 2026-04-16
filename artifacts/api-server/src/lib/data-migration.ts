@@ -183,6 +183,34 @@ export async function ensureBirdSalesTable(): Promise<void> {
 }
 
 /**
+ * Creates the customers table and adds customer_id FK columns to egg_sales / bird_sales.
+ * Safe to run on every startup — all statements use IF NOT EXISTS.
+ */
+export async function ensureCustomersTable(): Promise<void> {
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS customers (
+      id SERIAL PRIMARY KEY,
+      farm_id INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      phone TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS customers_farm_name_idx ON customers (farm_id, name)
+  `);
+  await db.execute(sql`
+    ALTER TABLE egg_sales
+      ADD COLUMN IF NOT EXISTS customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL
+  `);
+  await db.execute(sql`
+    ALTER TABLE bird_sales
+      ADD COLUMN IF NOT EXISTS customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL
+  `);
+  console.log("[customers] Table ready.");
+}
+
+/**
  * Creates the egg_sales table if it doesn't exist.
  * Safe to run on every startup — is a no-op once the table exists.
  */

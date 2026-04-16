@@ -98,11 +98,11 @@ router.get("/summary", async (req, res): Promise<void> => {
       ? db.select().from(eggProductionTable).where(eq(eggProductionTable.flockId, flockId))
       : db.select().from(eggProductionTable),
     flockId
-      ? db.select({ date: eggSalesTable.date, totalUgx: eggSalesTable.totalUgx }).from(eggSalesTable).where(eq(eggSalesTable.flockId, flockId))
-      : db.select({ date: eggSalesTable.date, totalUgx: eggSalesTable.totalUgx }).from(eggSalesTable),
+      ? db.select({ date: eggSalesTable.date, totalUgx: eggSalesTable.totalUgx, amountPaidUgx: eggSalesTable.amountPaidUgx }).from(eggSalesTable).where(eq(eggSalesTable.flockId, flockId))
+      : db.select({ date: eggSalesTable.date, totalUgx: eggSalesTable.totalUgx, amountPaidUgx: eggSalesTable.amountPaidUgx }).from(eggSalesTable),
     flockId
-      ? db.select({ date: birdSalesTable.date, totalUgx: birdSalesTable.totalUgx }).from(birdSalesTable).where(eq(birdSalesTable.flockId, flockId))
-      : db.select({ date: birdSalesTable.date, totalUgx: birdSalesTable.totalUgx }).from(birdSalesTable),
+      ? db.select({ date: birdSalesTable.date, totalUgx: birdSalesTable.totalUgx, amountPaidUgx: birdSalesTable.amountPaidUgx }).from(birdSalesTable).where(eq(birdSalesTable.flockId, flockId))
+      : db.select({ date: birdSalesTable.date, totalUgx: birdSalesTable.totalUgx, amountPaidUgx: birdSalesTable.amountPaidUgx }).from(birdSalesTable),
   ]);
 
   const flock = flockRows[0];
@@ -185,8 +185,8 @@ router.get("/summary", async (req, res): Promise<void> => {
 
   const totalOtherExpenses = expenseRows.reduce((sum, e) => sum + (e.amountUgx ?? 0), 0);
   const totalEggRevenue = dailyRows.reduce((sum, r) => sum + (r.eggRevenueUgx ?? 0), 0);
-  const totalEggSalesRevenue = eggSalesRows.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
-  const totalBirdSalesRevenue = birdSalesRows.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
+  const totalEggSalesRevenue = eggSalesRows.reduce((s, r) => s + (r.amountPaidUgx ?? 0), 0);
+  const totalBirdSalesRevenue = birdSalesRows.reduce((s, r) => s + (r.amountPaidUgx ?? 0), 0);
   const totalCullRevenue = dailyRows.reduce((sum, r) => sum + (r.cullRevenueUgx ?? 0), 0);
   const totalPooRevenue = dailyRows.reduce((sum, r) => sum + (r.pooRevenueUgx ?? 0), 0);
   const totalRevenue = totalEggRevenue + totalEggSalesRevenue + totalBirdSalesRevenue + totalCullRevenue + totalPooRevenue;

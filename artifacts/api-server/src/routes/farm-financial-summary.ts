@@ -40,12 +40,12 @@ router.get("/farm-financial-summary", async (req, res): Promise<void> => {
           .where(eq(dailyRecordsTable.flockId, flock.id));
 
         const [eggSalesRev] = await db
-          .select({ total: sql<number>`COALESCE(SUM(total_ugx),0)` })
+          .select({ total: sql<number>`COALESCE(SUM(amount_paid_ugx),0)` })
           .from(eggSalesTable)
           .where(eq(eggSalesTable.flockId, flock.id));
 
         const [birdSalesRev] = await db
-          .select({ total: sql<number>`COALESCE(SUM(total_ugx),0)` })
+          .select({ total: sql<number>`COALESCE(SUM(amount_paid_ugx),0)` })
           .from(birdSalesTable)
           .where(eq(birdSalesTable.flockId, flock.id));
 

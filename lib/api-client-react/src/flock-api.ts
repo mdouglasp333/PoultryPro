@@ -106,11 +106,75 @@ export function useCreateFlock(options?: UseMutationOptions<FlockSummary, Error,
 
 // ── Egg Sales ─────────────────────────────────────────────────────────────────
 
+// ── Customers ─────────────────────────────────────────────────────────────────
+
+export interface Customer {
+  id: number;
+  farmId: number;
+  name: string;
+  phone: string | null;
+  createdAt: string;
+}
+
+export interface CustomerBalance {
+  customerId: number;
+  name: string;
+  phone: string | null;
+  credit: number;
+  outstanding: number;
+  netBalance: number;
+}
+
+export const searchCustomers = (q: string) =>
+  customFetch<Customer[]>(`/api/customers/search?q=${encodeURIComponent(q)}`, { method: "GET" });
+
+export function useSearchCustomers(q: string, options?: { query?: UseQueryOptions<Customer[], Error> }) {
+  return useQuery<Customer[], Error>({
+    queryKey: ["/api/customers/search", q],
+    queryFn: () => searchCustomers(q),
+    enabled: q.trim().length >= 1,
+    staleTime: 10_000,
+    ...options?.query,
+  });
+}
+
+export const getCustomerBalance = (id: number) =>
+  customFetch<CustomerBalance>(`/api/customers/${id}/balance`, { method: "GET" });
+
+export function useGetCustomerBalance(id: number | null, options?: { query?: UseQueryOptions<CustomerBalance, Error> }) {
+  return useQuery<CustomerBalance, Error>({
+    queryKey: ["/api/customers/balance", id],
+    queryFn: () => getCustomerBalance(id!),
+    enabled: id != null && id > 0,
+    staleTime: 5_000,
+    ...options?.query,
+  });
+}
+
+export const createCustomer = (data: { name: string; phone?: string }) =>
+  customFetch<Customer>("/api/customers", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
+export function useCreateCustomer(options?: UseMutationOptions<Customer, Error, { name: string; phone?: string }>) {
+  const queryClient = useQueryClient();
+  return useMutation<Customer, Error, { name: string; phone?: string }>({
+    mutationFn: createCustomer,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/search"] });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
 export interface EggSale {
   id: number;
   flockId: number;
   receiptNumber: string;
   buyerName: string;
+  customerId: number | null;
   date: string;
   traysSold: number | null;
   eggsSold: number;
@@ -124,12 +188,14 @@ export interface EggSale {
 
 export interface CreateEggSaleInput {
   buyerName: string;
+  customerId?: number;
   date: string;
   eggsSold: number;
   traysSold?: number;
   pricePerTrayUgx: number;
   paymentStatus?: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx?: number;
+  creditApplied?: boolean;
   notes?: string;
 }
 
@@ -210,6 +276,7 @@ export interface BirdSale {
   flockId: number;
   receiptNumber: string;
   buyerName: string;
+  customerId: number | null;
   date: string;
   birdsSold: number;
   pricePerBirdUgx: number;
@@ -222,11 +289,13 @@ export interface BirdSale {
 
 export interface CreateBirdSaleInput {
   buyerName: string;
+  customerId?: number;
   date: string;
   birdsSold: number;
   pricePerBirdUgx: number;
   paymentStatus?: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx?: number;
+  creditApplied?: boolean;
   notes?: string;
 }
 

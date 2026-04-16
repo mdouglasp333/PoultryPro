@@ -1,12 +1,16 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Layout } from "@/components/layout";
 import {
   useGetBirdSales,
   useCreateBirdSale,
   useDeleteBirdSale,
   useUpdateBirdSalePayment,
+  useSearchCustomers,
+  useCreateCustomer,
+  useGetCustomerBalance,
   type BirdSale,
   type CreateBirdSaleInput,
+  type Customer,
 } from "@workspace/api-client-react";
 import {
   Drumstick,
@@ -27,6 +31,9 @@ import {
   ChevronDown,
   ChevronUp,
   Wallet,
+  Search,
+  UserPlus,
+  Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -287,6 +294,7 @@ interface AddModalProps {
 }
 function AddSaleModal({ onClose }: AddModalProps) {
   const createMutation = useCreateBirdSale();
+  const createCustomerMutation = useCreateCustomer();
   const [form, setForm] = useState<CreateBirdSaleInput>({
     buyerName: "",
     date: today(),
@@ -298,8 +306,53 @@ function AddSaleModal({ onClose }: AddModalProps) {
   });
   const [error, setError] = useState("");
 
+  // Customer search
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  const [creditApplied, setCreditApplied] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(searchQuery), 250);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
+        setShowSuggestions(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  const { data: suggestions = [] } = useSearchCustomers(debouncedQuery);
+  const { data: customerBalance } = useGetCustomerBalance(selectedCustomer?.id ?? null);
+
   function set<K extends keyof CreateBirdSaleInput>(k: K, v: CreateBirdSaleInput[K]) {
     setForm(f => ({ ...f, [k]: v }));
+  }
+
+  function selectCustomer(c: Customer) {
+    setSelectedCustomer(c);
+    setSearchQuery(c.name);
+    set("buyerName", c.name);
+    set("customerId", c.id);
+    setShowSuggestions(false);
+    setCreditApplied(false);
+  }
+
+  async function registerAndSelect() {
+    const name = searchQuery.trim();
+    if (!name) return;
+    try {
+      const newCustomer = await createCustomerMutation.mutateAsync({ name });
+      selectCustomer(newCustomer);
+    } catch {
+    }
   }
 
   const total = Math.round((form.birdsSold || 0) * (form.pricePerBirdUgx || 0));
@@ -307,27 +360,44 @@ function AddSaleModal({ onClose }: AddModalProps) {
     : form.paymentStatus === "credit" ? total
     : Math.max(0, total - (form.amountPaidUgx || 0));
 
+  const custCredit = customerBalance?.credit ?? 0;
+  const custOutstanding = customerBalance?.outstanding ?? 0;
+  const custNet = customerBalance?.netBalance ?? 0;
+
+  function applyCredit() {
+    const netCash = Math.max(0, total - custCredit);
+    setCreditApplied(true);
+    if (custCredit >= total) {
+      set("paymentStatus", "paid");
+      set("amountPaidUgx", 0);
+    } else {
+      set("paymentStatus", netCash >= total ? "paid" : "partial");
+      set("amountPaidUgx", netCash);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     if (!form.buyerName.trim()) { setError("Buyer name is required."); return; }
     if (!form.birdsSold || form.birdsSold <= 0) { setError("Enter number of birds sold."); return; }
     if (!form.pricePerBirdUgx || form.pricePerBirdUgx <= 0) { setError("Enter price per bird."); return; }
-    if ((form.paymentStatus === "partial" || form.paymentStatus === "overpaid") && (!form.amountPaidUgx || form.amountPaidUgx <= 0)) {
+    if ((form.paymentStatus === "partial" || form.paymentStatus === "overpaid") && (!form.amountPaidUgx || form.amountPaidUgx <= 0) && !creditApplied) {
       setError("Enter the amount paid.");
       return;
     }
-    if (form.paymentStatus === "partial" && form.amountPaidUgx! >= total) {
+    if (form.paymentStatus === "partial" && (form.amountPaidUgx ?? 0) >= total && !creditApplied) {
       setError("Amount paid equals or exceeds total — select 'Fully Paid' or 'Overpayment'.");
       return;
     }
-    if (form.paymentStatus === "overpaid" && form.amountPaidUgx! <= total) {
+    if (form.paymentStatus === "overpaid" && (form.amountPaidUgx ?? 0) <= total) {
       setError("For overpayment the amount must exceed the invoice total.");
       return;
     }
     try {
       await createMutation.mutateAsync({
         ...form,
+        creditApplied: creditApplied || undefined,
         notes: form.notes || undefined,
       });
       onClose();
@@ -352,17 +422,107 @@ function AddSaleModal({ onClose }: AddModalProps) {
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-2.5 text-sm">{error}</div>
           )}
-          <div>
-            <label className="block text-sm font-semibold mb-1.5">Buyer Name *</label>
-            <input
-              type="text"
-              value={form.buyerName}
-              onChange={e => set("buyerName", e.target.value)}
-              placeholder="e.g. John Ssemakula"
-              className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
-              required
-            />
+
+          {/* ── Customer / Buyer Search ── */}
+          <div ref={searchRef}>
+            <label className="block text-sm font-semibold mb-1.5 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-primary" />
+              Buyer Name *
+              {selectedCustomer && (
+                <span className="ml-auto text-xs font-normal text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                  Account #{selectedCustomer.id}
+                </span>
+              )}
+            </label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={e => {
+                  setSearchQuery(e.target.value);
+                  set("buyerName", e.target.value);
+                  if (selectedCustomer?.name !== e.target.value) {
+                    setSelectedCustomer(null);
+                    set("customerId", undefined);
+                    setCreditApplied(false);
+                  }
+                  setShowSuggestions(true);
+                }}
+                onFocus={() => setShowSuggestions(true)}
+                placeholder="Type to search or enter a new name…"
+                className="w-full border border-border rounded-xl pl-9 pr-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                required
+              />
+              {showSuggestions && searchQuery.trim().length >= 1 && (
+                <div className="absolute left-0 right-0 top-full mt-1 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
+                  {suggestions.map(c => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onMouseDown={() => selectCustomer(c)}
+                      className="w-full text-left px-3 py-2.5 text-sm hover:bg-muted flex items-center gap-2"
+                    >
+                      <User className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <span className="font-medium">{c.name}</span>
+                      {c.phone && <span className="text-muted-foreground text-xs ml-auto">{c.phone}</span>}
+                    </button>
+                  ))}
+                  {!suggestions.some(c => c.name.toLowerCase() === searchQuery.trim().toLowerCase()) && (
+                    <button
+                      type="button"
+                      onMouseDown={registerAndSelect}
+                      className="w-full text-left px-3 py-2.5 text-sm hover:bg-primary/10 flex items-center gap-2 text-primary border-t border-border"
+                    >
+                      <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                      Register "<strong>{searchQuery.trim()}</strong>" as new customer
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Customer Balance Info */}
+            {selectedCustomer && customerBalance && (
+              <div className={`mt-2 rounded-xl px-3 py-2.5 text-sm border ${
+                custNet > 0
+                  ? "bg-blue-50 border-blue-200 text-blue-800"
+                  : custNet < 0
+                  ? "bg-amber-50 border-amber-200 text-amber-800"
+                  : "bg-green-50 border-green-200 text-green-800"
+              }`}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="font-semibold flex items-center gap-1">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {customerBalance.name}'s Account
+                  </span>
+                  <span className="font-bold">
+                    {custNet > 0 ? `${UGX(custNet)} credit` : custNet < 0 ? `${UGX(-custNet)} owed` : "Settled ✓"}
+                  </span>
+                </div>
+                {custCredit > 0 && <div className="text-xs">Credit on account: {UGX(custCredit)}</div>}
+                {custOutstanding > 0 && <div className="text-xs">Outstanding from prev. sales: {UGX(custOutstanding)}</div>}
+                {custCredit > 0 && total > 0 && !creditApplied && (
+                  <button
+                    type="button"
+                    onClick={applyCredit}
+                    className="mt-2 w-full py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center gap-1"
+                  >
+                    <Wallet className="w-3 h-3" />
+                    Apply Credit — Net cash to collect: {UGX(Math.max(0, total - custCredit))}
+                  </button>
+                )}
+                {creditApplied && (
+                  <div className="mt-1.5 text-xs font-semibold flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3" />
+                    Credit applied — {custCredit >= total ? "no cash needed" : `collect ${UGX(Math.max(0, total - custCredit))} in cash`}
+                    <button type="button" onClick={() => { setCreditApplied(false); set("amountPaidUgx", 0); set("paymentStatus", "paid"); }} className="ml-auto underline text-xs">undo</button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
+
           <div>
             <label className="block text-sm font-semibold mb-1.5">Sale Date *</label>
             <input
@@ -401,74 +561,84 @@ function AddSaleModal({ onClose }: AddModalProps) {
           </div>
           {total > 0 && (
             <div className="bg-primary/10 border border-primary/20 rounded-xl px-4 py-3 flex items-center justify-between">
-              <span className="text-sm font-semibold text-primary">Total Amount</span>
+              <span className="text-sm font-semibold text-primary">Invoice Total</span>
               <span className="text-lg font-bold text-primary">{UGX(total)}</span>
             </div>
           )}
 
           {/* Payment Section */}
-          <div className="border border-border rounded-xl p-4 space-y-3">
-            <label className="block text-sm font-semibold flex items-center gap-1.5">
-              <CreditCard className="w-4 h-4 text-primary" />
-              Payment Method
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              {(["paid", "partial", "credit", "overpaid"] as const).map(s => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => set("paymentStatus", s)}
-                  className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
-                    form.paymentStatus === s
-                      ? s === "paid" ? "bg-green-600 text-white border-green-600"
-                        : s === "partial" ? "bg-amber-500 text-white border-amber-500"
-                        : s === "credit" ? "bg-red-600 text-white border-red-600"
-                        : "bg-blue-600 text-white border-blue-600"
-                      : "bg-background border-border hover:bg-muted"
-                  }`}
-                >
-                  {s === "paid" ? "Fully Paid" : s === "partial" ? "Partial" : s === "credit" ? "Credit" : "Overpayment"}
-                </button>
-              ))}
+          {!creditApplied && (
+            <div className="border border-border rounded-xl p-4 space-y-3">
+              <label className="block text-sm font-semibold flex items-center gap-1.5">
+                <CreditCard className="w-4 h-4 text-primary" />
+                Payment Method
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {(["paid", "partial", "credit", "overpaid"] as const).map(s => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => set("paymentStatus", s)}
+                    className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
+                      form.paymentStatus === s
+                        ? s === "paid" ? "bg-green-600 text-white border-green-600"
+                          : s === "partial" ? "bg-amber-500 text-white border-amber-500"
+                          : s === "credit" ? "bg-red-600 text-white border-red-600"
+                          : "bg-blue-600 text-white border-blue-600"
+                        : "bg-background border-border hover:bg-muted"
+                    }`}
+                  >
+                    {s === "paid" ? "Fully Paid" : s === "partial" ? "Partial" : s === "credit" ? "Credit" : "Overpayment"}
+                  </button>
+                ))}
+              </div>
+              {(form.paymentStatus === "partial" || form.paymentStatus === "overpaid") && total > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5 text-muted-foreground">
+                    {form.paymentStatus === "overpaid" ? "Total Amount Received (UGX)" : "Amount Paid Now (UGX)"}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={form.amountPaidUgx || ""}
+                    onChange={e => set("amountPaidUgx", Number(e.target.value))}
+                    placeholder={form.paymentStatus === "overpaid" ? `More than ${Math.round(total).toLocaleString()}` : "Enter amount paid"}
+                    className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  {(form.amountPaidUgx || 0) > 0 && form.paymentStatus === "partial" && (
+                    <div className="mt-1.5 flex justify-between text-xs">
+                      <span className="text-green-600 font-medium">Paid: {UGX(form.amountPaidUgx!)}</span>
+                      <span className="text-amber-600 font-medium">Balance: {UGX(balance)}</span>
+                    </div>
+                  )}
+                  {(form.amountPaidUgx || 0) > total && form.paymentStatus === "overpaid" && (
+                    <div className="mt-1.5 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs text-blue-700 font-medium">
+                      <Wallet className="w-3 h-3 inline mr-1" />
+                      Credit on account: {UGX((form.amountPaidUgx ?? 0) - total)} — held for next purchase
+                    </div>
+                  )}
+                </div>
+              )}
+              {form.paymentStatus === "credit" && total > 0 && (
+                <div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-700 font-medium">
+                  Full amount of {UGX(total)} will be recorded as outstanding credit.
+                </div>
+              )}
+              {form.paymentStatus === "paid" && total > 0 && (
+                <div className="bg-green-50 border border-green-200 rounded-xl px-3 py-2 text-xs text-green-700 font-medium">
+                  Full amount of {UGX(total)} received in cash/mobile money.
+                </div>
+              )}
             </div>
-            {(form.paymentStatus === "partial" || form.paymentStatus === "overpaid") && total > 0 && (
-              <div>
-                <label className="block text-xs font-semibold mb-1.5 text-muted-foreground">
-                  {form.paymentStatus === "overpaid" ? "Total Amount Received (UGX)" : "Amount Paid Now (UGX)"}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={form.amountPaidUgx || ""}
-                  onChange={e => set("amountPaidUgx", Number(e.target.value))}
-                  placeholder={form.paymentStatus === "overpaid" ? `More than ${Math.round(total).toLocaleString()}` : "Enter amount paid"}
-                  className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
-                />
-                {(form.amountPaidUgx || 0) > 0 && form.paymentStatus === "partial" && (
-                  <div className="mt-1.5 flex justify-between text-xs">
-                    <span className="text-green-600 font-medium">Paid: {UGX(form.amountPaidUgx!)}</span>
-                    <span className="text-amber-600 font-medium">Balance: {UGX(balance)}</span>
-                  </div>
-                )}
-                {(form.amountPaidUgx || 0) > total && form.paymentStatus === "overpaid" && (
-                  <div className="mt-1.5 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2 text-xs text-blue-700 font-medium">
-                    <Wallet className="w-3 h-3 inline mr-1" />
-                    Credit on account: {UGX((form.amountPaidUgx ?? 0) - total)} — held for next purchase
-                  </div>
-                )}
-              </div>
-            )}
-            {form.paymentStatus === "credit" && total > 0 && (
-              <div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-700 font-medium">
-                Full amount of {UGX(total)} will be recorded as outstanding credit.
-              </div>
-            )}
-            {form.paymentStatus === "paid" && total > 0 && (
-              <div className="bg-green-50 border border-green-200 rounded-xl px-3 py-2 text-xs text-green-700 font-medium">
-                Full amount of {UGX(total)} received in cash/mobile money.
-              </div>
-            )}
-          </div>
+          )}
+          {creditApplied && total > 0 && (
+            <div className="border border-blue-200 bg-blue-50 rounded-xl p-4 text-sm text-blue-800 space-y-1">
+              <div className="font-semibold flex items-center gap-1.5"><Wallet className="w-4 h-4" /> Credit Applied</div>
+              <div>Invoice: {UGX(total)}</div>
+              <div>Credit used: {UGX(Math.min(custCredit, total))}</div>
+              <div className="font-bold">Cash to collect: {UGX(Math.max(0, total - custCredit))}</div>
+            </div>
+          )}
 
           <div>
             <label className="block text-sm font-semibold mb-1.5">Notes (optional)</label>

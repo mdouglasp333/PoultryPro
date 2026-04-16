@@ -16,6 +16,7 @@ import eggSalesRouter from "./egg-sales";
 import birdSalesRouter from "./bird-sales";
 import farmFinancialSummaryRouter from "./farm-financial-summary";
 import inventoryRouter from "./inventory";
+import customersRouter from "./customers";
 import { requireAuth, resolveActiveFlock } from "../middlewares/authMiddleware";
 
 const router: IRouter = Router();
@@ -58,6 +59,7 @@ protectedRouter.use(eggSalesRouter);
 protectedRouter.use(birdSalesRouter);
 protectedRouter.use(farmFinancialSummaryRouter);
 protectedRouter.use(inventoryRouter);
+protectedRouter.use(customersRouter);
 router.use(protectedRouter);
 
 export default router;

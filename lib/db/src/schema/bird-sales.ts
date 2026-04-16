@@ -1,11 +1,13 @@
 import { pgTable, serial, integer, real, date, text, timestamp } from "drizzle-orm/pg-core";
 import { flocksTable } from "./flock";
+import { customersTable } from "./customers";
 
 export const birdSalesTable = pgTable("bird_sales", {
   id: serial("id").primaryKey(),
   flockId: integer("flock_id").notNull().references(() => flocksTable.id, { onDelete: "cascade" }),
   receiptNumber: text("receipt_number").notNull().unique(),
   buyerName: text("buyer_name").notNull(),
+  customerId: integer("customer_id").references(() => customersTable.id, { onDelete: "set null" }),
   date: date("date").notNull(),
   birdsSold: integer("birds_sold").notNull(),
   pricePerBirdUgx: real("price_per_bird_ugx").notNull(),

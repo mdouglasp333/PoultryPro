@@ -9,8 +9,8 @@ function generateReceiptNumber(date: string, seq: number): string {
   return `BSR-${d}-${String(seq).padStart(4, "0")}`;
 }
 
-function resolvePayment(paymentStatus: string, amountPaidUgx: number, totalUgx: number) {
-  if (paymentStatus === "paid") return { status: "paid", amount: totalUgx };
+function resolvePayment(paymentStatus: string, amountPaidUgx: number, totalUgx: number, creditApplied = false) {
+  if (paymentStatus === "paid") return { status: "paid", amount: creditApplied ? Math.max(0, amountPaidUgx) : totalUgx };
   if (paymentStatus === "credit") return { status: "credit", amount: 0 };
   if (paymentStatus === "overpaid") return { status: "overpaid", amount: Math.max(totalUgx + 1, amountPaidUgx) };
   return { status: "partial", amount: Math.min(Math.max(0, amountPaidUgx), totalUgx) };
@@ -35,7 +35,7 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
-  const { buyerName, date, birdsSold, pricePerBirdUgx, paymentStatus, amountPaidUgx, notes } = req.body ?? {};
+  const { buyerName, customerId, date, birdsSold, pricePerBirdUgx, paymentStatus, amountPaidUgx, notes, creditApplied } = req.body ?? {};
 
   if (
     typeof buyerName !== "string" || buyerName.trim().length === 0 ||
@@ -51,7 +51,7 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
 
   const rawStatus = typeof paymentStatus === "string" ? paymentStatus : "paid";
   const validStatus = ["paid", "partial", "credit", "overpaid"].includes(rawStatus) ? rawStatus : "paid";
-  const { amount: resolvedAmountPaid } = resolvePayment(validStatus, amountPaidUgx ?? 0, totalUgx);
+  const { amount: resolvedAmountPaid } = resolvePayment(validStatus, amountPaidUgx ?? 0, totalUgx, creditApplied === true);
 
   const [{ seqVal }] = await db
     .select({ seqVal: count() })
@@ -60,12 +60,15 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
 
   const receiptNumber = generateReceiptNumber(date, Number(seqVal) + 1);
 
+  const resolvedCustomerId = typeof customerId === "number" && customerId > 0 ? customerId : null;
+
   const [row] = await db
     .insert(birdSalesTable)
     .values({
       flockId,
       receiptNumber,
       buyerName: buyerName.trim(),
+      customerId: resolvedCustomerId,
       date,
       birdsSold,
       pricePerBirdUgx,
