@@ -271,13 +271,7 @@ export default function Dashboard() {
             value={formatUGX(data.totalRevenue)}
             icon={CircleDollarSign}
             trend="positive"
-            subtitle={[
-              data.totalEggSalesRevenue > 0 && `Egg Sales: ${formatUGX(data.totalEggSalesRevenue)}`,
-              data.totalBirdSalesRevenue > 0 && `Bird Sales: ${formatUGX(data.totalBirdSalesRevenue)}`,
-              data.totalEggRevenue > 0 && `Legacy Eggs: ${formatUGX(data.totalEggRevenue)}`,
-              data.totalCullRevenue > 0 && `Cull: ${formatUGX(data.totalCullRevenue)}`,
-              (data.totalPooRevenue ?? 0) > 0 && `Manure: ${formatUGX(data.totalPooRevenue ?? 0)}`,
-            ].filter(Boolean).join(" · ") || "No revenue recorded yet"}
+            subtitle="Cash collected (excl. outstanding)"
           />
           <MetricCard 
             title="Total Expenses" 
