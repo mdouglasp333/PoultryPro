@@ -312,6 +312,7 @@ function AddSaleModal({ onClose }: AddModalProps) {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [creditApplied, setCreditApplied] = useState(false);
+  const [registering, setRegistering] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -347,11 +348,16 @@ function AddSaleModal({ onClose }: AddModalProps) {
 
   async function registerAndSelect() {
     const name = searchQuery.trim();
-    if (!name) return;
+    if (!name || registering) return;
+    setRegistering(true);
+    setShowSuggestions(false);
     try {
       const newCustomer = await createCustomerMutation.mutateAsync({ name });
       selectCustomer(newCustomer);
-    } catch {
+    } catch (err: any) {
+      setError(err?.data?.error ?? err?.message ?? "Failed to register customer. Please try again.");
+    } finally {
+      setRegistering(false);
     }
   }
 
@@ -471,11 +477,12 @@ function AddSaleModal({ onClose }: AddModalProps) {
                   {!suggestions.some(c => c.name.toLowerCase() === searchQuery.trim().toLowerCase()) && (
                     <button
                       type="button"
+                      disabled={registering}
                       onMouseDown={registerAndSelect}
-                      className="w-full text-left px-3 py-2.5 text-sm hover:bg-primary/10 flex items-center gap-2 text-primary border-t border-border"
+                      className="w-full text-left px-3 py-2.5 text-sm hover:bg-primary/10 flex items-center gap-2 text-primary border-t border-border disabled:opacity-60"
                     >
                       <UserPlus className="w-3.5 h-3.5 shrink-0" />
-                      Register "<strong>{searchQuery.trim()}</strong>" as new customer
+                      {registering ? "Registering…" : <>Register "<strong>{searchQuery.trim()}</strong>" as new customer</>}
                     </button>
                   )}
                 </div>
