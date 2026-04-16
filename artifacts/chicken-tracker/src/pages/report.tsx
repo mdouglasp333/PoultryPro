@@ -1419,15 +1419,18 @@ function EggSalesTab({
 
   const totalRevenue     = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
   const totalCollected   = sales.reduce((s, r) => s + (r.amountPaidUgx ?? r.totalUgx ?? 0), 0);
-  const totalOutstanding = sales.reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? r.totalUgx ?? 0)), 0);
+  const totalOutstanding = sales
+    .filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit")
+    .reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
   const totalEggs        = sales.reduce((s, r) => s + (r.eggsSold ?? 0), 0);
   const totalTrays       = sales.reduce((s, r) => s + (r.traysSold ?? 0), 0);
-  const debtorCount      = sales.filter(r => (r.paymentStatus ?? "paid") !== "paid").length;
+  const debtorCount      = sales.filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit").length;
 
   function payBadge(sale: any) {
     const st = sale.paymentStatus ?? "paid";
     if (st === "paid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">Paid</span>;
     if (st === "partial") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Partial</span>;
+    if (st === "overpaid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">Credit on Acct</span>;
     return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Credit</span>;
   }
 
@@ -1481,7 +1484,7 @@ function EggSalesTab({
                 {sorted.map((sale) => {
                   const bal = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
                   return (
-                    <tr key={sale.id} className={`hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : ""}`}>
+                    <tr key={sale.id} className={`hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
                       <td className="px-3 py-3 font-medium whitespace-nowrap">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
                       <td className="px-3 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
                       <td className="px-3 py-3 font-semibold">{sale.buyerName}</td>
@@ -1538,14 +1541,17 @@ function BirdSalesTab({
 
   const totalRevenue     = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
   const totalCollected   = sales.reduce((s, r) => s + (r.amountPaidUgx ?? r.totalUgx ?? 0), 0);
-  const totalOutstanding = sales.reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? r.totalUgx ?? 0)), 0);
+  const totalOutstanding = sales
+    .filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit")
+    .reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
   const totalBirds       = sales.reduce((s, r) => s + (r.birdsSold ?? 0), 0);
-  const debtorCount      = sales.filter(r => (r.paymentStatus ?? "paid") !== "paid").length;
+  const debtorCount      = sales.filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit").length;
 
   function payBadge(sale: any) {
     const st = sale.paymentStatus ?? "paid";
     if (st === "paid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">Paid</span>;
     if (st === "partial") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Partial</span>;
+    if (st === "overpaid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">Credit on Acct</span>;
     return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Credit</span>;
   }
 
@@ -1598,7 +1604,7 @@ function BirdSalesTab({
                 {sorted.map((sale) => {
                   const bal = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
                   return (
-                    <tr key={sale.id} className={`hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : ""}`}>
+                    <tr key={sale.id} className={`hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
                       <td className="px-3 py-3 font-medium whitespace-nowrap">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
                       <td className="px-3 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
                       <td className="px-3 py-3 font-semibold">{sale.buyerName}</td>

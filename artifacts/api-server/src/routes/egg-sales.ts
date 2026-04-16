@@ -12,6 +12,7 @@ function generateReceiptNumber(date: string, seq: number): string {
 function resolvePayment(paymentStatus: string, amountPaidUgx: number, totalUgx: number) {
   if (paymentStatus === "paid") return { status: "paid", amount: totalUgx };
   if (paymentStatus === "credit") return { status: "credit", amount: 0 };
+  if (paymentStatus === "overpaid") return { status: "overpaid", amount: Math.max(totalUgx + 1, amountPaidUgx) };
   return { status: "partial", amount: Math.min(Math.max(0, amountPaidUgx), totalUgx) };
 }
 
@@ -50,7 +51,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
   const totalUgx = Math.round(resolvedTrays * pricePerTrayUgx);
 
   const rawStatus = typeof paymentStatus === "string" ? paymentStatus : "paid";
-  const validStatus = ["paid", "partial", "credit"].includes(rawStatus) ? rawStatus : "paid";
+  const validStatus = ["paid", "partial", "credit", "overpaid"].includes(rawStatus) ? rawStatus : "paid";
   const { amount: resolvedAmountPaid } = resolvePayment(validStatus, amountPaidUgx ?? 0, totalUgx);
 
   const [{ seqVal }] = await db
@@ -89,8 +90,8 @@ router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const { paymentStatus, amountPaidUgx } = req.body ?? {};
-  const validStatus = ["paid", "partial", "credit"].includes(paymentStatus) ? paymentStatus as string : null;
-  if (!validStatus) { res.status(400).json({ error: "paymentStatus must be paid|partial|credit" }); return; }
+  const validStatus = ["paid", "partial", "credit", "overpaid"].includes(paymentStatus) ? paymentStatus as string : null;
+  if (!validStatus) { res.status(400).json({ error: "paymentStatus must be paid|partial|credit|overpaid" }); return; }
 
   const [existing] = await db
     .select()
