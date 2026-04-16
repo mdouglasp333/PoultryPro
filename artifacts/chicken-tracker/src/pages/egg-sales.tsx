@@ -1,9 +1,10 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { Layout } from "@/components/layout";
 import {
   useGetEggSales,
   useCreateEggSale,
   useDeleteEggSale,
+  useUpdateEggSalePayment,
   type EggSale,
   type CreateEggSaleInput,
 } from "@workspace/api-client-react";
@@ -18,6 +19,13 @@ import {
   Calendar,
   Package,
   TrendingUp,
+  CreditCard,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  Banknote,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -32,8 +40,46 @@ function formatDate(d: string) {
   });
 }
 
+function getBalance(sale: EggSale) {
+  return Math.max(0, sale.totalUgx - (sale.amountPaidUgx ?? 0));
+}
+
+function PaymentBadge({ sale }: { sale: EggSale }) {
+  const status = sale.paymentStatus ?? "paid";
+  const balance = getBalance(sale);
+
+  if (status === "paid") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-100 text-green-700 border border-green-200">
+        <CheckCircle2 className="w-3 h-3" /> Fully Paid
+      </span>
+    );
+  }
+  if (status === "partial") {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200">
+        <Clock className="w-3 h-3" /> Partial · Balance: {UGX(balance)}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-700 border border-red-200">
+      <AlertTriangle className="w-3 h-3" /> Credit · Owes {UGX(balance)}
+    </span>
+  );
+}
+
 // ── Print receipt ──────────────────────────────────────────────────────────────
 function printReceipt(sale: EggSale) {
+  const balance = getBalance(sale);
+  const statusLine = sale.paymentStatus === "paid"
+    ? `<div class="row" style="color:#16a34a;font-weight:bold"><span>Payment Status:</span><span>FULLY PAID</span></div>`
+    : sale.paymentStatus === "partial"
+    ? `<div class="row" style="color:#d97706;font-weight:bold"><span>Amount Paid:</span><span>${UGX(sale.amountPaidUgx ?? 0)}</span></div>
+       <div class="row" style="color:#d97706;font-weight:bold"><span>BALANCE DUE:</span><span>${UGX(balance)}</span></div>`
+    : `<div class="row" style="color:#dc2626;font-weight:bold"><span>Payment Status:</span><span>CREDIT (UNPAID)</span></div>
+       <div class="row" style="color:#dc2626;font-weight:bold"><span>BALANCE DUE:</span><span>${UGX(balance)}</span></div>`;
+
   const html = `
 <!DOCTYPE html>
 <html>
@@ -45,7 +91,6 @@ function printReceipt(sale: EggSale) {
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Courier New', monospace; font-size: 12px; width: 80mm; padding: 8mm; color: #000; }
     .center { text-align: center; }
-    .title { font-size: 16px; font-weight: bold; margin-bottom: 2px; }
     .subtitle { font-size: 11px; color: #555; margin-bottom: 12px; }
     .divider { border-top: 1px dashed #000; margin: 8px 0; }
     .row { display: flex; justify-content: space-between; margin-bottom: 4px; }
@@ -72,6 +117,8 @@ function printReceipt(sale: EggSale) {
   <div class="row"><span class="label">Price / tray:</span><span class="value">${UGX(sale.pricePerTrayUgx)}</span></div>
   <div class="divider"></div>
   <div class="row total-row"><span>TOTAL</span><span>${UGX(sale.totalUgx)}</span></div>
+  <div class="divider"></div>
+  ${statusLine}
   ${sale.notes ? `<div class="divider"></div><div class="row"><span class="label">Notes:</span><span>${sale.notes}</span></div>` : ""}
   <div class="divider"></div>
   <div class="footer">Thank you for your business!<br/>Stephens Poultry Farm · Uganda</div>
@@ -83,6 +130,127 @@ function printReceipt(sale: EggSale) {
   win.document.write(html);
   win.document.close();
   win.onload = () => { win.print(); win.onafterprint = () => win.close(); };
+}
+
+// ── Record Payment Modal ───────────────────────────────────────────────────────
+interface PaymentModalProps {
+  sale: EggSale;
+  onClose: () => void;
+}
+function RecordPaymentModal({ sale, onClose }: PaymentModalProps) {
+  const updateMutation = useUpdateEggSalePayment();
+  const balance = getBalance(sale);
+  const [status, setStatus] = useState<"paid" | "partial">("paid");
+  const [amountPaid, setAmountPaid] = useState<number>(balance);
+  const [error, setError] = useState("");
+
+  const newBalance = status === "paid" ? 0 : Math.max(0, sale.totalUgx - amountPaid);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (status === "partial" && (!amountPaid || amountPaid <= 0)) {
+      setError("Enter the amount being paid now.");
+      return;
+    }
+    if (status === "partial" && amountPaid >= sale.totalUgx) {
+      setError("Amount exceeds total — select 'Fully Paid' instead.");
+      return;
+    }
+    try {
+      await updateMutation.mutateAsync({
+        id: sale.id,
+        paymentStatus: status,
+        amountPaidUgx: status === "paid" ? sale.totalUgx : (sale.amountPaidUgx ?? 0) + amountPaid,
+      });
+      onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update payment.");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm">
+        <div className="flex items-center justify-between p-5 border-b border-border">
+          <div className="flex items-center gap-2 font-bold text-lg">
+            <Banknote className="w-5 h-5 text-primary" />
+            Record Payment
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
+          <div className="bg-muted/40 rounded-xl p-3 text-sm space-y-1">
+            <div className="flex justify-between"><span className="text-muted-foreground">Buyer:</span><span className="font-semibold">{sale.buyerName}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Invoice total:</span><span className="font-semibold">{UGX(sale.totalUgx)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Already paid:</span><span className="font-semibold text-green-600">{UGX(sale.amountPaidUgx ?? 0)}</span></div>
+            <div className="flex justify-between border-t border-border pt-1 mt-1"><span className="text-muted-foreground font-medium">Outstanding:</span><span className="font-bold text-red-600">{UGX(balance)}</span></div>
+          </div>
+
+          {error && <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-2.5 text-sm">{error}</div>}
+
+          <div>
+            <label className="block text-sm font-semibold mb-2">Payment type</label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setStatus("paid")}
+                className={`flex-1 py-2 rounded-xl text-sm font-semibold border transition-all ${status === "paid" ? "bg-green-600 text-white border-green-600" : "bg-background border-border hover:bg-muted"}`}
+              >
+                Fully Paid
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatus("partial")}
+                className={`flex-1 py-2 rounded-xl text-sm font-semibold border transition-all ${status === "partial" ? "bg-amber-500 text-white border-amber-500" : "bg-background border-border hover:bg-muted"}`}
+              >
+                Partial
+              </button>
+            </div>
+          </div>
+
+          {status === "partial" && (
+            <div>
+              <label className="block text-sm font-semibold mb-1.5">Amount being paid now (UGX)</label>
+              <input
+                type="number"
+                min={1}
+                max={balance}
+                value={amountPaid || ""}
+                onChange={e => setAmountPaid(Number(e.target.value))}
+                placeholder={`Max: ${Math.round(balance).toLocaleString()}`}
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+              {amountPaid > 0 && (
+                <div className="mt-2 text-sm text-amber-700 font-medium">
+                  Remaining balance after payment: {UGX(newBalance)}
+                </div>
+              )}
+            </div>
+          )}
+
+          {status === "paid" && (
+            <div className="bg-green-50 border border-green-200 rounded-xl px-4 py-3 text-sm text-green-700 font-medium">
+              This will mark the sale as fully settled ({UGX(sale.totalUgx)} received).
+            </div>
+          )}
+
+          <div className="flex gap-3 pt-1">
+            <button type="button" onClick={onClose} className="flex-1 py-2.5 border border-border rounded-xl text-sm font-medium hover:bg-muted transition-colors">Cancel</button>
+            <button
+              type="submit"
+              disabled={updateMutation.isPending}
+              className="flex-1 py-2.5 bg-primary text-primary-foreground rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+            >
+              {updateMutation.isPending ? "Saving…" : "Record Payment"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
 }
 
 // ── Add Sale Modal ────────────────────────────────────────────────────────────
@@ -97,6 +265,8 @@ function AddSaleModal({ onClose }: AddModalProps) {
     eggsSold: 0,
     traysSold: undefined,
     pricePerTrayUgx: 0,
+    paymentStatus: "paid",
+    amountPaidUgx: 0,
     notes: "",
   });
   const [error, setError] = useState("");
@@ -108,6 +278,9 @@ function AddSaleModal({ onClose }: AddModalProps) {
 
   const derivedTrays = autoTrays ? Math.ceil((form.eggsSold || 0) / 30) : form.traysSold ?? 0;
   const total = Math.round(derivedTrays * (form.pricePerTrayUgx || 0));
+  const balance = form.paymentStatus === "paid" ? 0
+    : form.paymentStatus === "credit" ? total
+    : Math.max(0, total - (form.amountPaidUgx || 0));
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -115,6 +288,14 @@ function AddSaleModal({ onClose }: AddModalProps) {
     if (!form.buyerName.trim()) { setError("Buyer name is required."); return; }
     if (!form.eggsSold || form.eggsSold <= 0) { setError("Enter number of eggs sold."); return; }
     if (!form.pricePerTrayUgx || form.pricePerTrayUgx <= 0) { setError("Enter price per tray."); return; }
+    if (form.paymentStatus === "partial" && (!form.amountPaidUgx || form.amountPaidUgx <= 0)) {
+      setError("Enter the amount paid for partial payment.");
+      return;
+    }
+    if (form.paymentStatus === "partial" && form.amountPaidUgx! >= total) {
+      setError("Amount paid equals or exceeds total — select 'Fully Paid'.");
+      return;
+    }
     try {
       await createMutation.mutateAsync({
         ...form,
@@ -129,7 +310,7 @@ function AddSaleModal({ onClose }: AddModalProps) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md">
+      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div className="flex items-center gap-2 font-bold text-lg">
             <ShoppingCart className="w-5 h-5 text-primary" />
@@ -216,12 +397,69 @@ function AddSaleModal({ onClose }: AddModalProps) {
               <span className="text-lg font-bold text-primary">{UGX(total)}</span>
             </div>
           )}
+
+          {/* Payment Section */}
+          <div className="border border-border rounded-xl p-4 space-y-3">
+            <label className="block text-sm font-semibold flex items-center gap-1.5">
+              <CreditCard className="w-4 h-4 text-primary" />
+              Payment Method
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              {(["paid", "partial", "credit"] as const).map(s => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => set("paymentStatus", s)}
+                  className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
+                    form.paymentStatus === s
+                      ? s === "paid" ? "bg-green-600 text-white border-green-600"
+                        : s === "partial" ? "bg-amber-500 text-white border-amber-500"
+                        : "bg-red-600 text-white border-red-600"
+                      : "bg-background border-border hover:bg-muted"
+                  }`}
+                >
+                  {s === "paid" ? "Fully Paid" : s === "partial" ? "Partial" : "Credit"}
+                </button>
+              ))}
+            </div>
+            {form.paymentStatus === "partial" && total > 0 && (
+              <div>
+                <label className="block text-xs font-semibold mb-1.5 text-muted-foreground">Amount Paid Now (UGX)</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={total - 1}
+                  value={form.amountPaidUgx || ""}
+                  onChange={e => set("amountPaidUgx", Number(e.target.value))}
+                  placeholder="Enter amount paid"
+                  className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                />
+                {(form.amountPaidUgx || 0) > 0 && (
+                  <div className="mt-1.5 flex justify-between text-xs">
+                    <span className="text-green-600 font-medium">Paid: {UGX(form.amountPaidUgx!)}</span>
+                    <span className="text-amber-600 font-medium">Balance: {UGX(balance)}</span>
+                  </div>
+                )}
+              </div>
+            )}
+            {form.paymentStatus === "credit" && total > 0 && (
+              <div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 text-xs text-red-700 font-medium">
+                Full amount of {UGX(total)} will be recorded as outstanding credit.
+              </div>
+            )}
+            {form.paymentStatus === "paid" && total > 0 && (
+              <div className="bg-green-50 border border-green-200 rounded-xl px-3 py-2 text-xs text-green-700 font-medium">
+                Full amount of {UGX(total)} received in cash/mobile money.
+              </div>
+            )}
+          </div>
+
           <div>
             <label className="block text-sm font-semibold mb-1.5">Notes (optional)</label>
             <textarea
               value={form.notes || ""}
               onChange={e => set("notes", e.target.value)}
-              placeholder="e.g. Paid cash"
+              placeholder="e.g. Delivery on Friday"
               rows={2}
               className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 resize-none"
             />
@@ -248,83 +486,184 @@ function AddSaleModal({ onClose }: AddModalProps) {
 interface SaleCardProps {
   sale: EggSale;
   canDelete: boolean;
+  canManage: boolean;
 }
-function SaleCard({ sale, canDelete }: SaleCardProps) {
+function SaleCard({ sale, canDelete, canManage }: SaleCardProps) {
   const deleteMutation = useDeleteEggSale();
   const [confirming, setConfirming] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
+  const balance = getBalance(sale);
+  const isUnpaid = (sale.paymentStatus ?? "paid") !== "paid";
+
+  const cardBg = sale.paymentStatus === "credit"
+    ? "border-red-200 bg-red-50/30"
+    : sale.paymentStatus === "partial"
+    ? "border-amber-200 bg-amber-50/20"
+    : "border-border";
 
   return (
-    <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow">
-      {/* Header */}
-      <div className="flex items-center justify-between px-5 py-3.5 bg-primary/5 border-b border-border">
-        <div className="flex items-center gap-2">
-          <Receipt className="w-4 h-4 text-primary flex-shrink-0" />
-          <span className="text-sm font-bold text-primary tracking-wide">{sale.receiptNumber}</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => printReceipt(sale)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            Print
-          </button>
-          {canDelete && !confirming && (
-            <button
-              onClick={() => setConfirming(true)}
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-colors"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          )}
-          {confirming && (
-            <div className="flex items-center gap-1">
-              <span className="text-xs text-red-600 font-medium">Delete?</span>
+    <>
+      <div className={`bg-card border rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow ${cardBg}`}>
+        <div className="flex items-center justify-between px-5 py-3.5 bg-primary/5 border-b border-border">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Receipt className="w-4 h-4 text-primary flex-shrink-0" />
+            <span className="text-sm font-bold text-primary tracking-wide">{sale.receiptNumber}</span>
+            <PaymentBadge sale={sale} />
+          </div>
+          <div className="flex items-center gap-2">
+            {isUnpaid && canManage && (
               <button
-                onClick={() => { deleteMutation.mutate(sale.id); setConfirming(false); }}
-                className="px-2 py-1 bg-red-600 text-white rounded-lg text-xs font-bold"
-              >Yes</button>
-              <button onClick={() => setConfirming(false)} className="px-2 py-1 border border-border rounded-lg text-xs">No</button>
+                onClick={() => setShowPayment(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 text-white rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity"
+              >
+                <Banknote className="w-3.5 h-3.5" />
+                Pay
+              </button>
+            )}
+            <button
+              onClick={() => printReceipt(sale)}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print
+            </button>
+            {canDelete && !confirming && (
+              <button
+                onClick={() => setConfirming(true)}
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-red-600 hover:bg-red-50 transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
+            {confirming && (
+              <div className="flex items-center gap-1">
+                <span className="text-xs text-red-600 font-medium">Delete?</span>
+                <button
+                  onClick={() => { deleteMutation.mutate(sale.id); setConfirming(false); }}
+                  className="px-2 py-1 bg-red-600 text-white rounded-lg text-xs font-bold"
+                >Yes</button>
+                <button onClick={() => setConfirming(false)} className="px-2 py-1 border border-border rounded-lg text-xs">No</button>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="px-5 py-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
+          <div>
+            <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5"><User className="w-3 h-3" /> Buyer</div>
+            <div className="text-sm font-semibold">{sale.buyerName}</div>
+          </div>
+          <div>
+            <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5"><Calendar className="w-3 h-3" /> Date</div>
+            <div className="text-sm font-semibold">{formatDate(sale.date)}</div>
+          </div>
+          <div>
+            <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5"><Package className="w-3 h-3" /> Quantity</div>
+            <div className="text-sm font-semibold">
+              {sale.traysSold ?? Math.ceil(sale.eggsSold / 30)} trays
+              <span className="text-xs text-muted-foreground ml-1">({sale.eggsSold.toLocaleString()} eggs)</span>
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5"><TrendingUp className="w-3 h-3" /> Total</div>
+            <div className="text-sm font-bold text-primary">{UGX(sale.totalUgx)}</div>
+            {isUnpaid && (
+              <div className="text-xs text-red-600 font-medium mt-0.5">Balance: {UGX(balance)}</div>
+            )}
+          </div>
+          {sale.notes && (
+            <div className="col-span-2 sm:col-span-4 text-xs text-muted-foreground italic border-t border-border/50 pt-2 mt-1">
+              {sale.notes}
             </div>
           )}
         </div>
       </div>
+      {showPayment && <RecordPaymentModal sale={sale} onClose={() => setShowPayment(false)} />}
+    </>
+  );
+}
 
-      {/* Body */}
-      <div className="px-5 py-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-        <div>
-          <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5">
-            <User className="w-3 h-3" /> Buyer
+// ── Debtors Board ─────────────────────────────────────────────────────────────
+function DebtorsPanel({ sales, canManage }: { sales: EggSale[]; canManage: boolean }) {
+  const [expanded, setExpanded] = useState(true);
+  const debtors = sales.filter(s => (s.paymentStatus ?? "paid") !== "paid");
+  const totalOutstanding = debtors.reduce((sum, s) => sum + getBalance(s), 0);
+  const [payingId, setPayingId] = useState<number | null>(null);
+
+  if (debtors.length === 0) return null;
+
+  return (
+    <div className="border-2 border-amber-300 bg-amber-50/40 rounded-2xl overflow-hidden">
+      <button
+        onClick={() => setExpanded(e => !e)}
+        className="w-full flex items-center justify-between px-5 py-4 hover:bg-amber-50/80 transition-colors"
+      >
+        <div className="flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0" />
+          <div className="text-left">
+            <div className="font-bold text-amber-800">Outstanding Credit — {debtors.length} {debtors.length === 1 ? "debtor" : "debtors"}</div>
+            <div className="text-sm text-amber-700">Total owed: <span className="font-bold">{UGX(totalOutstanding)}</span></div>
           </div>
-          <div className="text-sm font-semibold">{sale.buyerName}</div>
         </div>
-        <div>
-          <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5">
-            <Calendar className="w-3 h-3" /> Date
+        {expanded ? <ChevronUp className="w-4 h-4 text-amber-600" /> : <ChevronDown className="w-4 h-4 text-amber-600" />}
+      </button>
+
+      {expanded && (
+        <div className="border-t border-amber-200">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-amber-100/60 text-amber-800 text-xs font-semibold">
+                  <th className="px-4 py-2.5 text-left">Buyer</th>
+                  <th className="px-4 py-2.5 text-left">Date</th>
+                  <th className="px-4 py-2.5 text-left">Receipt</th>
+                  <th className="px-4 py-2.5 text-right">Invoice</th>
+                  <th className="px-4 py-2.5 text-right">Paid</th>
+                  <th className="px-4 py-2.5 text-right">Balance</th>
+                  <th className="px-4 py-2.5 text-center">Status</th>
+                  {canManage && <th className="px-4 py-2.5 text-center">Action</th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-amber-100">
+                {debtors
+                  .sort((a, b) => a.date.localeCompare(b.date))
+                  .map(s => (
+                    <tr key={s.id} className="hover:bg-amber-50/60">
+                      <td className="px-4 py-3 font-semibold">{s.buyerName}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{formatDate(s.date)}</td>
+                      <td className="px-4 py-3 text-xs font-mono text-primary">{s.receiptNumber}</td>
+                      <td className="px-4 py-3 text-right">{UGX(s.totalUgx)}</td>
+                      <td className="px-4 py-3 text-right text-green-700 font-medium">{UGX(s.amountPaidUgx ?? 0)}</td>
+                      <td className="px-4 py-3 text-right font-bold text-red-700">{UGX(getBalance(s))}</td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${s.paymentStatus === "credit" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-700"}`}>
+                          {s.paymentStatus === "credit" ? "Unpaid" : "Partial"}
+                        </span>
+                      </td>
+                      {canManage && (
+                        <td className="px-4 py-3 text-center">
+                          <button
+                            onClick={() => setPayingId(s.id)}
+                            className="px-3 py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity"
+                          >
+                            Record Pay
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
           </div>
-          <div className="text-sm font-semibold">{formatDate(sale.date)}</div>
         </div>
-        <div>
-          <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5">
-            <Package className="w-3 h-3" /> Quantity
-          </div>
-          <div className="text-sm font-semibold">
-            {sale.traysSold ?? Math.ceil(sale.eggsSold / 30)} trays
-            <span className="text-xs text-muted-foreground ml-1">({sale.eggsSold.toLocaleString()} eggs)</span>
-          </div>
-        </div>
-        <div>
-          <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5">
-            <TrendingUp className="w-3 h-3" /> Total
-          </div>
-          <div className="text-sm font-bold text-primary">{UGX(sale.totalUgx)}</div>
-        </div>
-        {sale.notes && (
-          <div className="col-span-2 sm:col-span-4 text-xs text-muted-foreground italic border-t border-border/50 pt-2 mt-1">
-            {sale.notes}
-          </div>
-        )}
-      </div>
+      )}
+
+      {payingId !== null && (
+        <RecordPaymentModal
+          sale={sales.find(s => s.id === payingId)!}
+          onClose={() => setPayingId(null)}
+        />
+      )}
     </div>
   );
 }
@@ -335,18 +674,24 @@ export default function EggSalesPage() {
   const { user } = useAuth();
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState("");
+  const [filterStatus, setFilterStatus] = useState<"all" | "paid" | "partial" | "credit">("all");
 
   const isUser = user?.role === "user";
   const canDelete = user?.role === "admin" || user?.role === "manager" || user?.role === "superadmin";
+  const canManage = !isUser;
 
-  const filtered = sales.filter(s =>
-    s.buyerName.toLowerCase().includes(search.toLowerCase()) ||
-    s.receiptNumber.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = sales.filter(s => {
+    const matchSearch = s.buyerName.toLowerCase().includes(search.toLowerCase()) ||
+      s.receiptNumber.toLowerCase().includes(search.toLowerCase());
+    const matchStatus = filterStatus === "all" || (s.paymentStatus ?? "paid") === filterStatus;
+    return matchSearch && matchStatus;
+  });
 
-  const totalRevenue = filtered.reduce((sum, s) => sum + s.totalUgx, 0);
-  const totalTrays = filtered.reduce((sum, s) => sum + (s.traysSold ?? Math.ceil(s.eggsSold / 30)), 0);
-  const totalEggs = filtered.reduce((sum, s) => sum + s.eggsSold, 0);
+  const totalRevenue = sales.reduce((sum, s) => sum + s.totalUgx, 0);
+  const totalCollected = sales.reduce((sum, s) => sum + (s.amountPaidUgx ?? s.totalUgx), 0);
+  const totalOutstanding = sales.reduce((sum, s) => sum + getBalance(s), 0);
+  const totalTrays = sales.reduce((sum, s) => sum + (s.traysSold ?? Math.ceil(s.eggsSold / 30)), 0);
+  const debtorCount = sales.filter(s => (s.paymentStatus ?? "paid") !== "paid").length;
 
   return (
     <Layout>
@@ -358,7 +703,7 @@ export default function EggSalesPage() {
               <ShoppingCart className="w-6 h-6 text-primary" />
               Egg Sales
             </h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Track buyers, generate and print receipts</p>
+            <p className="text-sm text-muted-foreground mt-0.5">Track buyers, payments, and credit accounts</p>
           </div>
           {!isUser && (
             <button
@@ -372,36 +717,68 @@ export default function EggSalesPage() {
         </div>
 
         {/* Summary cards */}
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
-            <div className="text-xs text-muted-foreground mb-1">Total Revenue</div>
+            <div className="text-xs text-muted-foreground mb-1">Invoice Total</div>
             <div className="text-lg font-bold text-primary">{UGX(totalRevenue)}</div>
           </div>
+          <div className="bg-card border border-green-200 rounded-2xl p-4 shadow-sm">
+            <div className="text-xs text-muted-foreground mb-1">Collected</div>
+            <div className="text-lg font-bold text-green-700">{UGX(totalCollected)}</div>
+          </div>
+          {totalOutstanding > 0 ? (
+            <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 shadow-sm">
+              <div className="text-xs text-amber-700 mb-1 font-medium">Outstanding</div>
+              <div className="text-lg font-bold text-red-700">{UGX(totalOutstanding)}</div>
+              <div className="text-xs text-amber-600 mt-0.5">{debtorCount} {debtorCount === 1 ? "debtor" : "debtors"}</div>
+            </div>
+          ) : (
+            <div className="bg-green-50 border border-green-200 rounded-2xl p-4 shadow-sm">
+              <div className="text-xs text-green-700 mb-1">Outstanding</div>
+              <div className="text-lg font-bold text-green-700">None</div>
+            </div>
+          )}
           <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
             <div className="text-xs text-muted-foreground mb-1">Trays Sold</div>
             <div className="text-lg font-bold">{totalTrays.toLocaleString()}</div>
           </div>
-          <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
-            <div className="text-xs text-muted-foreground mb-1">Eggs Sold</div>
-            <div className="text-lg font-bold">{totalEggs.toLocaleString()}</div>
-          </div>
         </div>
 
-        {/* Search */}
+        {/* Debtors board */}
+        {sales.length > 0 && <DebtorsPanel sales={sales} canManage={canManage} />}
+
+        {/* Filters */}
         {sales.length > 0 && (
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search by buyer name or receipt number…"
-            className="w-full border border-border rounded-xl px-4 py-2.5 text-sm bg-card focus:outline-none focus:ring-2 focus:ring-primary/30"
-          />
+          <div className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="text"
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search by buyer name or receipt…"
+              className="flex-1 border border-border rounded-xl px-4 py-2.5 text-sm bg-card focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+            <div className="flex gap-2">
+              {(["all", "paid", "partial", "credit"] as const).map(s => (
+                <button
+                  key={s}
+                  onClick={() => setFilterStatus(s)}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${
+                    filterStatus === s
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-background border-border hover:bg-muted"
+                  }`}
+                >
+                  {s === "all" ? "All" : s === "paid" ? "Paid" : s === "partial" ? "Partial" : "Credit"}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
 
         {/* Sales list */}
         {isLoading ? (
           <div className="text-center py-16 text-muted-foreground">Loading sales…</div>
-        ) : filtered.length === 0 ? (
+        ) : filtered.length === 0 && sales.length === 0 ? (
           <div className="text-center py-16 text-muted-foreground">
             <ShoppingCart className="w-12 h-12 mx-auto mb-3 opacity-20" />
             <p className="font-medium">No egg sales recorded yet</p>
@@ -414,10 +791,12 @@ export default function EggSalesPage() {
               </button>
             )}
           </div>
+        ) : filtered.length === 0 ? (
+          <div className="text-center py-10 text-muted-foreground">No sales match your filter.</div>
         ) : (
           <div className="flex flex-col gap-4">
             {filtered.map(sale => (
-              <SaleCard key={sale.id} sale={sale} canDelete={canDelete} />
+              <SaleCard key={sale.id} sale={sale} canDelete={canDelete} canManage={canManage} />
             ))}
           </div>
         )}

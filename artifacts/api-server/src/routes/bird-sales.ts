@@ -9,6 +9,12 @@ function generateReceiptNumber(date: string, seq: number): string {
   return `BSR-${d}-${String(seq).padStart(4, "0")}`;
 }
 
+function resolvePayment(paymentStatus: string, amountPaidUgx: number, totalUgx: number) {
+  if (paymentStatus === "paid") return { status: "paid", amount: totalUgx };
+  if (paymentStatus === "credit") return { status: "credit", amount: 0 };
+  return { status: "partial", amount: Math.min(Math.max(0, amountPaidUgx), totalUgx) };
+}
+
 // ── GET /bird-sales ───────────────────────────────────────────────────────────
 router.get("/bird-sales", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
@@ -28,7 +34,7 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
-  const { buyerName, date, birdsSold, pricePerBirdUgx, notes } = req.body ?? {};
+  const { buyerName, date, birdsSold, pricePerBirdUgx, paymentStatus, amountPaidUgx, notes } = req.body ?? {};
 
   if (
     typeof buyerName !== "string" || buyerName.trim().length === 0 ||
@@ -41,6 +47,10 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
   }
 
   const totalUgx = Math.round(birdsSold * pricePerBirdUgx);
+
+  const rawStatus = typeof paymentStatus === "string" ? paymentStatus : "paid";
+  const validStatus = ["paid", "partial", "credit"].includes(rawStatus) ? rawStatus : "paid";
+  const { amount: resolvedAmountPaid } = resolvePayment(validStatus, amountPaidUgx ?? 0, totalUgx);
 
   const [{ seqVal }] = await db
     .select({ seqVal: count() })
@@ -59,11 +69,43 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
       birdsSold,
       pricePerBirdUgx,
       totalUgx,
+      paymentStatus: validStatus,
+      amountPaidUgx: resolvedAmountPaid,
       notes: notes ?? null,
     })
     .returning();
 
   res.status(201).json(row);
+});
+
+// ── PATCH /bird-sales/:id/payment ─────────────────────────────────────────────
+router.patch("/bird-sales/:id/payment", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { paymentStatus, amountPaidUgx } = req.body ?? {};
+  const validStatus = ["paid", "partial", "credit"].includes(paymentStatus) ? paymentStatus as string : null;
+  if (!validStatus) { res.status(400).json({ error: "paymentStatus must be paid|partial|credit" }); return; }
+
+  const [existing] = await db
+    .select()
+    .from(birdSalesTable)
+    .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)));
+
+  if (!existing) { res.status(404).json({ error: "Sale not found" }); return; }
+
+  const { amount } = resolvePayment(validStatus, amountPaidUgx ?? 0, existing.totalUgx);
+
+  const [updated] = await db
+    .update(birdSalesTable)
+    .set({ paymentStatus: validStatus, amountPaidUgx: amount })
+    .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)))
+    .returning();
+
+  res.json(updated);
 });
 
 // ── DELETE /bird-sales/:id ────────────────────────────────────────────────────

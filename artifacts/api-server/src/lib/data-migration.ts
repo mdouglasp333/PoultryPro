@@ -171,6 +171,14 @@ export async function ensureBirdSalesTable(): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await db.execute(sql`
+    ALTER TABLE bird_sales
+      ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'paid',
+      ADD COLUMN IF NOT EXISTS amount_paid_ugx REAL NOT NULL DEFAULT 0
+  `);
+  await db.execute(sql`
+    UPDATE bird_sales SET amount_paid_ugx = total_ugx WHERE payment_status = 'paid' AND amount_paid_ugx = 0
+  `);
   console.log("[bird-sales] Table ready.");
 }
 
@@ -193,6 +201,14 @@ export async function ensureEggSalesTable(): Promise<void> {
       notes TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `);
+  await db.execute(sql`
+    ALTER TABLE egg_sales
+      ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'paid',
+      ADD COLUMN IF NOT EXISTS amount_paid_ugx REAL NOT NULL DEFAULT 0
+  `);
+  await db.execute(sql`
+    UPDATE egg_sales SET amount_paid_ugx = total_ugx WHERE payment_status = 'paid' AND amount_paid_ugx = 0
   `);
   console.log("[egg-sales] Table ready.");
 }

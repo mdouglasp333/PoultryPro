@@ -9,6 +9,12 @@ function generateReceiptNumber(date: string, seq: number): string {
   return `RCP-${d}-${String(seq).padStart(4, "0")}`;
 }
 
+function resolvePayment(paymentStatus: string, amountPaidUgx: number, totalUgx: number) {
+  if (paymentStatus === "paid") return { status: "paid", amount: totalUgx };
+  if (paymentStatus === "credit") return { status: "credit", amount: 0 };
+  return { status: "partial", amount: Math.min(Math.max(0, amountPaidUgx), totalUgx) };
+}
+
 // ── GET /egg-sales ────────────────────────────────────────────────────────────
 router.get("/egg-sales", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
@@ -28,7 +34,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
-  const { buyerName, date, traysSold, eggsSold, pricePerTrayUgx, notes } = req.body ?? {};
+  const { buyerName, date, traysSold, eggsSold, pricePerTrayUgx, paymentStatus, amountPaidUgx, notes } = req.body ?? {};
 
   if (
     typeof buyerName !== "string" || buyerName.trim().length === 0 ||
@@ -42,6 +48,10 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
 
   const resolvedTrays = traysSold ?? Math.ceil(eggsSold / 30);
   const totalUgx = Math.round(resolvedTrays * pricePerTrayUgx);
+
+  const rawStatus = typeof paymentStatus === "string" ? paymentStatus : "paid";
+  const validStatus = ["paid", "partial", "credit"].includes(rawStatus) ? rawStatus : "paid";
+  const { amount: resolvedAmountPaid } = resolvePayment(validStatus, amountPaidUgx ?? 0, totalUgx);
 
   const [{ seqVal }] = await db
     .select({ seqVal: count() })
@@ -61,11 +71,43 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
       eggsSold,
       pricePerTrayUgx,
       totalUgx,
+      paymentStatus: validStatus,
+      amountPaidUgx: resolvedAmountPaid,
       notes: notes ?? null,
     })
     .returning();
 
   res.status(201).json(row);
+});
+
+// ── PATCH /egg-sales/:id/payment ─────────────────────────────────────────────
+router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { paymentStatus, amountPaidUgx } = req.body ?? {};
+  const validStatus = ["paid", "partial", "credit"].includes(paymentStatus) ? paymentStatus as string : null;
+  if (!validStatus) { res.status(400).json({ error: "paymentStatus must be paid|partial|credit" }); return; }
+
+  const [existing] = await db
+    .select()
+    .from(eggSalesTable)
+    .where(and(eq(eggSalesTable.id, id), eq(eggSalesTable.flockId, flockId)));
+
+  if (!existing) { res.status(404).json({ error: "Sale not found" }); return; }
+
+  const { amount } = resolvePayment(validStatus, amountPaidUgx ?? 0, existing.totalUgx);
+
+  const [updated] = await db
+    .update(eggSalesTable)
+    .set({ paymentStatus: validStatus, amountPaidUgx: amount })
+    .where(and(eq(eggSalesTable.id, id), eq(eggSalesTable.flockId, flockId)))
+    .returning();
+
+  res.json(updated);
 });
 
 // ── DELETE /egg-sales/:id ─────────────────────────────────────────────────────

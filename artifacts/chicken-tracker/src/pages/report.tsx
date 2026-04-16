@@ -1370,23 +1370,38 @@ function EggSalesTab({
 }) {
   const sorted = [...sales].sort((a, b) => b.date.localeCompare(a.date));
 
-  const totalRevenue   = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
-  const totalEggs      = sales.reduce((s, r) => s + (r.eggsSold ?? 0), 0);
-  const totalTrays     = sales.reduce((s, r) => s + (r.traysSold ?? 0), 0);
+  const totalRevenue     = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
+  const totalCollected   = sales.reduce((s, r) => s + (r.amountPaidUgx ?? r.totalUgx ?? 0), 0);
+  const totalOutstanding = sales.reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? r.totalUgx ?? 0)), 0);
+  const totalEggs        = sales.reduce((s, r) => s + (r.eggsSold ?? 0), 0);
+  const totalTrays       = sales.reduce((s, r) => s + (r.traysSold ?? 0), 0);
+  const debtorCount      = sales.filter(r => (r.paymentStatus ?? "paid") !== "paid").length;
+
+  function payBadge(sale: any) {
+    const st = sale.paymentStatus ?? "paid";
+    if (st === "paid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">Paid</span>;
+    if (st === "partial") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Partial</span>;
+    return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Credit</span>;
+  }
 
   return (
-    <div>
+    <div className="space-y-5">
       {/* Summary stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[
-          { label: "Total Transactions", value: fmt(sales.length) },
-          { label: "Total Eggs Sold", value: fmt(totalEggs) },
-          { label: "Total Trays Sold", value: fmt(totalTrays) },
-          { label: "Total Revenue", value: ugx(totalRevenue) },
+          { label: "Transactions", value: fmt(sales.length), cls: "" },
+          { label: "Eggs Sold", value: fmt(totalEggs), cls: "" },
+          { label: "Trays Sold", value: fmt(totalTrays), cls: "" },
+          { label: "Invoice Total", value: ugx(totalRevenue), cls: "" },
+          { label: "Collected", value: ugx(totalCollected), cls: "border-green-200 text-green-700" },
+          { label: "Outstanding", value: totalOutstanding > 0 ? ugx(totalOutstanding) : "None", cls: totalOutstanding > 0 ? "border-amber-300 bg-amber-50/40 text-red-700" : "border-green-200 bg-green-50/40 text-green-700" },
         ].map((s) => (
-          <div key={s.label} className="bg-card border border-border rounded-xl px-4 py-3 shadow-sm">
+          <div key={s.label} className={`bg-card border rounded-xl px-4 py-3 shadow-sm ${s.cls || "border-border"}`}>
             <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{s.label}</p>
-            <p className="font-display font-bold text-base text-foreground">{s.value}</p>
+            <p className={`font-display font-bold text-base ${s.cls ? "" : "text-foreground"}`}>{s.value}</p>
+            {s.label === "Outstanding" && debtorCount > 0 && (
+              <p className="text-xs text-amber-600 mt-0.5">{debtorCount} debtor{debtorCount !== 1 ? "s" : ""}</p>
+            )}
           </div>
         ))}
       </div>
@@ -1407,48 +1422,50 @@ function EggSalesTab({
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[700px]">
+            <table className="w-full text-sm min-w-[800px]">
               <thead>
                 <tr className="bg-muted/40 border-b border-border">
-                  {["Date", "Receipt #", "Buyer", "Eggs Sold", "Trays", "Price/Tray (UGX)", "Total (UGX)", ...(canAdmin ? [""] : [])].map((h) => (
-                    <th key={h} className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
+                  {["Date", "Receipt #", "Buyer", "Eggs", "Trays", "Price/Tray", "Total", "Paid", "Balance", "Status", ...(canAdmin ? [""] : [])].map((h) => (
+                    <th key={h} className="px-3 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {sorted.map((sale) => (
-                  <tr key={sale.id} className="hover:bg-muted/20 transition-colors">
-                    <td className="px-4 py-3 font-medium whitespace-nowrap">
-                      {format(parseISO(sale.date), "MMM d, yyyy")}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
-                    <td className="px-4 py-3 font-semibold">{sale.buyerName}</td>
-                    <td className="px-4 py-3 tabular-nums text-right">{fmt(sale.eggsSold)}</td>
-                    <td className="px-4 py-3 tabular-nums text-right">{fmt(sale.traysSold)}</td>
-                    <td className="px-4 py-3 tabular-nums text-right">{ugx(sale.pricePerTrayUgx)}</td>
-                    <td className="px-4 py-3 tabular-nums text-right font-bold text-green-700">{ugx(sale.totalUgx)}</td>
-                    {canAdmin && (
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          onClick={() => deleteSale(sale.id)}
-                          className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
+                {sorted.map((sale) => {
+                  const bal = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
+                  return (
+                    <tr key={sale.id} className={`hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : ""}`}>
+                      <td className="px-3 py-3 font-medium whitespace-nowrap">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
+                      <td className="px-3 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
+                      <td className="px-3 py-3 font-semibold">{sale.buyerName}</td>
+                      <td className="px-3 py-3 tabular-nums text-right">{fmt(sale.eggsSold)}</td>
+                      <td className="px-3 py-3 tabular-nums text-right">{fmt(sale.traysSold)}</td>
+                      <td className="px-3 py-3 tabular-nums text-right">{ugx(sale.pricePerTrayUgx)}</td>
+                      <td className="px-3 py-3 tabular-nums text-right font-bold">{ugx(sale.totalUgx)}</td>
+                      <td className="px-3 py-3 tabular-nums text-right text-green-700 font-medium">{ugx(sale.amountPaidUgx ?? sale.totalUgx)}</td>
+                      <td className="px-3 py-3 tabular-nums text-right font-bold text-red-700">{bal > 0 ? ugx(bal) : "—"}</td>
+                      <td className="px-3 py-3">{payBadge(sale)}</td>
+                      {canAdmin && (
+                        <td className="px-3 py-3 text-right">
+                          <button onClick={() => deleteSale(sale.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10" title="Delete">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot>
                 <tr className="bg-muted/30 font-bold border-t-2 border-border">
-                  <td className="px-4 py-3" colSpan={3}>Total</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{fmt(totalEggs)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{fmt(totalTrays)}</td>
-                  <td className="px-4 py-3" />
-                  <td className="px-4 py-3 text-right font-bold text-green-700">{ugx(totalRevenue)}</td>
-                  {canAdmin && <td />}
+                  <td className="px-3 py-3" colSpan={3}>Total</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{fmt(totalEggs)}</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{fmt(totalTrays)}</td>
+                  <td className="px-3 py-3" />
+                  <td className="px-3 py-3 text-right font-bold">{ugx(totalRevenue)}</td>
+                  <td className="px-3 py-3 text-right text-green-700">{ugx(totalCollected)}</td>
+                  <td className="px-3 py-3 text-right text-red-700">{totalOutstanding > 0 ? ugx(totalOutstanding) : "—"}</td>
+                  <td className="px-3 py-3" />{canAdmin && <td />}
                 </tr>
               </tfoot>
             </table>
@@ -1472,21 +1489,36 @@ function BirdSalesTab({
 }) {
   const sorted = [...sales].sort((a, b) => b.date.localeCompare(a.date));
 
-  const totalRevenue  = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
-  const totalBirds    = sales.reduce((s, r) => s + (r.birdsSold ?? 0), 0);
+  const totalRevenue     = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
+  const totalCollected   = sales.reduce((s, r) => s + (r.amountPaidUgx ?? r.totalUgx ?? 0), 0);
+  const totalOutstanding = sales.reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? r.totalUgx ?? 0)), 0);
+  const totalBirds       = sales.reduce((s, r) => s + (r.birdsSold ?? 0), 0);
+  const debtorCount      = sales.filter(r => (r.paymentStatus ?? "paid") !== "paid").length;
+
+  function payBadge(sale: any) {
+    const st = sale.paymentStatus ?? "paid";
+    if (st === "paid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">Paid</span>;
+    if (st === "partial") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Partial</span>;
+    return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700">Credit</span>;
+  }
 
   return (
-    <div>
+    <div className="space-y-5">
       {/* Summary stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {[
-          { label: "Total Transactions", value: fmt(sales.length) },
-          { label: "Total Birds Sold",   value: fmt(totalBirds) },
-          { label: "Total Revenue",      value: ugx(totalRevenue) },
+          { label: "Transactions", value: fmt(sales.length), cls: "" },
+          { label: "Birds Sold", value: fmt(totalBirds), cls: "" },
+          { label: "Invoice Total", value: ugx(totalRevenue), cls: "" },
+          { label: "Collected", value: ugx(totalCollected), cls: "border-green-200 text-green-700" },
+          { label: "Outstanding", value: totalOutstanding > 0 ? ugx(totalOutstanding) : "None", cls: totalOutstanding > 0 ? "border-amber-300 bg-amber-50/40 text-red-700" : "border-green-200 bg-green-50/40 text-green-700" },
         ].map((s) => (
-          <div key={s.label} className="bg-card border border-border rounded-xl px-4 py-3 shadow-sm">
+          <div key={s.label} className={`bg-card border rounded-xl px-4 py-3 shadow-sm ${s.cls || "border-border"}`}>
             <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{s.label}</p>
-            <p className="font-display font-bold text-base text-foreground">{s.value}</p>
+            <p className={`font-display font-bold text-base ${s.cls ? "" : "text-foreground"}`}>{s.value}</p>
+            {s.label === "Outstanding" && debtorCount > 0 && (
+              <p className="text-xs text-amber-600 mt-0.5">{debtorCount} debtor{debtorCount !== 1 ? "s" : ""}</p>
+            )}
           </div>
         ))}
       </div>
@@ -1507,46 +1539,48 @@ function BirdSalesTab({
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[600px]">
+            <table className="w-full text-sm min-w-[750px]">
               <thead>
                 <tr className="bg-muted/40 border-b border-border">
-                  {["Date", "Receipt #", "Buyer", "Birds Sold", "Price/Bird (UGX)", "Total (UGX)", ...(canAdmin ? [""] : [])].map((h) => (
-                    <th key={h} className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
+                  {["Date", "Receipt #", "Buyer", "Birds", "Price/Bird", "Total", "Paid", "Balance", "Status", ...(canAdmin ? [""] : [])].map((h) => (
+                    <th key={h} className="px-3 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {sorted.map((sale) => (
-                  <tr key={sale.id} className="hover:bg-muted/20 transition-colors">
-                    <td className="px-4 py-3 font-medium whitespace-nowrap">
-                      {format(parseISO(sale.date), "MMM d, yyyy")}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
-                    <td className="px-4 py-3 font-semibold">{sale.buyerName}</td>
-                    <td className="px-4 py-3 tabular-nums text-right">{fmt(sale.birdsSold)}</td>
-                    <td className="px-4 py-3 tabular-nums text-right">{ugx(sale.pricePerBirdUgx)}</td>
-                    <td className="px-4 py-3 tabular-nums text-right font-bold text-green-700">{ugx(sale.totalUgx)}</td>
-                    {canAdmin && (
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          onClick={() => deleteSale(sale.id)}
-                          className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
+                {sorted.map((sale) => {
+                  const bal = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
+                  return (
+                    <tr key={sale.id} className={`hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : ""}`}>
+                      <td className="px-3 py-3 font-medium whitespace-nowrap">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
+                      <td className="px-3 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
+                      <td className="px-3 py-3 font-semibold">{sale.buyerName}</td>
+                      <td className="px-3 py-3 tabular-nums text-right">{fmt(sale.birdsSold)}</td>
+                      <td className="px-3 py-3 tabular-nums text-right">{ugx(sale.pricePerBirdUgx)}</td>
+                      <td className="px-3 py-3 tabular-nums text-right font-bold">{ugx(sale.totalUgx)}</td>
+                      <td className="px-3 py-3 tabular-nums text-right text-green-700 font-medium">{ugx(sale.amountPaidUgx ?? sale.totalUgx)}</td>
+                      <td className="px-3 py-3 tabular-nums text-right font-bold text-red-700">{bal > 0 ? ugx(bal) : "—"}</td>
+                      <td className="px-3 py-3">{payBadge(sale)}</td>
+                      {canAdmin && (
+                        <td className="px-3 py-3 text-right">
+                          <button onClick={() => deleteSale(sale.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10" title="Delete">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
               </tbody>
               <tfoot>
                 <tr className="bg-muted/30 font-bold border-t-2 border-border">
-                  <td className="px-4 py-3" colSpan={3}>Total</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{fmt(totalBirds)}</td>
-                  <td className="px-4 py-3" />
-                  <td className="px-4 py-3 text-right font-bold text-green-700">{ugx(totalRevenue)}</td>
-                  {canAdmin && <td />}
+                  <td className="px-3 py-3" colSpan={3}>Total</td>
+                  <td className="px-3 py-3 text-right tabular-nums">{fmt(totalBirds)}</td>
+                  <td className="px-3 py-3" />
+                  <td className="px-3 py-3 text-right font-bold">{ugx(totalRevenue)}</td>
+                  <td className="px-3 py-3 text-right text-green-700">{ugx(totalCollected)}</td>
+                  <td className="px-3 py-3 text-right text-red-700">{totalOutstanding > 0 ? ugx(totalOutstanding) : "—"}</td>
+                  <td className="px-3 py-3" />{canAdmin && <td />}
                 </tr>
               </tfoot>
             </table>

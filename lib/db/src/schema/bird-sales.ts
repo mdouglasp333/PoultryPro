@@ -10,6 +10,8 @@ export const birdSalesTable = pgTable("bird_sales", {
   birdsSold: integer("birds_sold").notNull(),
   pricePerBirdUgx: real("price_per_bird_ugx").notNull(),
   totalUgx: real("total_ugx").notNull(),
+  paymentStatus: text("payment_status").notNull().default("paid"),
+  amountPaidUgx: real("amount_paid_ugx").notNull().default(0),
   notes: text("notes"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

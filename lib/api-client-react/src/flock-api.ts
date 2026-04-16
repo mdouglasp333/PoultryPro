@@ -116,6 +116,8 @@ export interface EggSale {
   eggsSold: number;
   pricePerTrayUgx: number;
   totalUgx: number;
+  paymentStatus: "paid" | "partial" | "credit";
+  amountPaidUgx: number;
   notes: string | null;
   createdAt: string;
 }
@@ -126,7 +128,15 @@ export interface CreateEggSaleInput {
   eggsSold: number;
   traysSold?: number;
   pricePerTrayUgx: number;
+  paymentStatus?: "paid" | "partial" | "credit";
+  amountPaidUgx?: number;
   notes?: string;
+}
+
+export interface UpdatePaymentInput {
+  id: number;
+  paymentStatus: "paid" | "partial" | "credit";
+  amountPaidUgx?: number;
 }
 
 export const getEggSalesQueryKey = () => ["/api/egg-sales"] as const;
@@ -175,6 +185,24 @@ export function useDeleteEggSale(options?: UseMutationOptions<{ ok: boolean }, E
   });
 }
 
+export const updateEggSalePayment = ({ id, paymentStatus, amountPaidUgx }: UpdatePaymentInput) =>
+  customFetch<EggSale>(`/api/egg-sales/${id}/payment`, {
+    method: "PATCH",
+    body: JSON.stringify({ paymentStatus, amountPaidUgx }),
+  });
+
+export function useUpdateEggSalePayment(options?: UseMutationOptions<EggSale, Error, UpdatePaymentInput>) {
+  const queryClient = useQueryClient();
+  return useMutation<EggSale, Error, UpdatePaymentInput>({
+    mutationFn: updateEggSalePayment,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: getEggSalesQueryKey() });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
 // ── Bird Sales ─────────────────────────────────────────────────────────────────
 
 export interface BirdSale {
@@ -186,6 +214,8 @@ export interface BirdSale {
   birdsSold: number;
   pricePerBirdUgx: number;
   totalUgx: number;
+  paymentStatus: "paid" | "partial" | "credit";
+  amountPaidUgx: number;
   notes: string | null;
   createdAt: string;
 }
@@ -195,6 +225,8 @@ export interface CreateBirdSaleInput {
   date: string;
   birdsSold: number;
   pricePerBirdUgx: number;
+  paymentStatus?: "paid" | "partial" | "credit";
+  amountPaidUgx?: number;
   notes?: string;
 }
 
@@ -236,6 +268,24 @@ export function useDeleteBirdSale(options?: UseMutationOptions<{ ok: boolean }, 
   const queryClient = useQueryClient();
   return useMutation<{ ok: boolean }, Error, number>({
     mutationFn: deleteBirdSale,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: getBirdSalesQueryKey() });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
+export const updateBirdSalePayment = ({ id, paymentStatus, amountPaidUgx }: UpdatePaymentInput) =>
+  customFetch<BirdSale>(`/api/bird-sales/${id}/payment`, {
+    method: "PATCH",
+    body: JSON.stringify({ paymentStatus, amountPaidUgx }),
+  });
+
+export function useUpdateBirdSalePayment(options?: UseMutationOptions<BirdSale, Error, UpdatePaymentInput>) {
+  const queryClient = useQueryClient();
+  return useMutation<BirdSale, Error, UpdatePaymentInput>({
+    mutationFn: updateBirdSalePayment,
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: getBirdSalesQueryKey() });
       options?.onSuccess?.(...args);
