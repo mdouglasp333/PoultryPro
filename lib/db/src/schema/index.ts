@@ -9,3 +9,4 @@ export * from "./users";
 export * from "./broiler-daily-records";
 export * from "./broiler-sales";
 export * from "./inventory";
+export * from "./egg-sales";

@@ -16,10 +16,13 @@ import { useAuth } from "@/lib/auth";
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
 
 // ── Preset labels (mirrors backend FORMULA_PRESETS) ──────────────────────────
-const PRESETS: Record<string, { label: string; description: string; color: string }> = {
-  klc5:  { label: 'Koudijs KLC5%',  description: 'KLC 5 concentrate · variable batch sizes',   color: '#2d6a4f' },
-  klc10: { label: 'Koudijs KLC10%', description: 'KLC 10 concentrate · 500 g/bird/day batches', color: '#1d4ed8' },
-  klc20: { label: 'Koudijs KLC20%', description: 'KLC 20 concentrate · 250 g/bird/day batches', color: '#7c3aed' },
+const PRESETS: Record<string, { label: string; description: string; color: string; brand?: string }> = {
+  hendrix5:  { label: 'Hendrix 5%',  description: 'Layer Conc 5% · 1000 kg batch',  color: '#d97706', brand: 'Hendrix' },
+  hendrix10: { label: 'Hendrix 10%', description: 'Layer Conc 10% · 1000 kg batch', color: '#b45309', brand: 'Hendrix' },
+  hendrix20: { label: 'Hendrix 20%', description: 'Layer Conc 20% · 250 kg batch',  color: '#92400e', brand: 'Hendrix' },
+  klc5:      { label: 'Koudijs KLC5%',  description: 'KLC 5 concentrate · variable batch sizes',   color: '#2d6a4f', brand: 'Koudijs' },
+  klc10:     { label: 'Koudijs KLC10%', description: 'KLC 10 concentrate · 500 g/bird/day batches', color: '#1d4ed8', brand: 'Koudijs' },
+  klc20:     { label: 'Koudijs KLC20%', description: 'KLC 20 concentrate · 250 g/bird/day batches', color: '#7c3aed', brand: 'Koudijs' },
 };
 
 // ── Feed intake per bird per day (kg) indexed by DISPLAY week number ─────────
@@ -1022,23 +1025,42 @@ export default function FeedFormulationPage() {
                     <div className="px-4 py-2.5 border-b border-border text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                       Choose Feed Formula
                     </div>
-                    {Object.entries(PRESETS).map(([key, preset]) => (
+                    {/* Hendrix group */}
+                    <div className="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-amber-700 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
+                      Hendrix
+                    </div>
+                    {Object.entries(PRESETS).filter(([, p]) => p.brand === 'Hendrix').map(([key, preset]) => (
                       <button
                         key={key}
                         onClick={() => key === activePreset ? setPresetOpen(false) : handleApplyPreset(key)}
-                        className="w-full flex items-start gap-3 px-4 py-3 hover:bg-muted/60 transition-colors text-left"
+                        className="w-full flex items-start gap-3 px-4 py-2.5 hover:bg-amber-50 transition-colors text-left"
                       >
-                        <span
-                          className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-1"
-                          style={{ background: preset.color }}
-                        />
+                        <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-1" style={{ background: preset.color }} />
                         <div className="flex-1">
                           <div className="font-semibold text-sm text-foreground">{preset.label}</div>
                           <div className="text-xs text-muted-foreground mt-0.5">{preset.description}</div>
                         </div>
-                        {key === activePreset && (
-                          <Check className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: preset.color }} />
-                        )}
+                        {key === activePreset && <Check className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: preset.color }} />}
+                      </button>
+                    ))}
+                    {/* Koudijs group */}
+                    <div className="px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-widest text-green-700 flex items-center gap-1.5 border-t border-border mt-1">
+                      <span className="w-2 h-2 rounded-full bg-green-600 inline-block" />
+                      Koudijs
+                    </div>
+                    {Object.entries(PRESETS).filter(([, p]) => p.brand === 'Koudijs').map(([key, preset]) => (
+                      <button
+                        key={key}
+                        onClick={() => key === activePreset ? setPresetOpen(false) : handleApplyPreset(key)}
+                        className="w-full flex items-start gap-3 px-4 py-2.5 hover:bg-muted/60 transition-colors text-left"
+                      >
+                        <span className="w-2.5 h-2.5 rounded-full flex-shrink-0 mt-1" style={{ background: preset.color }} />
+                        <div className="flex-1">
+                          <div className="font-semibold text-sm text-foreground">{preset.label}</div>
+                          <div className="text-xs text-muted-foreground mt-0.5">{preset.description}</div>
+                        </div>
+                        {key === activePreset && <Check className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: preset.color }} />}
                       </button>
                     ))}
                   </div>

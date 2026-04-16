@@ -104,6 +104,77 @@ export function useCreateFlock(options?: UseMutationOptions<FlockSummary, Error,
   });
 }
 
+// ── Egg Sales ─────────────────────────────────────────────────────────────────
+
+export interface EggSale {
+  id: number;
+  flockId: number;
+  receiptNumber: string;
+  buyerName: string;
+  date: string;
+  traysSold: number | null;
+  eggsSold: number;
+  pricePerTrayUgx: number;
+  totalUgx: number;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CreateEggSaleInput {
+  buyerName: string;
+  date: string;
+  eggsSold: number;
+  traysSold?: number;
+  pricePerTrayUgx: number;
+  notes?: string;
+}
+
+export const getEggSalesQueryKey = () => ["/api/egg-sales"] as const;
+
+export const getEggSales = () =>
+  customFetch<EggSale[]>("/api/egg-sales", { method: "GET" });
+
+export function useGetEggSales(options?: { query?: UseQueryOptions<EggSale[], Error> }) {
+  return useQuery<EggSale[], Error>({
+    queryKey: getEggSalesQueryKey(),
+    queryFn: getEggSales,
+    ...options?.query,
+  });
+}
+
+export const createEggSale = (data: CreateEggSaleInput) =>
+  customFetch<EggSale>("/api/egg-sales", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
+export function useCreateEggSale(options?: UseMutationOptions<EggSale, Error, CreateEggSaleInput>) {
+  const queryClient = useQueryClient();
+  return useMutation<EggSale, Error, CreateEggSaleInput>({
+    mutationFn: createEggSale,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: getEggSalesQueryKey() });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
+export const deleteEggSale = (id: number) =>
+  customFetch<{ ok: boolean }>(`/api/egg-sales/${id}`, { method: "DELETE" });
+
+export function useDeleteEggSale(options?: UseMutationOptions<{ ok: boolean }, Error, number>) {
+  const queryClient = useQueryClient();
+  return useMutation<{ ok: boolean }, Error, number>({
+    mutationFn: deleteEggSale,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: getEggSalesQueryKey() });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
 // ── Archive flock ─────────────────────────────────────────────────────────────
 
 export const archiveFlock = (id: number) =>

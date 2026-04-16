@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration, resetStaleVaccinationSchedule } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -48,5 +48,9 @@ app.listen(port, (err) => {
   );
   backfillPriceSnapshots().catch((e) =>
     logger.warn({ err: e }, "Price snapshot backfill failed (non-fatal)")
+  );
+
+  ensureEggSalesTable().catch((e) =>
+    logger.warn({ err: e }, "Egg sales table creation failed (non-fatal)")
   );
 });

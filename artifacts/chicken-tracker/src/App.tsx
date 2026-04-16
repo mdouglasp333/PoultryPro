@@ -12,6 +12,7 @@ import UserManagement from "./pages/user-management";
 import FlocksPage from "./pages/flocks";
 import FarmsPage from "./pages/farms";
 import BroilerDailyPage from "./pages/broiler-daily";
+import EggSalesPage from "./pages/egg-sales";
 import LoginPage from "./pages/login";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { FlockProvider } from "./lib/flock-context";
@@ -77,6 +78,7 @@ function Router() {
           <Route path="/flocks" component={FlocksPage} />
           <Route path="/farms" component={FarmsPage} />
           <Route path="/broiler" component={BroilerDailyPage} />
+          <Route path="/egg-sales" component={EggSalesPage} />
           <Route component={NotFound} />
         </Switch>
       </motion.div>

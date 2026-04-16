@@ -28,6 +28,7 @@ import {
   Bell,
   BellOff,
   Drumstick,
+  ShoppingCart,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -48,6 +49,7 @@ const layerNavItems = [
   { href: "/expenses", label: "Expenses", icon: Receipt },
   { href: "/feed", label: "Feed Formula", icon: TestTube },
   { href: "/production", label: "Egg Production", icon: Egg },
+  { href: "/egg-sales", label: "Egg Sales", icon: ShoppingCart },
   { href: "/report", label: "Reports", icon: FileBarChart2 },
   { href: "/settings", label: "Flock Settings", icon: Settings },
 ];

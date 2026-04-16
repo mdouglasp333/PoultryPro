@@ -26,6 +26,41 @@ interface FormulaPreset {
 }
 
 export const FORMULA_PRESETS: Record<string, FormulaPreset> = {
+  hendrix5: {
+    label: 'Hendrix 5%',
+    ingredients: [
+      // Chick(0-8wks)→starter/grower  Grower(8-17wks)→developer  Pre-lay(17-20wks)→preLayer/prePeak  Layer1(20-40wks)→layer1  Layer2(40+wks)→layer2
+      // preStarter not used by Hendrix formula (no separate pre-starter phase)
+      { name: 'Layer Conc 5%',   defaultPricePerKgUgx:4200, preStarter:0, starter:60,  grower:60,  developer:50,  preLayer:50,  prePeak:50,  layer1:50,  layer2:50  },
+      { name: 'Stock Feed Lime',                             preStarter:0, starter:20,  grower:20,  developer:20,  preLayer:90,  prePeak:90,  layer1:95,  layer2:100 },
+      { name: 'Maize',                                       preStarter:0, starter:180, grower:180, developer:200, preLayer:180, prePeak:180, layer1:185, layer2:175 },
+      { name: 'Maize Bran',                                  preStarter:0, starter:520, grower:520, developer:530, preLayer:490, prePeak:490, layer1:500, layer2:525 },
+      { name: 'Soybean Meal',                                preStarter:0, starter:120, grower:120, developer:100, preLayer:100, prePeak:100, layer1:95,  layer2:90  },
+      { name: 'Sunflower Meal',                              preStarter:0, starter:100, grower:100, developer:100, preLayer:90,  prePeak:90,  layer1:75,  layer2:60  },
+    ],
+  },
+  hendrix10: {
+    label: 'Hendrix 10%',
+    ingredients: [
+      { name: 'Maize Bran',      preStarter:0, starter:500, grower:500, developer:600, preLayer:500, prePeak:500, layer1:500, layer2:500 },
+      { name: 'Broken Maize',    preStarter:0, starter:210, grower:210, developer:170, preLayer:215, prePeak:215, layer1:210, layer2:200 },
+      { name: 'Soybean',         preStarter:0, starter:140, grower:140, developer:25,  preLayer:40,  prePeak:40,  layer1:105, layer2:60  },
+      { name: 'Layer Conc 10%',  defaultPricePerKgUgx:4100, preStarter:0, starter:120, grower:120, developer:100, preLayer:100, prePeak:100, layer1:100, layer2:100 },
+      { name: 'Sunflower',       preStarter:0, starter:20,  grower:20,  developer:95,  preLayer:100, prePeak:100, layer1:0,   layer2:50  },
+      { name: 'Lime',            preStarter:0, starter:10,  grower:10,  developer:10,  preLayer:45,  prePeak:45,  layer1:85,  layer2:90  },
+    ],
+  },
+  hendrix20: {
+    label: 'Hendrix 20%',
+    ingredients: [
+      // 250 kg batch size
+      { name: 'Layer Conc 20%',  defaultPricePerKgUgx:3900, preStarter:0, starter:50,  grower:50,  developer:50,  preLayer:50,  prePeak:50,  layer1:50,  layer2:50  },
+      { name: 'Stock Feed Lime',                             preStarter:0, starter:0,   grower:0,   developer:3,   preLayer:20,  prePeak:20,  layer1:22,  layer2:24  },
+      { name: 'Maize',                                       preStarter:0, starter:50,  grower:50,  developer:50,  preLayer:43,  prePeak:43,  layer1:49,  layer2:48  },
+      { name: 'Maize Bran',                                  preStarter:0, starter:125, grower:125, developer:140, preLayer:130, prePeak:130, layer1:129, layer2:128 },
+      { name: 'Sunflower Meal',                              preStarter:0, starter:25,  grower:25,  developer:7,   preLayer:7,   prePeak:7,   layer1:0,   layer2:0   },
+    ],
+  },
   klc5: {
     label: 'Koudijs KLC5%',
     ingredients: [
