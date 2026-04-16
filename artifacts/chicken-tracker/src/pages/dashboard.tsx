@@ -266,45 +266,12 @@ export default function Dashboard() {
       {/* KPI Grid — hidden entirely for user role */}
       {!isUser && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          {/* Total Revenue with breakdown */}
-          {(() => {
-            const d = data as any;
-            const cashCollected = (d.totalEggSalesRevenue ?? 0) + (d.totalBirdSalesRevenue ?? 0);
-            const legacyEggs    = d.totalEggRevenue ?? 0;
-            const legacyCulls   = d.totalCullRevenue ?? 0;
-            const manure        = d.totalPooRevenue ?? 0;
-            const breakdown = [
-              cashCollected > 0 && { label: "Cash collected", v: cashCollected },
-              legacyEggs    > 0 && { label: "Legacy egg rev.", v: legacyEggs },
-              legacyCulls   > 0 && { label: "Cull revenue", v: legacyCulls },
-              manure        > 0 && { label: "Manure revenue", v: manure },
-            ].filter(Boolean) as { label: string; v: number }[];
-            return (
-              <div className="bg-card rounded-2xl p-6 border border-border shadow-sm shadow-black/5 hover:shadow-md hover:scale-[1.03] active:scale-[0.98] transition-all duration-200">
-                <div className="flex justify-between items-start mb-4">
-                  <div className="p-3 rounded-xl bg-green-100 text-green-600">
-                    <CircleDollarSign className="w-6 h-6" />
-                  </div>
-                </div>
-                <div>
-                  <h4 className="text-muted-foreground text-sm font-medium">Total Revenue</h4>
-                  <p className="text-2xl font-bold font-display mt-1 text-green-600">{formatUGX(data.totalRevenue)}</p>
-                  {breakdown.length > 0 ? (
-                    <div className="mt-2 space-y-0.5">
-                      {breakdown.map(b => (
-                        <p key={b.label} className="text-xs text-muted-foreground flex justify-between">
-                          <span>{b.label}</span>
-                          <span className="font-medium text-foreground">{formatUGX(b.v)}</span>
-                        </p>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground mt-2">Cash collected (excl. outstanding)</p>
-                  )}
-                </div>
-              </div>
-            );
-          })()}
+          <MetricCard
+            title="Total Revenue"
+            value={formatUGX(data.totalRevenue)}
+            icon={CircleDollarSign}
+            subtitle="Cash collected (excl. outstanding)"
+          />
           <MetricCard 
             title="Total Expenses" 
             value={formatUGX(data.totalExpenses)} 
