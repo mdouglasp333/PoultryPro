@@ -9,6 +9,8 @@ import {
   useGetEggProduction,
   useGetSummary,
   useGetFeedFormulation,
+  useGetEggSales,
+  useDeleteEggSale,
   customFetch,
 } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
@@ -32,6 +34,8 @@ import {
   Package,
   ArrowDownCircle,
   ArrowUpCircle,
+  ShoppingCart,
+  Receipt,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
@@ -46,7 +50,7 @@ import {
   Legend,
 } from "recharts";
 
-type Tab = "daily" | "expenses" | "eggs" | "financial";
+type Tab = "daily" | "expenses" | "eggs" | "egg-sales" | "financial";
 
 function fmt(n: number | null | undefined) {
   return Math.round(n ?? 0).toLocaleString();
@@ -88,6 +92,8 @@ export default function Report() {
   const { data: production } = useGetEggProduction();
   const { data: summary } = useGetSummary();
   const { data: formulation } = useGetFeedFormulation();
+  const { data: eggSales } = useGetEggSales();
+  const deleteEggSale = useDeleteEggSale();
   const { data: inventory } = useQuery({
     queryKey: ["/api/inventory"],
     queryFn: () => customFetch<any[]>("/api/inventory"),
@@ -271,6 +277,7 @@ export default function Report() {
     { id: "daily", label: "Daily Records", icon: <Calendar className="w-4 h-4" /> },
     { id: "expenses", label: "Expenses", icon: <Wallet className="w-4 h-4" /> },
     { id: "eggs", label: "Egg Production", icon: <Egg className="w-4 h-4" /> },
+    { id: "egg-sales", label: "Egg Sales", icon: <ShoppingCart className="w-4 h-4" /> },
     { id: "financial", label: "Financial", icon: <TrendingUp className="w-4 h-4" /> },
   ];
 
@@ -354,6 +361,24 @@ export default function Report() {
       {/* ── EGG PRODUCTION TAB ── */}
       {tab === "eggs" && <EggsTab production={production} />}
 
+      {/* ── EGG SALES TAB ── */}
+      {tab === "egg-sales" && (
+        <EggSalesTab
+          sales={eggSales ?? []}
+          canAdmin={canAdmin}
+          deleteSale={(id) => {
+            if (confirm("Delete this sale record?")) {
+              deleteEggSale.mutate(id, {
+                onSuccess: () => {
+                  queryClient.invalidateQueries({ queryKey: ["/api/egg-sales"] });
+                  queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+                },
+              });
+            }
+          }}
+        />
+      )}
+
       {/* ── FINANCIAL TAB ── */}
       {tab === "financial" && (
         <FinancialTab
@@ -361,6 +386,7 @@ export default function Report() {
           records={sortedRecords}
           expenses={sortedExpenses}
           feedCostForRecord={feedCostForRecord}
+          totalEggSalesRevenue={summary?.totalEggSalesRevenue ?? 0}
         />
       )}
     </Layout>
@@ -1041,11 +1067,13 @@ function FinancialTab({
   records,
   expenses,
   feedCostForRecord,
+  totalEggSalesRevenue,
 }: {
   summary: any;
   records: any[];
   expenses: any[];
   feedCostForRecord: (date: string, kg: number) => number;
+  totalEggSalesRevenue: number;
 }) {
   const { flocks, activeFlock } = useFlock();
   const [viewMode, setViewMode] = useState<"active" | "farm" | number>("active");
@@ -1239,9 +1267,22 @@ function FinancialTab({
               <td className="px-5 py-3 text-right font-semibold text-amber-600">{formatUGX(s.totalFeedCost)}</td>
             </tr>
             <tr className="hover:bg-muted/20">
-              <td className="px-5 py-3 font-medium">Egg Revenue</td>
-              <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(s.totalEggRevenue)}</td>
+              <td className="px-5 py-3 font-medium flex items-center gap-1.5">
+                <ShoppingCart className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
+                Egg Sales Revenue
+                <span className="text-xs text-muted-foreground font-normal">(from Egg Sales records)</span>
+              </td>
+              <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(totalEggSalesRevenue)}</td>
             </tr>
+            {s.totalEggRevenue > 0 && (
+              <tr className="hover:bg-muted/20 bg-amber-50/30">
+                <td className="px-5 py-3 text-muted-foreground">
+                  <span className="font-medium text-amber-700">↳ Legacy Egg Revenue</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">From old daily records — egg revenue is now tracked via Egg Sales</span>
+                </td>
+                <td className="px-5 py-3 text-right font-semibold text-amber-600">{formatUGX(s.totalEggRevenue)}</td>
+              </tr>
+            )}
             <tr className="hover:bg-muted/20">
               <td className="px-5 py-3 font-medium">Cull Revenue</td>
               <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(s.totalCullRevenue)}</td>
@@ -1271,6 +1312,108 @@ function FinancialTab({
             profit: s.netProfit,
           }}
         />
+      )}
+    </div>
+  );
+}
+
+// ── EGG SALES TAB ─────────────────────────────────────────────────────────────
+
+function EggSalesTab({
+  sales,
+  canAdmin,
+  deleteSale,
+}: {
+  sales: any[];
+  canAdmin: boolean;
+  deleteSale: (id: number) => void;
+}) {
+  const sorted = [...sales].sort((a, b) => b.date.localeCompare(a.date));
+
+  const totalRevenue   = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
+  const totalEggs      = sales.reduce((s, r) => s + (r.eggsSold ?? 0), 0);
+  const totalTrays     = sales.reduce((s, r) => s + (r.traysSold ?? 0), 0);
+
+  return (
+    <div>
+      {/* Summary stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        {[
+          { label: "Total Transactions", value: fmt(sales.length) },
+          { label: "Total Eggs Sold", value: fmt(totalEggs) },
+          { label: "Total Trays Sold", value: fmt(totalTrays) },
+          { label: "Total Revenue", value: ugx(totalRevenue) },
+        ].map((s) => (
+          <div key={s.label} className="bg-card border border-border rounded-xl px-4 py-3 shadow-sm">
+            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{s.label}</p>
+            <p className="font-display font-bold text-base text-foreground">{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {sorted.length === 0 ? (
+        <div className="bg-card border border-border rounded-2xl p-10 text-center text-muted-foreground">
+          <Receipt className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <p className="font-medium">No egg sales recorded yet.</p>
+          <p className="text-sm mt-1">Record sales from the Egg Sales page.</p>
+        </div>
+      ) : (
+        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+          <div className="p-5 border-b border-border flex items-center gap-2">
+            <ShoppingCart className="w-5 h-5 text-primary" />
+            <h3 className="font-display font-bold text-base">Egg Sales History</h3>
+            <span className="ml-auto text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
+              {sorted.length} sale{sorted.length !== 1 ? "s" : ""}
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[700px]">
+              <thead>
+                <tr className="bg-muted/40 border-b border-border">
+                  {["Date", "Receipt #", "Buyer", "Eggs Sold", "Trays", "Price/Tray (UGX)", "Total (UGX)", ...(canAdmin ? [""] : [])].map((h) => (
+                    <th key={h} className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {sorted.map((sale) => (
+                  <tr key={sale.id} className="hover:bg-muted/20 transition-colors">
+                    <td className="px-4 py-3 font-medium whitespace-nowrap">
+                      {format(parseISO(sale.date), "MMM d, yyyy")}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
+                    <td className="px-4 py-3 font-semibold">{sale.buyerName}</td>
+                    <td className="px-4 py-3 tabular-nums text-right">{fmt(sale.eggsSold)}</td>
+                    <td className="px-4 py-3 tabular-nums text-right">{fmt(sale.traysSold)}</td>
+                    <td className="px-4 py-3 tabular-nums text-right">{ugx(sale.pricePerTrayUgx)}</td>
+                    <td className="px-4 py-3 tabular-nums text-right font-bold text-green-700">{ugx(sale.totalUgx)}</td>
+                    {canAdmin && (
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => deleteSale(sale.id)}
+                          className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-muted/30 font-bold border-t-2 border-border">
+                  <td className="px-4 py-3" colSpan={3}>Total</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{fmt(totalEggs)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{fmt(totalTrays)}</td>
+                  <td className="px-4 py-3" />
+                  <td className="px-4 py-3 text-right font-bold text-green-700">{ugx(totalRevenue)}</td>
+                  {canAdmin && <td />}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -415,7 +415,7 @@ export default function DailyRecords() {
                 </span>
               )}
             </div>
-            <div className={`grid grid-cols-1 gap-4 ${isUser ? "sm:grid-cols-1" : "sm:grid-cols-2"}`}>
+            <div className="grid grid-cols-1">
               <div>
                 <label className="block text-sm font-medium mb-2">Eggs Collected</label>
                 <input
@@ -423,20 +423,8 @@ export default function DailyRecords() {
                   {...form.register("eggsCollected")}
                   className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
+                <p className="text-xs text-muted-foreground mt-1.5">Log egg sales separately via the Egg Sales page.</p>
               </div>
-              {!isUser && (
-                <div>
-                  <label className="block text-sm font-medium mb-2 flex items-center gap-1">
-                    Revenue (UGX)
-                    <Zap className="w-3.5 h-3.5 text-primary inline" />
-                  </label>
-                  <input
-                    type="number" min="0"
-                    {...form.register("eggRevenueUgx")}
-                    className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
-                  />
-                </div>
-              )}
             </div>
           </div>
 

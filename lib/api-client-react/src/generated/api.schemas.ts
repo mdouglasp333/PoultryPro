@@ -158,6 +158,7 @@ export interface Summary {
   totalProjectedEggs: number;
   totalActualEggs: number;
   totalEggRevenue: number;
+  totalEggSalesRevenue?: number;
   totalCullRevenue: number;
   totalPooRevenue: number;
   totalRevenue: number;
