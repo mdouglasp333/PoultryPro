@@ -11,6 +11,8 @@ import {
   useGetFeedFormulation,
   useGetEggSales,
   useDeleteEggSale,
+  useGetBirdSales,
+  useDeleteBirdSale,
   customFetch,
 } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
@@ -36,6 +38,7 @@ import {
   ArrowUpCircle,
   ShoppingCart,
   Receipt,
+  Drumstick,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
@@ -50,7 +53,7 @@ import {
   Legend,
 } from "recharts";
 
-type Tab = "daily" | "expenses" | "eggs" | "egg-sales" | "financial";
+type Tab = "daily" | "expenses" | "eggs" | "egg-sales" | "bird-sales" | "financial";
 
 function fmt(n: number | null | undefined) {
   return Math.round(n ?? 0).toLocaleString();
@@ -94,6 +97,8 @@ export default function Report() {
   const { data: formulation } = useGetFeedFormulation();
   const { data: eggSales } = useGetEggSales();
   const deleteEggSale = useDeleteEggSale();
+  const { data: birdSales } = useGetBirdSales();
+  const deleteBirdSale = useDeleteBirdSale();
   const { data: inventory } = useQuery({
     queryKey: ["/api/inventory"],
     queryFn: () => customFetch<any[]>("/api/inventory"),
@@ -278,6 +283,7 @@ export default function Report() {
     { id: "expenses", label: "Expenses", icon: <Wallet className="w-4 h-4" /> },
     { id: "eggs", label: "Egg Production", icon: <Egg className="w-4 h-4" /> },
     { id: "egg-sales", label: "Egg Sales", icon: <ShoppingCart className="w-4 h-4" /> },
+    { id: "bird-sales", label: "Bird Sales", icon: <Drumstick className="w-4 h-4" /> },
     { id: "financial", label: "Financial", icon: <TrendingUp className="w-4 h-4" /> },
   ];
 
@@ -379,6 +385,24 @@ export default function Report() {
         />
       )}
 
+      {/* ── BIRD SALES TAB ── */}
+      {tab === "bird-sales" && (
+        <BirdSalesTab
+          sales={birdSales ?? []}
+          canAdmin={canAdmin}
+          deleteSale={(id) => {
+            if (confirm("Delete this sale record?")) {
+              deleteBirdSale.mutate(id, {
+                onSuccess: () => {
+                  queryClient.invalidateQueries({ queryKey: ["/api/bird-sales"] });
+                  queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+                },
+              });
+            }
+          }}
+        />
+      )}
+
       {/* ── FINANCIAL TAB ── */}
       {tab === "financial" && (
         <FinancialTab
@@ -387,6 +411,7 @@ export default function Report() {
           expenses={sortedExpenses}
           feedCostForRecord={feedCostForRecord}
           totalEggSalesRevenue={summary?.totalEggSalesRevenue ?? 0}
+          totalBirdSalesRevenue={summary?.totalBirdSalesRevenue ?? 0}
         />
       )}
     </Layout>
@@ -1068,12 +1093,14 @@ function FinancialTab({
   expenses,
   feedCostForRecord,
   totalEggSalesRevenue,
+  totalBirdSalesRevenue,
 }: {
   summary: any;
   records: any[];
   expenses: any[];
   feedCostForRecord: (date: string, kg: number) => number;
   totalEggSalesRevenue: number;
+  totalBirdSalesRevenue: number;
 }) {
   const { flocks, activeFlock } = useFlock();
   const [viewMode, setViewMode] = useState<"active" | "farm" | number>("active");
@@ -1284,9 +1311,22 @@ function FinancialTab({
               </tr>
             )}
             <tr className="hover:bg-muted/20">
-              <td className="px-5 py-3 font-medium">Cull Revenue</td>
-              <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(s.totalCullRevenue)}</td>
+              <td className="px-5 py-3 font-medium flex items-center gap-1.5">
+                <Drumstick className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
+                Bird Sales Revenue
+                <span className="text-xs text-muted-foreground font-normal">(from Bird Sales records)</span>
+              </td>
+              <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(totalBirdSalesRevenue)}</td>
             </tr>
+            {s.totalCullRevenue > 0 && (
+              <tr className="hover:bg-muted/20 bg-amber-50/30">
+                <td className="px-5 py-3 text-muted-foreground">
+                  <span className="font-medium text-amber-700">↳ Legacy Cull Revenue</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">From old daily records — bird sales are now tracked via Bird Sales page</span>
+                </td>
+                <td className="px-5 py-3 text-right font-semibold text-amber-600">{formatUGX(s.totalCullRevenue)}</td>
+              </tr>
+            )}
             <tr className="hover:bg-muted/20">
               <td className="px-5 py-3 font-medium">Manure Revenue</td>
               <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(s.totalPooRevenue ?? 0)}</td>
@@ -1406,6 +1446,104 @@ function EggSalesTab({
                   <td className="px-4 py-3" colSpan={3}>Total</td>
                   <td className="px-4 py-3 text-right tabular-nums">{fmt(totalEggs)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{fmt(totalTrays)}</td>
+                  <td className="px-4 py-3" />
+                  <td className="px-4 py-3 text-right font-bold text-green-700">{ugx(totalRevenue)}</td>
+                  {canAdmin && <td />}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── BIRD SALES TAB ────────────────────────────────────────────────────────────
+
+function BirdSalesTab({
+  sales,
+  canAdmin,
+  deleteSale,
+}: {
+  sales: any[];
+  canAdmin: boolean;
+  deleteSale: (id: number) => void;
+}) {
+  const sorted = [...sales].sort((a, b) => b.date.localeCompare(a.date));
+
+  const totalRevenue  = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
+  const totalBirds    = sales.reduce((s, r) => s + (r.birdsSold ?? 0), 0);
+
+  return (
+    <div>
+      {/* Summary stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
+        {[
+          { label: "Total Transactions", value: fmt(sales.length) },
+          { label: "Total Birds Sold",   value: fmt(totalBirds) },
+          { label: "Total Revenue",      value: ugx(totalRevenue) },
+        ].map((s) => (
+          <div key={s.label} className="bg-card border border-border rounded-xl px-4 py-3 shadow-sm">
+            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{s.label}</p>
+            <p className="font-display font-bold text-base text-foreground">{s.value}</p>
+          </div>
+        ))}
+      </div>
+
+      {sorted.length === 0 ? (
+        <div className="bg-card border border-border rounded-2xl p-10 text-center text-muted-foreground">
+          <Drumstick className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <p className="font-medium">No bird sales recorded yet.</p>
+          <p className="text-sm mt-1">Record sales from the Bird Sales page.</p>
+        </div>
+      ) : (
+        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+          <div className="p-5 border-b border-border flex items-center gap-2">
+            <Drumstick className="w-5 h-5 text-primary" />
+            <h3 className="font-display font-bold text-base">Bird Sales History</h3>
+            <span className="ml-auto text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
+              {sorted.length} sale{sorted.length !== 1 ? "s" : ""}
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm min-w-[600px]">
+              <thead>
+                <tr className="bg-muted/40 border-b border-border">
+                  {["Date", "Receipt #", "Buyer", "Birds Sold", "Price/Bird (UGX)", "Total (UGX)", ...(canAdmin ? [""] : [])].map((h) => (
+                    <th key={h} className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {sorted.map((sale) => (
+                  <tr key={sale.id} className="hover:bg-muted/20 transition-colors">
+                    <td className="px-4 py-3 font-medium whitespace-nowrap">
+                      {format(parseISO(sale.date), "MMM d, yyyy")}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
+                    <td className="px-4 py-3 font-semibold">{sale.buyerName}</td>
+                    <td className="px-4 py-3 tabular-nums text-right">{fmt(sale.birdsSold)}</td>
+                    <td className="px-4 py-3 tabular-nums text-right">{ugx(sale.pricePerBirdUgx)}</td>
+                    <td className="px-4 py-3 tabular-nums text-right font-bold text-green-700">{ugx(sale.totalUgx)}</td>
+                    {canAdmin && (
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => deleteSale(sale.id)}
+                          className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="bg-muted/30 font-bold border-t-2 border-border">
+                  <td className="px-4 py-3" colSpan={3}>Total</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{fmt(totalBirds)}</td>
                   <td className="px-4 py-3" />
                   <td className="px-4 py-3 text-right font-bold text-green-700">{ugx(totalRevenue)}</td>
                   {canAdmin && <td />}

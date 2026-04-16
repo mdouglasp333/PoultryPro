@@ -175,6 +175,75 @@ export function useDeleteEggSale(options?: UseMutationOptions<{ ok: boolean }, E
   });
 }
 
+// ── Bird Sales ─────────────────────────────────────────────────────────────────
+
+export interface BirdSale {
+  id: number;
+  flockId: number;
+  receiptNumber: string;
+  buyerName: string;
+  date: string;
+  birdsSold: number;
+  pricePerBirdUgx: number;
+  totalUgx: number;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CreateBirdSaleInput {
+  buyerName: string;
+  date: string;
+  birdsSold: number;
+  pricePerBirdUgx: number;
+  notes?: string;
+}
+
+export const getBirdSalesQueryKey = () => ["/api/bird-sales"] as const;
+
+export const getBirdSales = () =>
+  customFetch<BirdSale[]>("/api/bird-sales", { method: "GET" });
+
+export function useGetBirdSales(options?: { query?: UseQueryOptions<BirdSale[], Error> }) {
+  return useQuery<BirdSale[], Error>({
+    queryKey: getBirdSalesQueryKey(),
+    queryFn: getBirdSales,
+    ...options?.query,
+  });
+}
+
+export const createBirdSale = (data: CreateBirdSaleInput) =>
+  customFetch<BirdSale>("/api/bird-sales", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
+export function useCreateBirdSale(options?: UseMutationOptions<BirdSale, Error, CreateBirdSaleInput>) {
+  const queryClient = useQueryClient();
+  return useMutation<BirdSale, Error, CreateBirdSaleInput>({
+    mutationFn: createBirdSale,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: getBirdSalesQueryKey() });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
+export const deleteBirdSale = (id: number) =>
+  customFetch<{ ok: boolean }>(`/api/bird-sales/${id}`, { method: "DELETE" });
+
+export function useDeleteBirdSale(options?: UseMutationOptions<{ ok: boolean }, Error, number>) {
+  const queryClient = useQueryClient();
+  return useMutation<{ ok: boolean }, Error, number>({
+    mutationFn: deleteBirdSale,
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: getBirdSalesQueryKey() });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
 // ── Archive flock ─────────────────────────────────────────────────────────────
 
 export const archiveFlock = (id: number) =>

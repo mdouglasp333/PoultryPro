@@ -1,0 +1,17 @@
+import { pgTable, serial, integer, real, date, text, timestamp } from "drizzle-orm/pg-core";
+import { flocksTable } from "./flock";
+
+export const birdSalesTable = pgTable("bird_sales", {
+  id: serial("id").primaryKey(),
+  flockId: integer("flock_id").notNull().references(() => flocksTable.id, { onDelete: "cascade" }),
+  receiptNumber: text("receipt_number").notNull().unique(),
+  buyerName: text("buyer_name").notNull(),
+  date: date("date").notNull(),
+  birdsSold: integer("birds_sold").notNull(),
+  pricePerBirdUgx: real("price_per_bird_ugx").notNull(),
+  totalUgx: real("total_ugx").notNull(),
+  notes: text("notes"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type BirdSale = typeof birdSalesTable.$inferSelect;

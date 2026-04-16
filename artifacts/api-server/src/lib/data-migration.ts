@@ -1,4 +1,4 @@
-import { db, dailyRecordsTable, expensesTable, vaccinationsTable } from "@workspace/db";
+import { db, dailyRecordsTable, expensesTable, vaccinationsTable, birdSalesTable } from "@workspace/db";
 import { count, ne, and } from "drizzle-orm";
 import { eq, sql } from "drizzle-orm";
 
@@ -150,6 +150,28 @@ export async function resetStaleVaccinationSchedule(): Promise<void> {
   console.log("[vaccination-migration] Stale schedule detected — clearing for re-seed.");
   await db.delete(vaccinationsTable);
   console.log("[vaccination-migration] Vaccination rows cleared. Will re-seed on next request.");
+}
+
+/**
+ * Creates the bird_sales table if it doesn't exist.
+ * Safe to run on every startup — is a no-op once the table exists.
+ */
+export async function ensureBirdSalesTable(): Promise<void> {
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS bird_sales (
+      id SERIAL PRIMARY KEY,
+      flock_id INTEGER NOT NULL REFERENCES flocks(id) ON DELETE CASCADE,
+      receipt_number TEXT NOT NULL UNIQUE,
+      buyer_name TEXT NOT NULL,
+      date DATE NOT NULL,
+      birds_sold INTEGER NOT NULL,
+      price_per_bird_ugx REAL NOT NULL,
+      total_ugx REAL NOT NULL,
+      notes TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  console.log("[bird-sales] Table ready.");
 }
 
 /**

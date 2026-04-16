@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable, eggProductionTable, eggSalesTable } from "@workspace/db";
+import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable, eggProductionTable, eggSalesTable, birdSalesTable } from "@workspace/db";
 import { GetSummaryResponse } from "@workspace/api-zod";
 import { and, asc, eq, sum } from "drizzle-orm";
 import { TtlCache } from "../lib/cache";
@@ -81,7 +81,7 @@ router.get("/summary", async (req, res): Promise<void> => {
     return;
   }
 
-  const [flockRows, dailyRows, expenseRows, ingredientRows, eggRows, eggSalesRows] = await Promise.all([
+  const [flockRows, dailyRows, expenseRows, ingredientRows, eggRows, eggSalesRows, birdSalesRows] = await Promise.all([
     flockId
       ? db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1)
       : db.select().from(flocksTable).limit(1),
@@ -100,6 +100,9 @@ router.get("/summary", async (req, res): Promise<void> => {
     flockId
       ? db.select({ date: eggSalesTable.date, totalUgx: eggSalesTable.totalUgx }).from(eggSalesTable).where(eq(eggSalesTable.flockId, flockId))
       : db.select({ date: eggSalesTable.date, totalUgx: eggSalesTable.totalUgx }).from(eggSalesTable),
+    flockId
+      ? db.select({ date: birdSalesTable.date, totalUgx: birdSalesTable.totalUgx }).from(birdSalesTable).where(eq(birdSalesTable.flockId, flockId))
+      : db.select({ date: birdSalesTable.date, totalUgx: birdSalesTable.totalUgx }).from(birdSalesTable),
   ]);
 
   const flock = flockRows[0];
@@ -183,9 +186,10 @@ router.get("/summary", async (req, res): Promise<void> => {
   const totalOtherExpenses = expenseRows.reduce((sum, e) => sum + (e.amountUgx ?? 0), 0);
   const totalEggRevenue = dailyRows.reduce((sum, r) => sum + (r.eggRevenueUgx ?? 0), 0);
   const totalEggSalesRevenue = eggSalesRows.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
+  const totalBirdSalesRevenue = birdSalesRows.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
   const totalCullRevenue = dailyRows.reduce((sum, r) => sum + (r.cullRevenueUgx ?? 0), 0);
   const totalPooRevenue = dailyRows.reduce((sum, r) => sum + (r.pooRevenueUgx ?? 0), 0);
-  const totalRevenue = totalEggRevenue + totalEggSalesRevenue + totalCullRevenue + totalPooRevenue;
+  const totalRevenue = totalEggRevenue + totalEggSalesRevenue + totalBirdSalesRevenue + totalCullRevenue + totalPooRevenue;
   // Ingredient purchases are already captured in Other Expenses, so totalExpenses
   // uses only the recorded expenses to avoid double-counting feed ingredients
   const totalExpenses = totalOtherExpenses;
@@ -286,7 +290,10 @@ router.get("/summary", async (req, res): Promise<void> => {
   for (const s of eggSalesRows) {
     revByDate[s.date] = (revByDate[s.date] ?? 0) + (s.totalUgx ?? 0);
   }
-  const allFinDates = new Set([...dailyRows.map(r => r.date), ...expenseRows.map(e => e.date), ...eggSalesRows.map(s => s.date)]);
+  for (const s of birdSalesRows) {
+    revByDate[s.date] = (revByDate[s.date] ?? 0) + (s.totalUgx ?? 0);
+  }
+  const allFinDates = new Set([...dailyRows.map(r => r.date), ...expenseRows.map(e => e.date), ...eggSalesRows.map(s => s.date), ...birdSalesRows.map(s => s.date)]);
   const dailyFinancials = Array.from(allFinDates).sort().map(date => {
     const revenue = revByDate[date] ?? 0;
     const expenses = expByDate[date] ?? 0;
@@ -301,6 +308,7 @@ router.get("/summary", async (req, res): Promise<void> => {
     totalActualEggs,
     totalEggRevenue,
     totalEggSalesRevenue,
+    totalBirdSalesRevenue,
     totalCullRevenue,
     totalPooRevenue,
     totalRevenue,

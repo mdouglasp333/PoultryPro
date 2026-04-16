@@ -206,14 +206,7 @@ export default function DailyRecords() {
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
   }, [selectedDate, existing?.id]);
 
-  const birdsCulledVal = form.watch("birdsCulledSold");
   const feedKgWatched = form.watch("feedConsumedKg");
-
-  // Auto-calc cull revenue using the effective (historical or current) price
-  useEffect(() => {
-    const culled = Number(birdsCulledVal) || 0;
-    form.setValue("cullRevenueUgx", Math.round(culled * effectivePricePerBird), { shouldDirty: true });
-  }, [birdsCulledVal, effectivePricePerBird]);
 
   // Auto-save: debounce 2s after any user-driven change
   const allWatchedValues = form.watch();
@@ -428,22 +421,10 @@ export default function DailyRecords() {
             </div>
           </div>
 
-          {/* Mortality & Culling */}
+          {/* Mortality */}
           <div className="bg-card border border-destructive/20 rounded-2xl p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-destructive/70">
-                {isUser ? "Mortality" : "Mortality & Culling"}
-              </h2>
-              {!isUser && (
-                <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
-                  {isPastDate && usingHistoricalPrices && effectivePricePerBird !== currentPricePerBird
-                    ? <span className="text-amber-600 font-medium">Historical: UGX {Math.round(effectivePricePerBird).toLocaleString()}/bird</span>
-                    : <>Cull price: UGX {currentPricePerBird.toLocaleString()}/bird</>
-                  }
-                </span>
-              )}
-            </div>
-            <div className={`grid grid-cols-1 gap-4 ${isUser ? "sm:grid-cols-1" : "sm:grid-cols-3"}`}>
+            <h2 className="text-sm font-semibold uppercase tracking-wider text-destructive/70 mb-4">Mortality</h2>
+            <div className="grid grid-cols-1">
               <div>
                 <label className="block text-sm font-medium mb-2 text-destructive">Dead Birds Today</label>
                 <input
@@ -451,35 +432,8 @@ export default function DailyRecords() {
                   {...form.register("deadBirdsToday")}
                   className="w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"
                 />
+                <p className="text-xs text-muted-foreground mt-1.5">Log bird sales separately via the Bird Sales page.</p>
               </div>
-              {!isUser && (
-                <>
-                  <div>
-                    <label className="block text-sm font-medium mb-2">Birds Culled/Sold</label>
-                    <input
-                      type="number" min="0"
-                      {...form.register("birdsCulledSold")}
-                      className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium mb-2 flex items-center gap-1">
-                      Cull Revenue (UGX)
-                      <Zap className="w-3.5 h-3.5 text-primary inline" />
-                    </label>
-                    <input
-                      type="number" min="0"
-                      {...form.register("cullRevenueUgx")}
-                      className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
-                    />
-                    {Number(birdsCulledVal) > 0 && (
-                      <p className="text-xs text-primary mt-1">
-                        Auto: {Number(birdsCulledVal)} × UGX {Math.round(effectivePricePerBird).toLocaleString()}
-                      </p>
-                    )}
-                  </div>
-                </>
-              )}
             </div>
           </div>
 
