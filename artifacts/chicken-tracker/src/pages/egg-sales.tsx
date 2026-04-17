@@ -1021,8 +1021,6 @@ export default function EggSalesPage() {
   const totalCollected  = sales.reduce((sum, s) => sum + (s.amountPaidUgx ?? s.totalUgx), 0);
   const totalOutstanding = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit")
                                 .reduce((sum, s) => sum + getBalance(s), 0);
-  const totalCreditOnAcct = sales.filter(s => s.paymentStatus === "overpaid")
-                                 .reduce((sum, s) => sum + getCredit(s), 0);
   const totalTrays  = sales.reduce((sum, s) => sum + (s.traysSold ?? Math.ceil(s.eggsSold / 30)), 0);
   const debtorCount = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit").length;
 
@@ -1071,18 +1069,10 @@ export default function EggSalesPage() {
               <div className="text-lg font-bold text-green-700">None</div>
             </div>
           )}
-          {totalCreditOnAcct > 0 ? (
-            <div className="bg-blue-50 border border-blue-300 rounded-2xl p-4 shadow-sm">
-              <div className="text-xs text-blue-700 mb-1 font-medium">Credit on Account</div>
-              <div className="text-lg font-bold text-blue-700">{UGX(totalCreditOnAcct)}</div>
-              <div className="text-xs text-blue-600 mt-0.5">advance payments held</div>
-            </div>
-          ) : (
-            <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
-              <div className="text-xs text-muted-foreground mb-1">Trays Sold</div>
-              <div className="text-lg font-bold">{totalTrays.toLocaleString()}</div>
-            </div>
-          )}
+          <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
+            <div className="text-xs text-muted-foreground mb-1">Trays Sold</div>
+            <div className="text-lg font-bold">{totalTrays.toLocaleString()}</div>
+          </div>
         </div>
 
         {/* Debtors board */}
