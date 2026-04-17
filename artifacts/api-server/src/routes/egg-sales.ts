@@ -47,7 +47,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
     return;
   }
 
-  const resolvedTrays = traysSold ?? Math.ceil(eggsSold / 30);
+  const resolvedTrays = traysSold ?? parseFloat((eggsSold / 30).toFixed(1));
   const totalUgx = Math.round((eggsSold / 30) * pricePerTrayUgx);
 
   const rawStatus = typeof paymentStatus === "string" ? paymentStatus : "paid";

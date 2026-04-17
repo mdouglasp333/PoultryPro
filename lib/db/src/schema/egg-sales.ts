@@ -9,7 +9,7 @@ export const eggSalesTable = pgTable("egg_sales", {
   buyerName: text("buyer_name").notNull(),
   customerId: integer("customer_id").references(() => customersTable.id, { onDelete: "set null" }),
   date: date("date").notNull(),
-  traysSold: integer("trays_sold"),
+  traysSold: real("trays_sold"),
   eggsSold: integer("eggs_sold").notNull(),
   pricePerTrayUgx: real("price_per_tray_ugx").notNull(),
   totalUgx: real("total_ugx").notNull(),
