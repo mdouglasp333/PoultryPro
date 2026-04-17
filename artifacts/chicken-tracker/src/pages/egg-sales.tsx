@@ -320,6 +320,7 @@ function AddSaleModal({ onClose }: AddModalProps) {
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [creditApplied, setCreditApplied] = useState(false);
   const [registering, setRegistering] = useState(false);
+  const [registerPhone, setRegisterPhone] = useState("");
   const [editingCustomer, setEditingCustomer] = useState(false);
   const [editName, setEditName] = useState("");
   const [editPhone, setEditPhone] = useState("");
@@ -363,8 +364,12 @@ function AddSaleModal({ onClose }: AddModalProps) {
     setRegistering(true);
     setShowSuggestions(false);
     try {
-      const newCustomer = await createCustomerMutation.mutateAsync({ name });
+      const newCustomer = await createCustomerMutation.mutateAsync({
+        name,
+        phone: registerPhone.trim() || undefined,
+      });
       selectCustomer(newCustomer);
+      setRegisterPhone("");
     } catch (err: any) {
       setError(err?.data?.error ?? err?.message ?? "Failed to register customer. Please try again.");
     } finally {
@@ -488,15 +493,28 @@ function AddSaleModal({ onClose }: AddModalProps) {
                     </button>
                   ))}
                   {!suggestions.some(c => c.name.toLowerCase() === searchQuery.trim().toLowerCase()) && (
-                    <button
-                      type="button"
-                      disabled={registering}
-                      onMouseDown={registerAndSelect}
-                      className="w-full text-left px-3 py-2.5 text-sm hover:bg-primary/10 flex items-center gap-2 text-primary border-t border-border disabled:opacity-60"
-                    >
-                      <UserPlus className="w-3.5 h-3.5 shrink-0" />
-                      {registering ? "Registering…" : <>Register "<strong>{searchQuery.trim()}</strong>" as new customer</>}
-                    </button>
+                    <div className="border-t border-border px-3 py-2.5 space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-primary">
+                        <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                        Register "<strong>{searchQuery.trim()}</strong>" as new customer
+                      </div>
+                      <input
+                        type="tel"
+                        value={registerPhone}
+                        onChange={e => setRegisterPhone(e.target.value)}
+                        placeholder="Phone number (optional)"
+                        className="w-full border border-border rounded-lg px-2.5 py-1.5 text-xs bg-background focus:outline-none focus:ring-1 focus:ring-primary/30"
+                      />
+                      <button
+                        type="button"
+                        disabled={registering}
+                        onMouseDown={registerAndSelect}
+                        className="w-full py-1.5 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity flex items-center justify-center gap-1 disabled:opacity-60"
+                      >
+                        <UserPlus className="w-3 h-3" />
+                        {registering ? "Registering…" : "Register & Select"}
+                      </button>
+                    </div>
                   )}
                 </div>
               )}
