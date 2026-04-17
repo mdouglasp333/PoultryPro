@@ -13,7 +13,9 @@ import {
   useDeleteEggSale,
   useGetBirdSales,
   useDeleteBirdSale,
+  useGetCustomerBalances,
   customFetch,
+  type CustomerNetBalance,
 } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
@@ -1394,6 +1396,9 @@ function FinancialTab({
         </table>
       </div>
 
+      {/* Customer Account Balances */}
+      <CustomerBalancesSection formatUGX={formatUGX} />
+
       {/* Profit trend chart */}
       {(summary as any)?.dailyFinancials?.length > 0 && (
         <ProfitBreakdown
@@ -1405,6 +1410,73 @@ function FinancialTab({
             profit: s.netProfit,
           }}
         />
+      )}
+    </div>
+  );
+}
+
+// ── Customer Account Balances Section ─────────────────────────────────────────
+function CustomerBalancesSection({ formatUGX }: { formatUGX: (v: number) => string }) {
+  const { data: balances = [], isLoading } = useGetCustomerBalances();
+
+  const credits     = balances.filter((b: CustomerNetBalance) => b.netBalance > 0);
+  const outstanding = balances.filter((b: CustomerNetBalance) => b.netBalance < 0);
+  const totalNetCredit = credits.reduce((s: number, b: CustomerNetBalance) => s + b.netBalance, 0);
+
+  if (!isLoading && balances.length === 0) return null;
+
+  return (
+    <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+      <div className="p-5 border-b border-border flex flex-wrap items-center gap-2">
+        <Wallet className="w-4 h-4 text-blue-600 flex-shrink-0" />
+        <h3 className="font-display font-bold text-base">Customer Account Balances</h3>
+        {!isLoading && credits.length > 0 && (
+          <span className="ml-auto text-sm text-blue-700 font-medium">
+            Total net credit on account:&nbsp;
+            <span className="font-bold">{formatUGX(totalNetCredit)}</span>
+          </span>
+        )}
+        {!isLoading && outstanding.length > 0 && credits.length === 0 && (
+          <span className="ml-auto text-sm text-red-600 font-medium">
+            {outstanding.length} {outstanding.length === 1 ? "account" : "accounts"} with outstanding balance
+          </span>
+        )}
+      </div>
+      {isLoading ? (
+        <div className="px-5 py-4 text-sm text-muted-foreground">Loading balances…</div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-muted/30 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <th className="px-5 py-2.5 text-left">Customer</th>
+                <th className="px-5 py-2.5 text-right">Total Overpaid</th>
+                <th className="px-5 py-2.5 text-right">Total Owed</th>
+                <th className="px-5 py-2.5 text-right">Net Balance</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {balances.map((b: CustomerNetBalance) => (
+                <tr key={b.customerId} className="hover:bg-muted/20">
+                  <td className="px-5 py-3 font-semibold">{b.name}</td>
+                  <td className="px-5 py-3 text-right text-green-700">{formatUGX(b.credit)}</td>
+                  <td className="px-5 py-3 text-right text-amber-700">{formatUGX(b.outstanding)}</td>
+                  <td className={`px-5 py-3 text-right font-bold ${b.netBalance > 0 ? "text-blue-700" : b.netBalance < 0 ? "text-red-600" : "text-muted-foreground"}`}>
+                    {b.netBalance > 0 ? `+${formatUGX(b.netBalance)}` : b.netBalance < 0 ? `-${formatUGX(Math.abs(b.netBalance))}` : formatUGX(0)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            {credits.length > 0 && (
+              <tfoot>
+                <tr className="bg-muted/30 font-bold border-t border-border">
+                  <td className="px-5 py-3" colSpan={3}>Total Net Credit on Account</td>
+                  <td className="px-5 py-3 text-right text-blue-700">+{formatUGX(totalNetCredit)}</td>
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
       )}
     </div>
   );
