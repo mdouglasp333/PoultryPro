@@ -141,7 +141,7 @@ function printReceipt(sale: EggSale) {
   <div class="row"><span class="label">Date:</span><span class="value">${formatDate(sale.date)}</span></div>
   <div class="row"><span class="label">Buyer:</span><span class="value">${sale.buyerName}</span></div>
   <div class="divider"></div>
-  <div class="row"><span class="label">Trays sold:</span><span class="value">${sale.traysSold ?? Math.ceil(sale.eggsSold / 30)}</span></div>
+  <div class="row"><span class="label">Trays sold:</span><span class="value">${parseFloat((sale.eggsSold / 30).toFixed(1))}</span></div>
   <div class="row"><span class="label">Eggs (total):</span><span class="value">${sale.eggsSold.toLocaleString()}</span></div>
   <div class="row"><span class="label">Price / tray:</span><span class="value">${UGX(sale.pricePerTrayUgx)}</span></div>
   <div class="divider"></div>
@@ -379,7 +379,7 @@ function AddSaleModal({ onClose }: AddModalProps) {
     }
   }
 
-  const derivedTrays = autoTrays ? Math.ceil((form.eggsSold || 0) / 30) : form.traysSold ?? 0;
+  const derivedTrays = autoTrays ? parseFloat(((form.eggsSold || 0) / 30).toFixed(1)) : form.traysSold ?? 0;
   const total = Math.round((form.eggsSold || 0) / 30 * (form.pricePerTrayUgx || 0));
   const balance = form.paymentStatus === "paid" ? 0
     : form.paymentStatus === "credit" ? total
@@ -889,7 +889,7 @@ function SaleCard({ sale, canDelete, canManage }: SaleCardProps) {
           <div>
             <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5"><Package className="w-3 h-3" /> Quantity</div>
             <div className="text-sm font-semibold">
-              {sale.traysSold ?? Math.ceil(sale.eggsSold / 30)} trays
+              {parseFloat((sale.eggsSold / 30).toFixed(1))} trays
               <span className="text-xs text-muted-foreground ml-1">({sale.eggsSold.toLocaleString()} eggs)</span>
             </div>
           </div>
@@ -1024,7 +1024,7 @@ export default function EggSalesPage() {
   const totalCollected  = sales.reduce((sum, s) => sum + (s.amountPaidUgx ?? s.totalUgx), 0);
   const totalOutstanding = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit")
                                 .reduce((sum, s) => sum + getBalance(s), 0);
-  const totalTrays  = sales.reduce((sum, s) => sum + (s.traysSold ?? s.eggsSold / 30), 0);
+  const totalTrays  = sales.reduce((sum, s) => sum + s.eggsSold / 30, 0);
   const debtorCount = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit").length;
 
   return (
