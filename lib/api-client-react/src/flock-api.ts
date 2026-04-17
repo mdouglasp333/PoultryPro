@@ -199,7 +199,7 @@ export function useUpdateCustomer(options?: UseMutationOptions<Customer, Error, 
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers/search"] });
       queryClient.removeQueries({ queryKey: ["/api/customers/balance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/customers/balances"] });
+      queryClient.refetchQueries({ queryKey: ["/api/customers/balances"] });
       options?.onSuccess?.(...args);
     },
     ...options,
@@ -268,7 +268,7 @@ export function useCreateEggSale(options?: UseMutationOptions<EggSale, Error, Cr
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: getEggSalesQueryKey() });
       queryClient.removeQueries({ queryKey: ["/api/customers/balance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/customers/balances"] });
+      queryClient.refetchQueries({ queryKey: ["/api/customers/balances"] });
       options?.onSuccess?.(...args);
     },
     ...options,
@@ -303,7 +303,7 @@ export function useUpdateEggSalePayment(options?: UseMutationOptions<EggSale, Er
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: getEggSalesQueryKey() });
       queryClient.removeQueries({ queryKey: ["/api/customers/balance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/customers/balances"] });
+      queryClient.refetchQueries({ queryKey: ["/api/customers/balances"] });
       options?.onSuccess?.(...args);
     },
     ...options,
@@ -366,7 +366,7 @@ export function useCreateBirdSale(options?: UseMutationOptions<BirdSale, Error, 
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: getBirdSalesQueryKey() });
       queryClient.removeQueries({ queryKey: ["/api/customers/balance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/customers/balances"] });
+      queryClient.refetchQueries({ queryKey: ["/api/customers/balances"] });
       options?.onSuccess?.(...args);
     },
     ...options,
@@ -401,7 +401,7 @@ export function useUpdateBirdSalePayment(options?: UseMutationOptions<BirdSale, 
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: getBirdSalesQueryKey() });
       queryClient.removeQueries({ queryKey: ["/api/customers/balance"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/customers/balances"] });
+      queryClient.refetchQueries({ queryKey: ["/api/customers/balances"] });
       options?.onSuccess?.(...args);
     },
     ...options,

@@ -10,6 +10,7 @@ import {
   useUpdateCustomer,
   useGetCustomerBalance,
   useGetCustomerBalances,
+  useQueryClient,
   type BirdSale,
   type CreateBirdSaleInput,
   type Customer,
@@ -301,6 +302,7 @@ function AddSaleModal({ onClose }: AddModalProps) {
   const createMutation = useCreateBirdSale();
   const createCustomerMutation = useCreateCustomer();
   const updateCustomerMutation = useUpdateCustomer();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<CreateBirdSaleInput>({
     buyerName: "",
     date: today(),
@@ -421,6 +423,9 @@ function AddSaleModal({ onClose }: AddModalProps) {
         creditApplied: creditApplied || undefined,
         notes: form.notes || undefined,
       });
+      if (selectedCustomer) {
+        queryClient.removeQueries({ queryKey: ["/api/customers/balance", selectedCustomer.id] });
+      }
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save sale.");

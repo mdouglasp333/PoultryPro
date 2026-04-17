@@ -10,6 +10,7 @@ import {
   useUpdateCustomer,
   useGetCustomerBalance,
   useGetCustomerBalances,
+  useQueryClient,
   type EggSale,
   type CreateEggSaleInput,
   type Customer,
@@ -302,6 +303,7 @@ function AddSaleModal({ onClose }: AddModalProps) {
   const createMutation = useCreateEggSale();
   const createCustomerMutation = useCreateCustomer();
   const updateCustomerMutation = useUpdateCustomer();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState<CreateEggSaleInput>({
     buyerName: "",
     date: today(),
@@ -380,7 +382,7 @@ function AddSaleModal({ onClose }: AddModalProps) {
   }
 
   const derivedTrays = autoTrays ? Math.ceil((form.eggsSold || 0) / 30) : form.traysSold ?? 0;
-  const total = Math.round(derivedTrays * (form.pricePerTrayUgx || 0));
+  const total = Math.round((form.eggsSold || 0) / 30 * (form.pricePerTrayUgx || 0));
   const balance = form.paymentStatus === "paid" ? 0
     : form.paymentStatus === "credit" ? total
     : Math.max(0, total - (form.amountPaidUgx || 0));
@@ -426,6 +428,9 @@ function AddSaleModal({ onClose }: AddModalProps) {
         creditApplied: creditApplied || undefined,
         notes: form.notes || undefined,
       });
+      if (selectedCustomer) {
+        queryClient.removeQueries({ queryKey: ["/api/customers/balance", selectedCustomer.id] });
+      }
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save sale.");
