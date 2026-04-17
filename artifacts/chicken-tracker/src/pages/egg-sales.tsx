@@ -774,6 +774,9 @@ function AddSaleModal({ onClose }: AddModalProps) {
               <div>Invoice: {UGX(total)}</div>
               <div>Credit used: {UGX(Math.min(custCredit, total))}</div>
               <div className="font-bold">Cash to collect: {UGX(Math.max(0, total - custCredit))}</div>
+              <div className={`pt-1 border-t border-blue-200 font-semibold ${Math.max(0, custCredit - total) > 0 ? "text-blue-700" : "text-muted-foreground"}`}>
+                Remaining balance on account: {Math.max(0, custCredit - total) > 0 ? UGX(custCredit - total) : "UGX 0 — fully used"}
+              </div>
             </div>
           )}
 
