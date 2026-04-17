@@ -9,9 +9,11 @@ import {
   useCreateCustomer,
   useUpdateCustomer,
   useGetCustomerBalance,
+  useGetCustomerBalances,
   type BirdSale,
   type CreateBirdSaleInput,
   type Customer,
+  type CustomerNetBalance,
 } from "@workspace/api-client-react";
 import {
   Drumstick,
@@ -968,12 +970,15 @@ function DebtorsPanel({ sales, canManage }: { sales: BirdSale[]; canManage: bool
 }
 
 // ── Credits Board ─────────────────────────────────────────────────────────────
-function CreditsPanel({ sales }: { sales: BirdSale[] }) {
+function CreditsPanel() {
   const [expanded, setExpanded] = useState(true);
-  const overpaid = sales.filter(s => s.paymentStatus === "overpaid");
-  const totalCredit = overpaid.reduce((sum, s) => sum + getCredit(s), 0);
+  const { data: balances = [], isLoading } = useGetCustomerBalances();
 
-  if (overpaid.length === 0) return null;
+  const credits     = balances.filter((b: CustomerNetBalance) => b.netBalance > 0);
+  const outstanding = balances.filter((b: CustomerNetBalance) => b.netBalance < 0);
+  const totalCredit = credits.reduce((s: number, b: CustomerNetBalance) => s + b.netBalance, 0);
+
+  if (!isLoading && balances.length === 0) return null;
 
   return (
     <div className="border-2 border-blue-300 bg-blue-50/40 rounded-2xl overflow-hidden">
@@ -984,8 +989,13 @@ function CreditsPanel({ sales }: { sales: BirdSale[] }) {
         <div className="flex items-center gap-3">
           <Wallet className="w-5 h-5 text-blue-600 flex-shrink-0" />
           <div className="text-left">
-            <div className="font-bold text-blue-800">Customer Credits — {overpaid.length} {overpaid.length === 1 ? "account" : "accounts"}</div>
-            <div className="text-sm text-blue-700">Total credit on account: <span className="font-bold">{UGX(totalCredit)}</span></div>
+            <div className="font-bold text-blue-800">
+              Customer Balances — {credits.length} {credits.length === 1 ? "account" : "accounts"} with credit
+              {outstanding.length > 0 && `, ${outstanding.length} with outstanding`}
+            </div>
+            <div className="text-sm text-blue-700">
+              Net credit on account: <span className="font-bold">{UGX(totalCredit)}</span>
+            </div>
           </div>
         </div>
         {expanded ? <ChevronUp className="w-4 h-4 text-blue-600" /> : <ChevronDown className="w-4 h-4 text-blue-600" />}
@@ -993,40 +1003,42 @@ function CreditsPanel({ sales }: { sales: BirdSale[] }) {
 
       {expanded && (
         <div className="border-t border-blue-200">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-blue-100/60 text-blue-800 text-xs font-semibold">
-                  <th className="px-4 py-2.5 text-left">Buyer</th>
-                  <th className="px-4 py-2.5 text-left">Date</th>
-                  <th className="px-4 py-2.5 text-left">Receipt</th>
-                  <th className="px-4 py-2.5 text-right">Invoice</th>
-                  <th className="px-4 py-2.5 text-right">Paid</th>
-                  <th className="px-4 py-2.5 text-right">Credit on Acct</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-blue-100">
-                {overpaid
-                  .sort((a, b) => b.date.localeCompare(a.date))
-                  .map(s => (
-                    <tr key={s.id} className="hover:bg-blue-50/60">
-                      <td className="px-4 py-3 font-semibold">{s.buyerName}</td>
-                      <td className="px-4 py-3 text-muted-foreground">{formatDate(s.date)}</td>
-                      <td className="px-4 py-3 text-xs font-mono text-primary">{s.receiptNumber}</td>
-                      <td className="px-4 py-3 text-right">{UGX(s.totalUgx)}</td>
-                      <td className="px-4 py-3 text-right text-green-700 font-medium">{UGX(s.amountPaidUgx ?? 0)}</td>
-                      <td className="px-4 py-3 text-right font-bold text-blue-700">{UGX(getCredit(s))}</td>
+          {isLoading ? (
+            <div className="px-5 py-4 text-sm text-muted-foreground">Loading balances…</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="bg-blue-100/60 text-blue-800 text-xs font-semibold">
+                    <th className="px-4 py-2.5 text-left">Customer</th>
+                    <th className="px-4 py-2.5 text-right">Overpaid</th>
+                    <th className="px-4 py-2.5 text-right">Owed</th>
+                    <th className="px-4 py-2.5 text-right">Net Balance</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-blue-100">
+                  {balances.map((b: CustomerNetBalance) => (
+                    <tr key={b.customerId} className="hover:bg-blue-50/60">
+                      <td className="px-4 py-3 font-semibold">{b.name}</td>
+                      <td className="px-4 py-3 text-right text-green-700">{UGX(b.credit)}</td>
+                      <td className="px-4 py-3 text-right text-amber-700">{UGX(b.outstanding)}</td>
+                      <td className={`px-4 py-3 text-right font-bold ${b.netBalance > 0 ? "text-blue-700" : "text-red-600"}`}>
+                        {b.netBalance > 0 ? `+${UGX(b.netBalance)}` : `-${UGX(Math.abs(b.netBalance))}`}
+                      </td>
                     </tr>
                   ))}
-              </tbody>
-              <tfoot>
-                <tr className="bg-blue-100/40 font-bold border-t border-blue-200">
-                  <td className="px-4 py-2.5" colSpan={5}>Total Credit on Account</td>
-                  <td className="px-4 py-2.5 text-right text-blue-700">{UGX(totalCredit)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                </tbody>
+                {credits.length > 0 && (
+                  <tfoot>
+                    <tr className="bg-blue-100/40 font-bold border-t border-blue-200">
+                      <td className="px-4 py-2.5" colSpan={3}>Total Net Credit on Account</td>
+                      <td className="px-4 py-2.5 text-right text-blue-700">{UGX(totalCredit)}</td>
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -1124,7 +1136,7 @@ export default function BirdSalesPage() {
         {sales.length > 0 && <DebtorsPanel sales={sales} canManage={canManage} />}
 
         {/* Credits board */}
-        {sales.length > 0 && <CreditsPanel sales={sales} />}
+        <CreditsPanel />
 
         {/* Filters */}
         {sales.length > 0 && (

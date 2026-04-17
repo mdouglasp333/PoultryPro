@@ -59,6 +59,41 @@ router.get("/customers/:id/balance", async (req, res): Promise<void> => {
   res.json({ customerId, name: customer.name, phone: customer.phone, credit, outstanding, netBalance });
 });
 
+// ── GET /customers/balances ────────────────────────────────────────────────────
+// Returns net balance per customer (combining egg + bird sales).
+// Only customers with a non-zero net balance are returned.
+router.get("/customers/balances", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  if (!farmId) { res.status(400).json({ error: "No farm" }); return; }
+
+  const result = await db.execute(sql`
+    SELECT
+      c.id           AS customer_id,
+      c.name,
+      COALESCE(SUM(CASE WHEN s.amount_paid_ugx > s.total_ugx THEN s.amount_paid_ugx - s.total_ugx ELSE 0 END), 0) AS credit,
+      COALESCE(SUM(CASE WHEN s.total_ugx > s.amount_paid_ugx THEN s.total_ugx - s.amount_paid_ugx ELSE 0 END), 0) AS outstanding,
+      COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0) AS net_balance
+    FROM customers c
+    JOIN (
+      SELECT customer_id, amount_paid_ugx, total_ugx FROM egg_sales  WHERE customer_id IS NOT NULL
+      UNION ALL
+      SELECT customer_id, amount_paid_ugx, total_ugx FROM bird_sales WHERE customer_id IS NOT NULL
+    ) s ON s.customer_id = c.id
+    WHERE c.farm_id = ${farmId}
+    GROUP BY c.id, c.name
+    HAVING COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0) != 0
+    ORDER BY net_balance DESC
+  `);
+
+  res.json((result.rows as any[]).map((r: any) => ({
+    customerId: Number(r.customer_id),
+    name:       String(r.name),
+    credit:     Number(r.credit),
+    outstanding: Number(r.outstanding),
+    netBalance: Number(r.net_balance),
+  })));
+});
+
 // ── GET /customers ─────────────────────────────────────────────────────────────
 router.get("/customers", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;
