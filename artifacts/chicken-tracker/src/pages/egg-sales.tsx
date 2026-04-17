@@ -1021,7 +1021,7 @@ export default function EggSalesPage() {
   const totalCollected  = sales.reduce((sum, s) => sum + (s.amountPaidUgx ?? s.totalUgx), 0);
   const totalOutstanding = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit")
                                 .reduce((sum, s) => sum + getBalance(s), 0);
-  const totalTrays  = sales.reduce((sum, s) => sum + (s.traysSold ?? Math.ceil(s.eggsSold / 30)), 0);
+  const totalTrays  = sales.reduce((sum, s) => sum + (s.traysSold ?? s.eggsSold / 30), 0);
   const debtorCount = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit").length;
 
   return (
@@ -1071,7 +1071,7 @@ export default function EggSalesPage() {
           )}
           <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
             <div className="text-xs text-muted-foreground mb-1">Trays Sold</div>
-            <div className="text-lg font-bold">{totalTrays.toLocaleString()}</div>
+            <div className="text-lg font-bold">{parseFloat(totalTrays.toFixed(1)).toLocaleString()}</div>
           </div>
         </div>
 
