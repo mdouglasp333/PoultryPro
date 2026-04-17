@@ -1,21 +1,17 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 :root {
-  --color-primary: #1a6b3a;
-  --color-secondary: #f5a623;
-  --color-accent: #2ecc71;
-  --color-bg-light: #000000;
-  --color-bg-dark: #0a1a10;
-  --color-bg-muted: #111;
+  --color-primary: #1a5c38;
+  --color-secondary: #d4a017;
+  --color-accent: #2d9e7a;
+  --color-bg-light: #f5f0e8;
+  --color-bg-dark: #1c1c1c;
   --color-text-primary: #ffffff;
-  --color-text-secondary: #d1fae5;
-  --color-text-muted: #6ee7b7;
-  --color-text-inverse: #000000;
-  --color-success: #10B981;
-  --color-warning: #F59E0B;
-  --color-error: #EF4444;
-  --font-display: 'Space Grotesk', sans-serif;
-  --font-body: 'DM Sans', sans-serif;
+  --color-text-secondary: #f5f0e8;
+  --color-text-inverse: #1c1c1c;
+  --font-display: 'Playfair Display', serif;
+  --font-body: 'Inter', sans-serif;
 }
 
 @theme inline {
@@ -24,14 +20,9 @@
   --color-accent: var(--color-accent);
   --color-bg-light: var(--color-bg-light);
   --color-bg-dark: var(--color-bg-dark);
-  --color-bg-muted: var(--color-bg-muted);
   --color-text-primary: var(--color-text-primary);
   --color-text-secondary: var(--color-text-secondary);
-  --color-text-muted: var(--color-text-muted);
   --color-text-inverse: var(--color-text-inverse);
-  --color-success: var(--color-success);
-  --color-warning: var(--color-warning);
-  --color-error: var(--color-error);
   --font-display: var(--font-display);
   --font-body: var(--font-body);
 }

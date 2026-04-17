@@ -1,5 +1,28 @@
 uploads = []
-generated = []
+
+[[generated]]
+id = "N0TIHEFgn39ZBV0x-7iyc"
+uri = "file://artifacts/promo-video/public/images/farm_background.png"
+type = "image"
+title = "Lush chicken farm background"
+
+[[generated]]
+id = "KT6ZNdaeZxgv5rOEVf2qK"
+uri = "file://artifacts/promo-video/public/images/farmer_in_field.png"
+type = "image"
+title = "African farmer in field"
+
+[[generated]]
+id = "bIEVGgPRSdiWSbVt48R9w"
+uri = "file://artifacts/promo-video/public/images/farm-hero.png"
+type = "image"
+title = "African layer chicken farm"
+
+[[generated]]
+id = "RhONkyXTUENfD6Gx8HPDr"
+uri = "file://artifacts/promo-video/public/images/farmer-phone.png"
+type = "image"
+title = "African farmer with smartphone"
 
 [[outputs]]
 id = "uIubE2i1WYyzle3MS3eXt"
