@@ -7,7 +7,7 @@
        the React app queues them in IndexedDB and replays on reconnect
    ───────────────────────────────────────────────────────────── */
 
-const CACHE = 'spf-v6';
+const CACHE = 'spf-v7';
 
 /* ── Install: skip waiting so new SW activates immediately ── */
 self.addEventListener('install', () => self.skipWaiting());
