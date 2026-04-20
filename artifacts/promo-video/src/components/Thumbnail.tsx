@@ -1,5 +1,3 @@
-import { useRef, useState } from 'react';
-import html2canvas from 'html2canvas';
 
 const STATS = [
   { icon: '🥚', label: 'Eggs Tracked', value: '1,450 / day' },
@@ -11,35 +9,11 @@ const FEATURES = ['📊 Daily Records', '🥚 Egg Sales', '🐓 Bird Sales', '�
 
 export default function Thumbnail() {
   const base = import.meta.env.BASE_URL;
-  const thumbRef = useRef<HTMLDivElement>(null);
-  const [downloading, setDownloading] = useState(false);
-
-  async function downloadPNG() {
-    if (!thumbRef.current) return;
-    setDownloading(true);
-    try {
-      const canvas = await html2canvas(thumbRef.current, {
-        scale: 1,
-        useCORS: true,
-        allowTaint: true,
-        width: 1280,
-        height: 720,
-        backgroundColor: null,
-      });
-      const link = document.createElement('a');
-      link.download = 'PoultryPro-YouTube-Thumbnail.png';
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    } finally {
-      setDownloading(false);
-    }
-  }
 
   return (
     <div className="min-h-screen bg-[#060d07] flex flex-col items-center justify-center py-10 gap-6">
       {/* ── Thumbnail canvas ── */}
       <div
-        ref={thumbRef}
         style={{
           width: 1280,
           height: 720,
@@ -178,7 +152,7 @@ export default function Thumbnail() {
                 maxWidth: 500,
               }}
             >
-              The complete poultry farm management app for serious African farmers
+              The complete poultry farm management app for serious farmers
             </div>
 
             {/* Feature pills */}
@@ -291,28 +265,6 @@ export default function Thumbnail() {
         </div>
       </div>
 
-      {/* ── Download toolbar (outside the captured area) ── */}
-      <div className="flex items-center gap-4">
-        <button
-          onClick={downloadPNG}
-          disabled={downloading}
-          className="flex items-center gap-2 bg-[#d4a017] hover:bg-[#e8b520] disabled:opacity-60 text-[#0a160c] font-bold text-lg px-8 py-3.5 rounded-full shadow-xl transition-all hover:scale-105 active:scale-95"
-        >
-          {downloading ? (
-            <><span className="animate-spin">⟳</span> Generating…</>
-          ) : (
-            <><span>⬇</span> Download PNG (1280×720)</>
-          )}
-        </button>
-        <a
-          href={`${base}images/flock-hero.png`}
-          download
-          className="text-white/40 hover:text-white/70 text-sm transition-colors"
-        >
-          or right-click the thumbnail above → Save image
-        </a>
-      </div>
-      <p className="text-white/30 text-sm">YouTube recommended size: 1280×720px · Under 2MB · JPG, PNG or GIF</p>
     </div>
   );
 }

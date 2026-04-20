@@ -71,3 +71,9 @@ id = "ReFZYnC0UDVxaaCf6dXRY"
 uri = "file://attached_assets/screenshots/poultrypro-thumbnail-v2.jpg"
 type = "image"
 title = "PoultryPro Thumbnail Preview"
+
+[[outputs]]
+id = "pMQUNG7e32wvSB6Sd8Mqq"
+uri = "file://attached_assets/screenshots/PoultryPro-YouTube-Thumbnail.jpg"
+type = "image"
+title = "PoultryPro-YouTube-Thumbnail.jpg (1280×720)"
