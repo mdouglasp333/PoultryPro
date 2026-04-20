@@ -24,6 +24,12 @@ uri = "file://artifacts/promo-video/public/images/farmer-phone.png"
 type = "image"
 title = "African farmer with smartphone"
 
+[[generated]]
+id = "3DtZL495vzfrfGfcpsb50"
+uri = "file://artifacts/promo-video/public/images/thumbnail-farmer.png"
+type = "image"
+title = "farmer holding phone in chicken house"
+
 [[outputs]]
 id = "uIubE2i1WYyzle3MS3eXt"
 uri = "file://artifacts/chicken-tracker/public/images/spf-logo.png"
@@ -41,3 +47,9 @@ id = "dLi6XeFnD-j58O1kuilau"
 uri = "file://attached_assets/generated_images/poultrypro-logo-v1.png"
 type = "image"
 title = "PoultryPro Logo (1024×1024 PNG)"
+
+[[outputs]]
+id = "wnzSESpEzraAIqU47AIVw"
+uri = "file://attached_assets/screenshots/poultrypro-thumbnail.jpg"
+type = "image"
+title = "PoultryPro YouTube Thumbnail (1280×720)"
