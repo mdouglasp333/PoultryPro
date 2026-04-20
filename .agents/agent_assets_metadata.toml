@@ -42,6 +42,12 @@ uri = "file://artifacts/promo-video/public/images/flock-hero.png"
 type = "image"
 title = "beautiful chicken flock in farm"
 
+[[generated]]
+id = "u9OPNihvpPzMOBX5UDk-U"
+uri = "file://artifacts/promo-video/public/images/banner-bg.png"
+type = "image"
+title = "panoramic poultry farm golden sunrise banner"
+
 [[outputs]]
 id = "uIubE2i1WYyzle3MS3eXt"
 uri = "file://artifacts/chicken-tracker/public/images/spf-logo.png"
@@ -77,3 +83,9 @@ id = "pMQUNG7e32wvSB6Sd8Mqq"
 uri = "file://attached_assets/screenshots/PoultryPro-YouTube-Thumbnail.jpg"
 type = "image"
 title = "PoultryPro-YouTube-Thumbnail.jpg (1280×720)"
+
+[[outputs]]
+id = "wL_sOjmoSRytJNg3Puadp"
+uri = "file://attached_assets/screenshots/PoultryPro-Channel-Banner.jpg"
+type = "image"
+title = "PoultryPro-Channel-Banner.jpg (2560×1440)"
