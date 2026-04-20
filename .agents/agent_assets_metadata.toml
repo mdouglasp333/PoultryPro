@@ -30,6 +30,18 @@ uri = "file://artifacts/promo-video/public/images/thumbnail-farmer.png"
 type = "image"
 title = "farmer holding phone in chicken house"
 
+[[generated]]
+id = "byK28QQb2cCqkJ48bhfkJ"
+uri = "file://artifacts/promo-video/public/images/eggs-money.png"
+type = "image"
+title = "eggs in nest with money"
+
+[[generated]]
+id = "vVHAmMF-bMAsSk95eZv5-"
+uri = "file://artifacts/promo-video/public/images/flock-hero.png"
+type = "image"
+title = "beautiful chicken flock in farm"
+
 [[outputs]]
 id = "uIubE2i1WYyzle3MS3eXt"
 uri = "file://artifacts/chicken-tracker/public/images/spf-logo.png"
@@ -53,3 +65,9 @@ id = "wnzSESpEzraAIqU47AIVw"
 uri = "file://attached_assets/screenshots/poultrypro-thumbnail.jpg"
 type = "image"
 title = "PoultryPro YouTube Thumbnail (1280×720)"
+
+[[outputs]]
+id = "ReFZYnC0UDVxaaCf6dXRY"
+uri = "file://attached_assets/screenshots/poultrypro-thumbnail-v2.jpg"
+type = "image"
+title = "PoultryPro Thumbnail Preview"
