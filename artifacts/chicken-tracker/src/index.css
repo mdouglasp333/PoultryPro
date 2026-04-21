@@ -84,11 +84,11 @@
   --input: 40 20% 88%;
   --ring: 106 25% 38%;
 
-  --sidebar: 106 40% 78%;
-  --sidebar-foreground: 20 14% 12%;
-  --sidebar-border: 106 35% 65%;
-  --sidebar-accent: 106 38% 70%;
-  --sidebar-accent-foreground: 106 35% 16%;
+  --sidebar: 40 33% 96%;
+  --sidebar-foreground: 20 14% 15%;
+  --sidebar-border: 40 20% 88%;
+  --sidebar-accent: 35 45% 88%;
+  --sidebar-accent-foreground: 106 25% 25%;
 
   --radius: 0.75rem; /* 12px */
 }
@@ -173,7 +173,7 @@
   @apply w-full text-sm text-left min-w-[540px];
 }
 .table-container th {
-  @apply bg-primary/12 text-primary font-semibold px-4 py-3 border-b border-border whitespace-nowrap;
+  @apply bg-muted/50 text-muted-foreground font-semibold px-4 py-3 border-b border-border whitespace-nowrap;
 }
 .table-container td {
   @apply px-4 py-3 border-b border-border/50 align-middle;

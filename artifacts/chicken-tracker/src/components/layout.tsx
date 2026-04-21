@@ -285,16 +285,16 @@ export function Layout({ children }: { children: ReactNode }) {
   const SidebarContent = () => (
     <div className="flex flex-col h-full">
       {/* Logo */}
-      <div className="h-16 flex items-center px-6 border-b border-sidebar-border gap-3 flex-shrink-0">
-        <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 shadow-sm ring-2 ring-primary/25">
+      <div className="h-16 flex items-center px-6 border-b border-border gap-3 flex-shrink-0">
+        <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 shadow-sm">
           <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-cover" />
         </div>
-        <span className="font-display font-bold text-base text-primary tracking-tight leading-tight">
+        <span className="font-display font-bold text-base text-foreground tracking-tight leading-tight">
           STEPHENS<br />POULTRY FARM
         </span>
         <button
           onClick={() => setDrawerOpen(false)}
-          className="lg:hidden ml-auto p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors"
+          className="lg:hidden ml-auto p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
@@ -413,24 +413,24 @@ export function Layout({ children }: { children: ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
 
         {/* Mobile top header bar */}
-        <header className="lg:hidden flex items-center gap-3 px-4 h-14 border-b border-sidebar-border bg-sidebar flex-shrink-0 z-20">
+        <header className="lg:hidden flex items-center gap-3 px-4 h-14 border-b border-border bg-sidebar/80 backdrop-blur-sm flex-shrink-0 z-20">
           <button
             onClick={() => setDrawerOpen(true)}
-            className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors"
+            className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
             <Menu className="w-5 h-5" />
           </button>
           <div className="flex items-center gap-2 flex-1 min-w-0">
-            <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 ring-2 ring-primary/25">
+            <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0">
               <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-cover" />
             </div>
-            <span className="font-display font-bold text-sm text-primary tracking-tight truncate">
+            <span className="font-display font-bold text-sm text-foreground tracking-tight truncate">
               STEPHENS POULTRY FARM
             </span>
           </div>
           <button
             onClick={() => setIsDark(d => !d)}
-            className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-sidebar-accent transition-colors flex-shrink-0"
+            className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex-shrink-0"
             title={isDark ? "Day view" : "Night view"}
           >
             {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-primary" />}
