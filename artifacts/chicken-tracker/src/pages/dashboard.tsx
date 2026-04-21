@@ -180,11 +180,15 @@ export default function Dashboard() {
 
   const _totalWeeks = data.flockAgeWeeks || 0;
   const totalDays   = Math.round(_totalWeeks * 7);
-  // Day 0 (placement) = Week 0, Day 1.
-  // From day 1 onward: week = floor((d-1)/7)+1, day = ((d-1)%7)+1  (always 1–7).
-  const ageWeeks = totalDays === 0 ? 0 : Math.floor((totalDays - 1) / 7) + 1;
-  const ageDays  = totalDays === 0 ? 1 : ((totalDays - 1) % 7) + 1;
-  const ageLabel = `Week ${ageWeeks}, Day ${ageDays}`;
+  // Age display: Day 0–6, then "1 week, 0 days", "1 week, 1 day", etc.
+  const ageWeeks = Math.floor(totalDays / 7);
+  const ageDays  = totalDays % 7;
+  const ageLabel = (() => {
+    const w = ageWeeks;
+    const d = ageDays;
+    if (w === 0) return `Day ${d}`;
+    return `${w} week${w !== 1 ? 's' : ''}, ${d} day${d !== 1 ? 's' : ''}`;
+  })();
 
   const financialData = [
     { name: 'Revenue', value: data.totalRevenue, fill: 'hsl(var(--primary))' },
@@ -721,7 +725,7 @@ export default function Dashboard() {
               <div className="flex items-center gap-2 mb-3">
                 <Wheat className={`w-5 h-5 ${phaseMeta.color}`} />
                 <span className={`font-semibold ${phaseMeta.color}`}>
-                  Today's Feed Requirement — Week {ageWeeks}, Day {ageDays}
+                  Today's Feed Requirement — {ageLabel}
                 </span>
                 <span className={`text-xs font-bold px-2 py-0.5 rounded-full ml-1 ${phaseMeta.bg} ${phaseMeta.color} border ${phaseMeta.border}`}>
                   {todayPhase}
