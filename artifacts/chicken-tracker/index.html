@@ -151,6 +151,15 @@
     <!-- ── / Splash screen ───────────────────────────────────────── -->
 
     <div id="root"></div>
+    <script>
+      (function() {
+        try {
+          if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch(e) {}
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

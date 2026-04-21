@@ -93,6 +93,45 @@
   --radius: 0.75rem; /* 12px */
 }
 
+/* ── Night / Dark Mode ── */
+.dark {
+  --background: 220 20% 9%;
+  --foreground: 40 25% 90%;
+
+  --card: 220 18% 13%;
+  --card-foreground: 40 25% 90%;
+  --card-border: 220 15% 22%;
+
+  --popover: 220 18% 13%;
+  --popover-foreground: 40 25% 90%;
+  --popover-border: 220 15% 22%;
+
+  --primary: 106 30% 52%;
+  --primary-foreground: 60 30% 96%;
+
+  --secondary: 220 15% 20%;
+  --secondary-foreground: 40 25% 90%;
+
+  --muted: 220 15% 18%;
+  --muted-foreground: 40 10% 58%;
+
+  --accent: 20 50% 55%;
+  --accent-foreground: 0 0% 100%;
+
+  --destructive: 0 65% 55%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 220 15% 24%;
+  --input: 220 15% 24%;
+  --ring: 106 30% 52%;
+
+  --sidebar: 220 22% 11%;
+  --sidebar-foreground: 40 25% 90%;
+  --sidebar-border: 220 15% 20%;
+  --sidebar-accent: 220 15% 20%;
+  --sidebar-accent-foreground: 106 30% 72%;
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -134,7 +173,7 @@
   @apply w-full text-sm text-left min-w-[540px];
 }
 .table-container th {
-  @apply bg-muted/50 text-muted-foreground font-semibold px-4 py-3 border-b border-border whitespace-nowrap;
+  @apply bg-primary/12 text-primary font-semibold px-4 py-3 border-b border-border whitespace-nowrap;
 }
 .table-container td {
   @apply px-4 py-3 border-b border-border/50 align-middle;
