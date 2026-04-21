@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { formatFlockAge } from "@/lib/utils";
 import { ProfitBreakdown } from "@/components/ProfitBreakdown";
 import {
   useGetDailyRecords,
@@ -269,7 +270,7 @@ export default function Report() {
       { "Metric": "Suggested Price per Tray (UGX)", "Value": fmt2(s.suggestedPricePerTray) },
       { "Metric": "Market Price per Tray (UGX)", "Value": fmt2(s.marketPricePerTray ?? 12000) },
       { "Metric": "Current Feed Phase", "Value": s.currentFeedPhase ?? "—" },
-      { "Metric": "Flock Age (weeks)", "Value": s.flockAgeWeeks?.toFixed(1) ?? "—" },
+      { "Metric": "Flock Age", "Value": s.flockAgeWeeks != null ? formatFlockAge(Math.round(s.flockAgeWeeks * 7)) : "—" },
       { "Metric": "Live Birds", "Value": fmt2(s.currentLiveBirds) },
       { "Metric": "Mortality Rate (%)", "Value": ((s.mortalityRate ?? 0) * 100).toFixed(2) },
     ] : [{ "Metric": "No data", "Value": "" }];

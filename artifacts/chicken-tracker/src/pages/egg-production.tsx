@@ -40,7 +40,7 @@ export default function EggProductionPage() {
   };
 
   const _cwDays = Math.round((summary?.flockAgeWeeks ?? 0) * 7);
-  const currentWeek = _cwDays === 0 ? 0 : Math.floor((_cwDays - 1) / 7) + 1;
+  const currentWeek = Math.floor(_cwDays / 7);
 
   // Effective birds for computing actual lay rate on pre-18 weeks
   const effectiveBirds = (activeFlock?.numberOfBirds ?? 0) * 0.995;

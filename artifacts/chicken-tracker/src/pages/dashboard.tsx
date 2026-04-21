@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { formatFlockAge, getFlockWeeks } from "@/lib/utils";
 import { 
   useGetSummary, 
   useGetVaccinationSchedule,
@@ -180,15 +181,9 @@ export default function Dashboard() {
 
   const _totalWeeks = data.flockAgeWeeks || 0;
   const totalDays   = Math.round(_totalWeeks * 7);
-  // Age display: Day 0–6, then "1 week, 0 days", "1 week, 1 day", etc.
-  const ageWeeks = Math.floor(totalDays / 7);
-  const ageDays  = totalDays % 7;
-  const ageLabel = (() => {
-    const w = ageWeeks;
-    const d = ageDays;
-    if (w === 0) return `Day ${d}`;
-    return `${w} week${w !== 1 ? 's' : ''}, ${d} day${d !== 1 ? 's' : ''}`;
-  })();
+  const ageWeeks    = getFlockWeeks(totalDays);
+  const ageDays     = totalDays % 7;
+  const ageLabel    = formatFlockAge(totalDays);
 
   const financialData = [
     { name: 'Revenue', value: data.totalRevenue, fill: 'hsl(var(--primary))' },

@@ -233,7 +233,7 @@ export default function BroilerDashboard() {
     "Feed (kg)": r.feedKg,
   }));
 
-  const currentWeek = Math.ceil(data.flockAgeDays / 7);
+  const currentWeek = Math.floor(data.flockAgeDays / 7);
 
   return (
     <div>
