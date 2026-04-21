@@ -84,52 +84,52 @@
   --input: 40 20% 88%;
   --ring: 106 25% 38%;
 
-  --sidebar: 40 33% 96%;
+  --sidebar: 106 28% 91%;
   --sidebar-foreground: 20 14% 15%;
-  --sidebar-border: 40 20% 88%;
-  --sidebar-accent: 35 45% 88%;
-  --sidebar-accent-foreground: 106 25% 25%;
+  --sidebar-border: 106 22% 82%;
+  --sidebar-accent: 106 22% 84%;
+  --sidebar-accent-foreground: 106 30% 22%;
 
   --radius: 0.75rem; /* 12px */
 }
 
-/* ── Night / Dark Mode ── */
+/* ── Night / Dark Mode — Deep Forest Green ── */
 .dark {
-  --background: 220 20% 9%;
-  --foreground: 40 25% 90%;
+  --background: 150 18% 7%;        /* Near-black forest green */
+  --foreground: 60 20% 92%;        /* Warm cream */
 
-  --card: 220 18% 13%;
-  --card-foreground: 40 25% 90%;
-  --card-border: 220 15% 22%;
+  --card: 150 16% 11%;             /* Dark moss */
+  --card-foreground: 60 20% 92%;
+  --card-border: 150 14% 18%;
 
-  --popover: 220 18% 13%;
-  --popover-foreground: 40 25% 90%;
-  --popover-border: 220 15% 22%;
+  --popover: 150 16% 11%;
+  --popover-foreground: 60 20% 92%;
+  --popover-border: 150 14% 18%;
 
-  --primary: 106 30% 52%;
-  --primary-foreground: 60 30% 96%;
+  --primary: 106 40% 56%;          /* Bright lime-green for contrast */
+  --primary-foreground: 150 25% 8%;
 
-  --secondary: 220 15% 20%;
-  --secondary-foreground: 40 25% 90%;
+  --secondary: 150 14% 17%;
+  --secondary-foreground: 60 20% 85%;
 
-  --muted: 220 15% 18%;
-  --muted-foreground: 40 10% 58%;
+  --muted: 150 14% 15%;
+  --muted-foreground: 106 10% 58%;
 
-  --accent: 20 50% 55%;
-  --accent-foreground: 0 0% 100%;
+  --accent: 35 70% 58%;            /* Warm golden amber accent */
+  --accent-foreground: 150 25% 8%;
 
-  --destructive: 0 65% 55%;
+  --destructive: 0 65% 58%;
   --destructive-foreground: 0 0% 100%;
 
-  --border: 220 15% 24%;
-  --input: 220 15% 24%;
-  --ring: 106 30% 52%;
+  --border: 150 14% 20%;
+  --input: 150 14% 20%;
+  --ring: 106 40% 56%;
 
-  --sidebar: 220 22% 11%;
-  --sidebar-foreground: 40 25% 90%;
-  --sidebar-border: 220 15% 20%;
-  --sidebar-accent: 220 15% 20%;
-  --sidebar-accent-foreground: 106 30% 72%;
+  --sidebar: 150 22% 9%;           /* Deep forest sidebar */
+  --sidebar-foreground: 60 20% 88%;
+  --sidebar-border: 150 14% 16%;
+  --sidebar-accent: 150 16% 15%;
+  --sidebar-accent-foreground: 106 40% 72%;
 }
 
 @layer base {
