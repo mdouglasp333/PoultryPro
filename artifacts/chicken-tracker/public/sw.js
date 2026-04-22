@@ -1,18 +1,19 @@
 /* ─────────────────────────────────────────────────────────────
    Stephens Poultry Farm — Service Worker
    Strategy:
-     • App shell (JS/CSS/HTML/images): stale-while-revalidate
+     • App shell (JS/CSS/HTML/images): network-first, cache fallback
+       (ensures fresh bundles are always used after a deployment)
      • API GET requests: network-first, cache fallback (read offline)
      • API mutations (POST/PUT/DELETE): never intercepted here —
        the React app queues them in IndexedDB and replays on reconnect
    ───────────────────────────────────────────────────────────── */
 
-const CACHE = 'spf-v7';
+const CACHE = 'spf-v9';
 
 /* ── Install: skip waiting so new SW activates immediately ── */
 self.addEventListener('install', () => self.skipWaiting());
 
-/* ── Activate: remove stale caches, claim all clients ── */
+/* ── Activate: remove ALL stale caches, claim all clients ── */
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
@@ -32,6 +33,22 @@ self.addEventListener('fetch', (e) => {
 
   /* Skip chrome-extension, devtools, etc. */
   if (!url.protocol.startsWith('http')) return;
+
+  /* Hashed JS/CSS bundles (immutable): cache-first once fetched */
+  const isHashedAsset = /\.(js|css)$/.test(url.pathname) &&
+    /[a-f0-9]{8}/.test(url.pathname);
+  if (isHashedAsset) {
+    e.respondWith(
+      caches.open(CACHE).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const res = await fetch(request);
+        if (res.ok) cache.put(request, res.clone());
+        return res;
+      })
+    );
+    return;
+  }
 
   /* API GETs → network-first, cache fallback */
   if (url.pathname.includes('/api/')) {
@@ -54,17 +71,20 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  /* App shell → stale-while-revalidate */
+  /* HTML / navigation → network-first so deployments are always fresh */
   e.respondWith(
-    caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(request);
-      const fetchPromise = fetch(request).then((res) => {
-        if (res.ok || res.type === 'opaque') {
-          cache.put(request, res.clone());
+    fetch(request)
+      .then((res) => {
+        if (res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE).then(c => c.put(request, clone));
         }
         return res;
-      }).catch(() => cached ?? Response.error());
-      return cached ?? fetchPromise;
-    })
+      })
+      .catch(() =>
+        caches.match(request).then(cached =>
+          cached ?? caches.match('/') .then(root => root ?? Response.error())
+        )
+      )
   );
 });
