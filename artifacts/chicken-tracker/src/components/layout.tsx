@@ -244,7 +244,9 @@ export function Layout({ children }: { children: ReactNode }) {
         item.href !== "/settings" &&
         item.href !== "/expenses" &&
         item.href !== "/production" &&
-        item.href !== "/feed"
+        item.href !== "/feed" &&
+        item.href !== "/egg-sales" &&
+        item.href !== "/bird-sales"
       )
     : activeBaseItems;
 

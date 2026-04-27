@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Redirect } from "wouter";
 import { Layout } from "@/components/layout";
 import {
   useGetBirdSales,
@@ -982,6 +983,8 @@ export default function BirdSalesPage() {
   const [filterStatus, setFilterStatus] = useState<"all" | "paid" | "partial" | "credit" | "overpaid">("all");
 
   const isUser = user?.role === "user";
+  if (isUser) return <Redirect to="/" />;
+
   const canDelete = user?.role === "admin" || user?.role === "manager" || user?.role === "superadmin";
   const canManage = !isUser;
 
