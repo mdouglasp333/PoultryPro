@@ -56,7 +56,8 @@ function layerFeedPerBird(ageWeeks: number): number {
   return 0.125;
 }
 
-function layerFeedPhase(ageWeeks: number): string {
+// ── Koudijs 8-phase system ────────────────────────────────────────────────────
+function koudijsFeedPhase(ageWeeks: number): string {
   if (ageWeeks < 1)  return "Pre Starter";
   if (ageWeeks < 6)  return "Starter";
   if (ageWeeks < 10) return "Grower";
@@ -67,16 +68,41 @@ function layerFeedPhase(ageWeeks: number): string {
   return "Layer 2";
 }
 
-const LAYER_PHASE_META: Record<string, { color: string; bg: string; border: string }> = {
-  "Pre Starter": { color: "text-slate-700",  bg: "bg-slate-100",   border: "border-slate-200" },
-  "Starter":     { color: "text-amber-700",  bg: "bg-amber-50",    border: "border-amber-200" },
-  "Grower":      { color: "text-green-700",  bg: "bg-green-50",    border: "border-green-200" },
-  "Developer":   { color: "text-blue-700",   bg: "bg-blue-50",     border: "border-blue-200"  },
-  "Pre Layer":   { color: "text-purple-700", bg: "bg-purple-50",   border: "border-purple-200"},
-  "Pre Peak":    { color: "text-pink-700",   bg: "bg-pink-50",     border: "border-pink-200"  },
-  "Layer 1":     { color: "text-emerald-700",bg: "bg-emerald-50",  border: "border-emerald-200"},
-  "Layer 2":     { color: "text-teal-700",   bg: "bg-teal-50",     border: "border-teal-200"  },
+// ── Hendrix 5-phase system ────────────────────────────────────────────────────
+function hendrixFeedPhase(ageWeeks: number): string {
+  if (ageWeeks < 7)  return "Chick";
+  if (ageWeeks < 16) return "Grower";
+  if (ageWeeks < 19) return "Pre-lay";
+  if (ageWeeks < 39) return "Layer 1";
+  return "Layer 2";
+}
+
+// Keep layerFeedPhase as the legacy alias (used elsewhere in file)
+const layerFeedPhase = koudijsFeedPhase;
+
+type PhaseMeta = { color: string; bg: string; border: string; feedType: string };
+
+const KOUDIJS_PHASE_META: Record<string, PhaseMeta> = {
+  "Pre Starter": { color: "text-slate-700",  bg: "bg-slate-100",  border: "border-slate-200",  feedType: "Pre-Starter Mash"  },
+  "Starter":     { color: "text-amber-700",  bg: "bg-amber-50",   border: "border-amber-200",  feedType: "Starter Mash"      },
+  "Grower":      { color: "text-green-700",  bg: "bg-green-50",   border: "border-green-200",  feedType: "Grower Mash"       },
+  "Developer":   { color: "text-blue-700",   bg: "bg-blue-50",    border: "border-blue-200",   feedType: "Developer Mash"    },
+  "Pre Layer":   { color: "text-purple-700", bg: "bg-purple-50",  border: "border-purple-200", feedType: "Pre-Layer Ration"  },
+  "Pre Peak":    { color: "text-pink-700",   bg: "bg-pink-50",    border: "border-pink-200",   feedType: "Pre-Peak Ration"   },
+  "Layer 1":     { color: "text-emerald-700",bg: "bg-emerald-50", border: "border-emerald-200",feedType: "Layer Mash 1"      },
+  "Layer 2":     { color: "text-teal-700",   bg: "bg-teal-50",    border: "border-teal-200",   feedType: "Layer Mash 2"      },
 };
+
+const HENDRIX_PHASE_META: Record<string, PhaseMeta> = {
+  "Chick":   { color: "text-amber-700",  bg: "bg-amber-50",   border: "border-amber-200",  feedType: "Chick Mash"       },
+  "Grower":  { color: "text-green-700",  bg: "bg-green-50",   border: "border-green-200",  feedType: "Grower Mash"      },
+  "Pre-lay": { color: "text-purple-700", bg: "bg-purple-50",  border: "border-purple-200", feedType: "Pre-Layer Ration" },
+  "Layer 1": { color: "text-emerald-700",bg: "bg-emerald-50", border: "border-emerald-200",feedType: "Layer Ration 1"   },
+  "Layer 2": { color: "text-teal-700",   bg: "bg-teal-50",    border: "border-teal-200",   feedType: "Layer Ration 2"   },
+};
+
+// Merged for fallback lookups
+const LAYER_PHASE_META: Record<string, PhaseMeta> = { ...KOUDIJS_PHASE_META, ...HENDRIX_PHASE_META };
 
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetSummary();
@@ -679,24 +705,33 @@ export default function Dashboard() {
       {activeTab === "feed" && (() => {
         const birds = data.currentLiveBirds || 0;
         const todayWeeks = _totalWeeks;
-        const todayPhase = data.currentFeedPhase || layerFeedPhase(todayWeeks);
+
+        // ── Pick phase system based on active formula preset ──────────────────
+        const preset = activeFlock?.feedFormulaPreset ?? "klc5";
+        const isHendrix = preset.startsWith("hendrix");
+        const phaseFunc = isHendrix ? hendrixFeedPhase : koudijsFeedPhase;
+        const phaseMeta_ = isHendrix ? HENDRIX_PHASE_META : KOUDIJS_PHASE_META;
+
+        const todayPhase = data.currentFeedPhase || phaseFunc(todayWeeks);
         const todayGPerBird = layerFeedPerBird(todayWeeks) * 1000;
         const todayKg = data.dailyFeedRequirementKg || 0;
-        const phaseMeta = LAYER_PHASE_META[todayPhase] ?? LAYER_PHASE_META["Starter"];
+        const phaseMeta = phaseMeta_[todayPhase] ?? Object.values(phaseMeta_)[1];
 
         const upcoming = Array.from({ length: 7 }, (_, i) => {
           const dayN = totalDays + i;
           const weeksN = dayN / 7;
-          const phase = layerFeedPhase(weeksN);
+          const phase = phaseFunc(weeksN);
           const gPerBird = layerFeedPerBird(weeksN) * 1000;
           const totalKg = layerFeedPerBird(weeksN) * birds;
           const dateObj = new Date();
           dateObj.setDate(dateObj.getDate() + i);
           const dateStr = format(dateObj, "d MMM");
-          return { dayN, weeksN, phase, gPerBird, totalKg, dateStr };
+          const feedType = (phaseMeta_[phase] ?? Object.values(phaseMeta_)[1]).feedType;
+          return { dayN, weeksN, phase, gPerBird, totalKg, dateStr, feedType };
         });
 
-        const phases = [
+        // Phase progress list — matches the active formula's phases
+        const koudijsPhases = [
           { label: "Pre Starter", startW: 0,  endW: 1  },
           { label: "Starter",     startW: 1,  endW: 6  },
           { label: "Grower",      startW: 6,  endW: 10 },
@@ -705,11 +740,19 @@ export default function Dashboard() {
           { label: "Pre Peak",    startW: 19, endW: 28 },
           { label: "Layer 1",     startW: 28, endW: 45 },
           { label: "Layer 2",     startW: 45, endW: 80 },
-        ].map(ph => {
+        ];
+        const hendrixPhases = [
+          { label: "Chick",    startW: 0,  endW: 7  },
+          { label: "Grower",   startW: 7,  endW: 16 },
+          { label: "Pre-lay",  startW: 16, endW: 19 },
+          { label: "Layer 1",  startW: 19, endW: 39 },
+          { label: "Layer 2",  startW: 39, endW: 80 },
+        ];
+        const phases = (isHendrix ? hendrixPhases : koudijsPhases).map(ph => {
           const isDone    = todayWeeks >= ph.endW;
           const isActive  = todayWeeks >= ph.startW && todayWeeks < ph.endW;
           const weeksLeft = Math.max(0, ph.endW - Math.max(todayWeeks, ph.startW));
-          const meta = LAYER_PHASE_META[ph.label] ?? LAYER_PHASE_META["Starter"];
+          const meta = phaseMeta_[ph.label] ?? Object.values(phaseMeta_)[0];
           return { ...ph, isDone, isActive, weeksLeft, meta };
         });
 
@@ -717,13 +760,16 @@ export default function Dashboard() {
           <div className="space-y-6">
             {/* Today's feed card */}
             <div className={`${phaseMeta.bg} border ${phaseMeta.border} rounded-2xl p-5`}>
-              <div className="flex items-center gap-2 mb-3">
+              <div className="flex items-center gap-2 mb-3 flex-wrap">
                 <Wheat className={`w-5 h-5 ${phaseMeta.color}`} />
                 <span className={`font-semibold ${phaseMeta.color}`}>
                   Today's Feed Requirement — {ageLabel}
                 </span>
-                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ml-1 ${phaseMeta.bg} ${phaseMeta.color} border ${phaseMeta.border}`}>
+                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${phaseMeta.bg} ${phaseMeta.color} border ${phaseMeta.border}`}>
                   {todayPhase}
+                </span>
+                <span className={`text-xs font-medium px-2 py-0.5 rounded-full bg-white/60 ${phaseMeta.color} border ${phaseMeta.border}`}>
+                  {phaseMeta.feedType}
                 </span>
               </div>
               <div className="grid grid-cols-3 gap-4">
@@ -755,14 +801,14 @@ export default function Dashboard() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-muted/40">
-                      {["Date", "Day", "Phase", "g/bird", "Total (kg)", "Bags (50kg)"].map(h => (
-                        <th key={h} className={`px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide ${h === "Date" || h === "Phase" ? "text-left" : "text-right"}`}>{h}</th>
+                      {["Date", "Day", "Phase", "Feed Type", "g/bird", "Total (kg)", "Bags (50kg)"].map(h => (
+                        <th key={h} className={`px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide ${h === "Date" || h === "Phase" || h === "Feed Type" ? "text-left" : "text-right"}`}>{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/50">
                     {upcoming.map((row, i) => {
-                      const m = LAYER_PHASE_META[row.phase] ?? LAYER_PHASE_META["Starter"];
+                      const m = phaseMeta_[row.phase] ?? Object.values(phaseMeta_)[1];
                       return (
                         <tr key={row.dayN} className={i === 0 ? `${m.bg}` : "hover:bg-muted/20 transition-colors"}>
                           <td className="px-4 py-3 font-medium text-foreground">
@@ -771,6 +817,9 @@ export default function Dashboard() {
                           <td className="px-4 py-3 text-right text-muted-foreground">{row.dayN}</td>
                           <td className="px-4 py-3 text-left">
                             <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${m.bg} ${m.color} border ${m.border}`}>{row.phase}</span>
+                          </td>
+                          <td className="px-4 py-3 text-left">
+                            <span className="text-xs text-muted-foreground font-medium">{row.feedType}</span>
                           </td>
                           <td className="px-4 py-3 text-right font-medium">{row.gPerBird.toFixed(0)} g</td>
                           <td className="px-4 py-3 text-right font-semibold">{row.totalKg.toFixed(1)} kg</td>

@@ -10,14 +10,28 @@ const router: IRouter = Router();
 export const summaryCache = new TtlCache<unknown>(30_000);
 
 function getFeedPhase(ageWeeks: number): string {
-  if (ageWeeks < 1)  return "Pre Starter"; // day 0–7
-  if (ageWeeks < 6)  return "Starter";     // day 8–41
-  if (ageWeeks < 10) return "Grower";      // day 42–69
-  if (ageWeeks < 17) return "Developer";   // day 70–118
-  if (ageWeeks < 19) return "Pre Layer";   // day 119–132
-  if (ageWeeks < 28) return "Pre Peak";    // day 133–195
-  if (ageWeeks < 45) return "Layer 1";     // day 196–314
-  return "Layer 2";                        // day 315+
+  if (ageWeeks < 1)  return "Pre Starter";
+  if (ageWeeks < 6)  return "Starter";
+  if (ageWeeks < 10) return "Grower";
+  if (ageWeeks < 17) return "Developer";
+  if (ageWeeks < 19) return "Pre Layer";
+  if (ageWeeks < 28) return "Pre Peak";
+  if (ageWeeks < 45) return "Layer 1";
+  return "Layer 2";
+}
+
+/** Hendrix 5-phase naming (Chick / Grower / Pre-lay / Layer 1 / Layer 2) */
+function getHendrixPhase(ageWeeks: number): string {
+  if (ageWeeks < 7)  return "Chick";
+  if (ageWeeks < 16) return "Grower";
+  if (ageWeeks < 19) return "Pre-lay";
+  if (ageWeeks < 39) return "Layer 1";
+  return "Layer 2";
+}
+
+function getPhaseForPreset(ageWeeks: number, preset: string | null | undefined): string {
+  if (preset?.startsWith("hendrix")) return getHendrixPhase(ageWeeks);
+  return getFeedPhase(ageWeeks);
 }
 
 function getFeedPerBirdKg(ageWeeks: number): number {
@@ -132,7 +146,7 @@ router.get("/summary", async (req, res): Promise<void> => {
 
     const feedPerBird = getFeedPerBirdKg(flockAgeWeeks);
     dailyFeedRequirementKg = feedPerBird * currentLiveBirds;
-    currentFeedPhase = getFeedPhase(flockAgeWeeks);
+    currentFeedPhase = getPhaseForPreset(flockAgeWeeks, flock.feedFormulaPreset);
 
     const currentWeek = Math.ceil(flockAgeWeeks);
     const pct = getProductionPct(currentWeek) / 100;
@@ -159,11 +173,20 @@ router.get("/summary", async (req, res): Promise<void> => {
     }
   }
 
-  const phaseKeyMap: Record<string, string> = {
-    "prestarter": "preStarter", "starter": "starter", "grower": "grower",
-    "developer": "developer", "prelayer": "preLayer", "prepeak": "prePeak",
-    "layer1": "layer1", "layer2": "layer2",
-  };
+  // Phase name → formula column key, chosen by active preset
+  const isHendrixPreset = flock?.feedFormulaPreset?.startsWith("hendrix") ?? false;
+  const phaseKeyMap: Record<string, string> = isHendrixPreset
+    ? {
+        // Hendrix 5-phase names → formula column keys
+        "chick": "starter", "grower": "developer", "prelay": "preLayer",
+        "layer1": "layer1", "layer2": "layer2",
+      }
+    : {
+        // Koudijs 8-phase names → formula column keys
+        "prestarter": "preStarter", "starter": "starter", "grower": "grower",
+        "developer": "developer", "prelayer": "preLayer", "prepeak": "prePeak",
+        "layer1": "layer1", "layer2": "layer2",
+      };
 
   let totalFeedCost = 0;
   for (const record of dailyRows) {
@@ -174,8 +197,8 @@ router.get("/summary", async (req, res): Promise<void> => {
       const recordDate = new Date(record.date);
       const startDate = new Date(flock.startDate);
       const dayOffset = Math.max(0, Math.floor((recordDate.getTime() - startDate.getTime()) / 86400000));
-      const phase = getFeedPhase(dayOffset / 7);
-      const normalizedPhase = phaseKeyMap[phase.toLowerCase().replace(/\s/g, "")] ?? "starter";
+      const phase = getPhaseForPreset(dayOffset / 7, flock.feedFormulaPreset);
+      const normalizedPhase = phaseKeyMap[phase.toLowerCase().replace(/[- ]/g, "")] ?? "starter";
       const mixSize = phaseMixSizes[normalizedPhase] ?? 0;
       const mixCost = phaseMixCosts[normalizedPhase] ?? 0;
       const costPerKg = mixSize > 0 ? mixCost / mixSize : 0;
