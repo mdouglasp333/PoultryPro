@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc, count } from "drizzle-orm";
-import { db, birdSalesTable } from "@workspace/db";
+import { db, birdSalesTable, customerCreditsTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -113,9 +113,16 @@ router.patch("/bird-sales/:id/payment", async (req, res): Promise<void> => {
 });
 
 // ── DELETE /bird-sales/:id ────────────────────────────────────────────────────
+// Deleting a receipt:
+//  • Birds from the sale are automatically restored to the live bird count
+//    (the summary subtracts total bird_sales; removing this record reduces that
+//    subtraction, so the birds reappear in the current flock count).
+//  • If the customer had already paid any amount, that money is stored as a
+//    standalone credit on the customer account so it is not lost.
 router.delete("/bird-sales/:id", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+  const farmId = req.user?.farmId;
 
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -126,7 +133,18 @@ router.delete("/bird-sales/:id", async (req, res): Promise<void> => {
     .returning();
 
   if (!deleted) { res.status(404).json({ error: "Sale not found" }); return; }
-  res.json({ ok: true });
+
+  // If the customer had paid any amount, save it as a credit so it is not lost
+  if (deleted.customerId && farmId && (deleted.amountPaidUgx ?? 0) > 0) {
+    await db.insert(customerCreditsTable).values({
+      customerId: deleted.customerId,
+      farmId,
+      amountUgx: deleted.amountPaidUgx,
+      note: `Credit from deleted bird sale receipt ${deleted.receiptNumber}`,
+    });
+  }
+
+  res.json({ ok: true, creditCreated: !!(deleted.customerId && (deleted.amountPaidUgx ?? 0) > 0) });
 });
 
 export default router;

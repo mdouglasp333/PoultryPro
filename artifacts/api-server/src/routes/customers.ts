@@ -42,10 +42,12 @@ router.get("/customers/:id/balance", async (req, res): Promise<void> => {
 
   const balanceResult = await db.execute<{ credit: number; outstanding: number }>(sql`
     SELECT
-      COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0) AS credit,
+      COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${customerId}), 0)
+        AS credit,
       COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding
     FROM (
-      SELECT amount_paid_ugx, total_ugx FROM egg_sales WHERE customer_id = ${customerId}
+      SELECT amount_paid_ugx, total_ugx FROM egg_sales  WHERE customer_id = ${customerId}
       UNION ALL
       SELECT amount_paid_ugx, total_ugx FROM bird_sales WHERE customer_id = ${customerId}
     ) sales
@@ -70,9 +72,13 @@ router.get("/customers/balances", async (req, res): Promise<void> => {
     SELECT
       c.id           AS customer_id,
       c.name,
-      COALESCE(SUM(CASE WHEN s.amount_paid_ugx > s.total_ugx THEN s.amount_paid_ugx - s.total_ugx ELSE 0 END), 0) AS credit,
+      COALESCE(SUM(CASE WHEN s.amount_paid_ugx > s.total_ugx THEN s.amount_paid_ugx - s.total_ugx ELSE 0 END), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id), 0)
+        AS credit,
       COALESCE(SUM(CASE WHEN s.total_ugx > s.amount_paid_ugx THEN s.total_ugx - s.amount_paid_ugx ELSE 0 END), 0) AS outstanding,
-      COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0) AS net_balance
+      COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id), 0)
+        AS net_balance
     FROM customers c
     JOIN (
       SELECT customer_id, amount_paid_ugx, total_ugx FROM egg_sales  WHERE customer_id IS NOT NULL
@@ -81,7 +87,10 @@ router.get("/customers/balances", async (req, res): Promise<void> => {
     ) s ON s.customer_id = c.id
     WHERE c.farm_id = ${farmId}
     GROUP BY c.id, c.name
-    HAVING COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0) != 0
+    HAVING (
+      COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id), 0)
+    ) != 0
     ORDER BY net_balance DESC
   `);
 

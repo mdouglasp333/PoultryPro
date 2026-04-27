@@ -12,3 +12,4 @@ export * from "./inventory";
 export * from "./egg-sales";
 export * from "./bird-sales";
 export * from "./customers";
+export * from "./customer-credits";

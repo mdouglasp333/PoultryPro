@@ -117,8 +117,8 @@ router.get("/summary", async (req, res): Promise<void> => {
       ? db.select({ date: eggSalesTable.date, totalUgx: eggSalesTable.totalUgx, amountPaidUgx: eggSalesTable.amountPaidUgx }).from(eggSalesTable).where(eq(eggSalesTable.flockId, flockId))
       : db.select({ date: eggSalesTable.date, totalUgx: eggSalesTable.totalUgx, amountPaidUgx: eggSalesTable.amountPaidUgx }).from(eggSalesTable),
     flockId
-      ? db.select({ date: birdSalesTable.date, totalUgx: birdSalesTable.totalUgx, amountPaidUgx: birdSalesTable.amountPaidUgx }).from(birdSalesTable).where(eq(birdSalesTable.flockId, flockId))
-      : db.select({ date: birdSalesTable.date, totalUgx: birdSalesTable.totalUgx, amountPaidUgx: birdSalesTable.amountPaidUgx }).from(birdSalesTable),
+      ? db.select({ date: birdSalesTable.date, totalUgx: birdSalesTable.totalUgx, amountPaidUgx: birdSalesTable.amountPaidUgx, birdsSold: birdSalesTable.birdsSold }).from(birdSalesTable).where(eq(birdSalesTable.flockId, flockId))
+      : db.select({ date: birdSalesTable.date, totalUgx: birdSalesTable.totalUgx, amountPaidUgx: birdSalesTable.amountPaidUgx, birdsSold: birdSalesTable.birdsSold }).from(birdSalesTable),
   ]);
 
   const flock = flockRows[0];
@@ -143,7 +143,8 @@ router.get("/summary", async (req, res): Promise<void> => {
     flockAgeWeeks = daysPassed / 7;
 
     const totalDead = dailyRows.reduce((sum, r) => sum + (r.deadBirdsToday ?? 0), 0);
-    currentLiveBirds = flock.numberOfBirds - totalDead;
+    const totalSold = birdSalesRows.reduce((sum, r) => sum + (r.birdsSold ?? 0), 0);
+    currentLiveBirds = flock.numberOfBirds - totalDead - totalSold;
     mortalityRate = flock.numberOfBirds > 0 ? totalDead / flock.numberOfBirds : 0;
 
     const feedPerBird = getFeedPerBirdKg(flockAgeWeeks);
