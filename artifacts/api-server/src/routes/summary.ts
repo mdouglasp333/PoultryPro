@@ -10,23 +10,25 @@ const router: IRouter = Router();
 export const summaryCache = new TtlCache<unknown>(30_000);
 
 function getFeedPhase(ageWeeks: number): string {
-  if (ageWeeks < 1)  return "Pre Starter";
-  if (ageWeeks < 6)  return "Starter";
-  if (ageWeeks < 10) return "Grower";
-  if (ageWeeks < 17) return "Developer";
-  if (ageWeeks < 19) return "Pre Layer";
-  if (ageWeeks < 28) return "Pre Peak";
-  if (ageWeeks < 45) return "Layer 1";
-  return "Layer 2";
+  // Boundaries match the formula's startWeek values so phase changes
+  // align with the completed-weeks number shown in the age display.
+  if (ageWeeks <  2) return "Pre Starter"; // display weeks 0–1
+  if (ageWeeks <  7) return "Starter";     // display weeks 2–6
+  if (ageWeeks < 11) return "Grower";      // display weeks 7–10
+  if (ageWeeks < 18) return "Developer";   // display weeks 11–17
+  if (ageWeeks < 20) return "Pre Layer";   // display weeks 18–19
+  if (ageWeeks < 29) return "Pre Peak";    // display weeks 20–28
+  if (ageWeeks < 46) return "Layer 1";     // display weeks 29–45
+  return "Layer 2";                        // display weeks 46+
 }
 
 /** Hendrix 5-phase naming (Chick / Grower / Pre-lay / Layer 1 / Layer 2) */
 function getHendrixPhase(ageWeeks: number): string {
-  if (ageWeeks < 7)  return "Chick";
-  if (ageWeeks < 16) return "Grower";
-  if (ageWeeks < 19) return "Pre-lay";
-  if (ageWeeks < 39) return "Layer 1";
-  return "Layer 2";
+  if (ageWeeks <  8) return "Chick";    // display weeks 0–7
+  if (ageWeeks < 17) return "Grower";   // display weeks 8–16
+  if (ageWeeks < 20) return "Pre-lay";  // display weeks 17–19
+  if (ageWeeks < 40) return "Layer 1";  // display weeks 20–39
+  return "Layer 2";                     // display weeks 40+
 }
 
 function getPhaseForPreset(ageWeeks: number, preset: string | null | undefined): string {

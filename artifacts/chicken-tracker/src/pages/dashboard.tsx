@@ -57,24 +57,26 @@ function layerFeedPerBird(ageWeeks: number): number {
 }
 
 // ── Koudijs 8-phase system ────────────────────────────────────────────────────
+// Boundaries match formula startWeek values → phase transitions align with
+// the age display (e.g. Pre Peak shows only after display reads "20 weeks").
 function koudijsFeedPhase(ageWeeks: number): string {
-  if (ageWeeks < 1)  return "Pre Starter";
-  if (ageWeeks < 6)  return "Starter";
-  if (ageWeeks < 10) return "Grower";
-  if (ageWeeks < 17) return "Developer";
-  if (ageWeeks < 19) return "Pre Layer";
-  if (ageWeeks < 28) return "Pre Peak";
-  if (ageWeeks < 45) return "Layer 1";
-  return "Layer 2";
+  if (ageWeeks <  2) return "Pre Starter"; // display weeks 0–1
+  if (ageWeeks <  7) return "Starter";     // display weeks 2–6
+  if (ageWeeks < 11) return "Grower";      // display weeks 7–10
+  if (ageWeeks < 18) return "Developer";   // display weeks 11–17
+  if (ageWeeks < 20) return "Pre Layer";   // display weeks 18–19
+  if (ageWeeks < 29) return "Pre Peak";    // display weeks 20–28
+  if (ageWeeks < 46) return "Layer 1";     // display weeks 29–45
+  return "Layer 2";                        // display weeks 46+
 }
 
 // ── Hendrix 5-phase system ────────────────────────────────────────────────────
 function hendrixFeedPhase(ageWeeks: number): string {
-  if (ageWeeks < 7)  return "Chick";
-  if (ageWeeks < 16) return "Grower";
-  if (ageWeeks < 19) return "Pre-lay";
-  if (ageWeeks < 39) return "Layer 1";
-  return "Layer 2";
+  if (ageWeeks <  8) return "Chick";    // display weeks 0–7
+  if (ageWeeks < 17) return "Grower";   // display weeks 8–16
+  if (ageWeeks < 20) return "Pre-lay";  // display weeks 17–19
+  if (ageWeeks < 40) return "Layer 1";  // display weeks 20–39
+  return "Layer 2";                     // display weeks 40+
 }
 
 // Keep layerFeedPhase as the legacy alias (used elsewhere in file)
@@ -730,23 +732,23 @@ export default function Dashboard() {
           return { dayN, weeksN, phase, gPerBird, totalKg, dateStr, feedType };
         });
 
-        // Phase progress list — matches the active formula's phases
+        // Phase progress list — boundaries match formula startWeek/endWeek values
         const koudijsPhases = [
-          { label: "Pre Starter", startW: 0,  endW: 1  },
-          { label: "Starter",     startW: 1,  endW: 6  },
-          { label: "Grower",      startW: 6,  endW: 10 },
-          { label: "Developer",   startW: 10, endW: 17 },
-          { label: "Pre Layer",   startW: 17, endW: 19 },
-          { label: "Pre Peak",    startW: 19, endW: 28 },
-          { label: "Layer 1",     startW: 28, endW: 45 },
-          { label: "Layer 2",     startW: 45, endW: 80 },
+          { label: "Pre Starter", startW: 0,  endW: 2  },
+          { label: "Starter",     startW: 2,  endW: 7  },
+          { label: "Grower",      startW: 7,  endW: 11 },
+          { label: "Developer",   startW: 11, endW: 18 },
+          { label: "Pre Layer",   startW: 18, endW: 20 },
+          { label: "Pre Peak",    startW: 20, endW: 29 },
+          { label: "Layer 1",     startW: 29, endW: 46 },
+          { label: "Layer 2",     startW: 46, endW: 80 },
         ];
         const hendrixPhases = [
-          { label: "Chick",    startW: 0,  endW: 7  },
-          { label: "Grower",   startW: 7,  endW: 16 },
-          { label: "Pre-lay",  startW: 16, endW: 19 },
-          { label: "Layer 1",  startW: 19, endW: 39 },
-          { label: "Layer 2",  startW: 39, endW: 80 },
+          { label: "Chick",    startW: 0,  endW: 8  },
+          { label: "Grower",   startW: 8,  endW: 17 },
+          { label: "Pre-lay",  startW: 17, endW: 20 },
+          { label: "Layer 1",  startW: 20, endW: 40 },
+          { label: "Layer 2",  startW: 40, endW: 80 },
         ];
         const phases = (isHendrix ? hendrixPhases : koudijsPhases).map(ph => {
           const isDone    = todayWeeks >= ph.endW;
