@@ -84,10 +84,10 @@
   --input: 40 20% 88%;
   --ring: 106 25% 38%;
 
-  --sidebar: 106 38% 34%;
+  --sidebar: 142 72% 22%;
   --sidebar-foreground: 0 0% 97%;
-  --sidebar-border: 106 33% 25%;
-  --sidebar-accent: 106 36% 42%;
+  --sidebar-border: 142 72% 16%;
+  --sidebar-accent: 142 62% 30%;
   --sidebar-accent-foreground: 0 0% 98%;
 
   --radius: 0.75rem; /* 12px */
