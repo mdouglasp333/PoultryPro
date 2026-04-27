@@ -84,11 +84,11 @@
   --input: 40 20% 88%;
   --ring: 106 25% 38%;
 
-  --sidebar: 40 33% 96%;
-  --sidebar-foreground: 20 14% 15%;
-  --sidebar-border: 40 20% 88%;
-  --sidebar-accent: 35 45% 88%;
-  --sidebar-accent-foreground: 106 25% 25%;
+  --sidebar: 106 38% 34%;
+  --sidebar-foreground: 0 0% 97%;
+  --sidebar-border: 106 33% 25%;
+  --sidebar-accent: 106 36% 42%;
+  --sidebar-accent-foreground: 0 0% 98%;
 
   --radius: 0.75rem; /* 12px */
 }
