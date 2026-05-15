@@ -349,13 +349,9 @@ export default function DailyRecords() {
               <p className="text-sm font-semibold text-amber-700">Using historical prices</p>
               <p className="text-xs text-amber-600 mt-0.5">
                 Revenue auto-calculates at the prices recorded on this date
-                {effectivePricePerEgg !== currentPricePerEgg
-                  ? ` (egg: UGX ${Math.round(effectivePricePerEgg).toLocaleString()}/egg`
-                  : ""}
                 {effectivePricePerBird !== currentPricePerBird
-                  ? `${effectivePricePerEgg !== currentPricePerEgg ? ", " : " ("}cull: UGX ${Math.round(effectivePricePerBird).toLocaleString()}/bird`
-                  : ""}
-                {(effectivePricePerEgg !== currentPricePerEgg || effectivePricePerBird !== currentPricePerBird) ? ")" : ""}.
+                  ? ` (cull: UGX ${Math.round(effectivePricePerBird).toLocaleString()}/bird)`
+                  : ""}.
                 Current prices differ.
               </p>
             </div>
@@ -397,16 +393,8 @@ export default function DailyRecords() {
           <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                {isUser ? "Egg Collection" : "Egg Collection & Sales"}
+                Egg Collection
               </h2>
-              {!isUser && (
-                <span className="text-xs text-muted-foreground bg-muted px-2 py-1 rounded-lg">
-                  {isPastDate && usingHistoricalPrices && effectivePricePerEgg !== currentPricePerEgg
-                    ? <span className="text-amber-600 font-medium">Historical: UGX {Math.round(effectivePricePerEgg).toLocaleString()}/egg</span>
-                    : <>Price: UGX {Math.round(currentPricePerEgg).toLocaleString()}/egg · UGX {(flock?.avgMarketEggPriceTray ?? 12000).toLocaleString()}/tray</>
-                  }
-                </span>
-              )}
             </div>
             <div className="grid grid-cols-1">
               <div>
@@ -416,7 +404,6 @@ export default function DailyRecords() {
                   {...form.register("eggsCollected")}
                   className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
-                <p className="text-xs text-muted-foreground mt-1.5">Log egg sales separately via the Egg Sales page.</p>
               </div>
             </div>
           </div>
