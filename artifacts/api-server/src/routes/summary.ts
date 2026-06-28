@@ -359,6 +359,7 @@ router.get("/summary", async (req, res): Promise<void> => {
 
   const fullPayload = { ...payload, dailyFinancials };
   summaryCache.set(cacheKey, fullPayload);
+  res.setHeader("Cache-Control", "no-store");
   res.json(fullPayload);
 });
 
