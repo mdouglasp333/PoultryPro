@@ -309,7 +309,7 @@ export default function Dashboard() {
             title="Total Eggs" 
             value={formatNum(data.totalActualEggs)} 
             icon={Egg} 
-            subtitle={`Projected: ${formatNum(data.totalProjectedEggs)}`}
+            subtitle={`Projected: ${formatNum(Math.round(data.totalProjectedEggs || 0))}`}
           />
           <MetricCard 
             title="Mortality Rate" 
