@@ -29,14 +29,14 @@ type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 const CATEGORIES = [
   "Dewormers", "Disinfectants", "Electricity", "Galdus Layer",
   "KBC 30/35", "KLC 5", "Labor", "Limestone/Shells", "Maize Bran",
-  "Maize Broken", "Other", "Soya Cake", "Sunflower Cake", "Transport",
-  "Utilities", "Vaccinations", "Vitamins", "Water",
+  "Maize Broken", "Other", "Soya Cake", "Sunflower Cake",
+  "Toxin Binder", "Transport", "Utilities", "Vaccinations", "Vitamins", "Water",
 ];
 
 const INVENTORY_ITEMS = [
   "Maize Bran", "Maize Broken", "Soya Cake", "Sunflower Cake",
   "Galdus Layer", "KBC 30/35", "KLC 5", "Limestone/Shells",
-  "Dewormers", "Disinfectants", "Vaccinations", "Vitamins",
+  "Dewormers", "Disinfectants", "Toxin Binder", "Vaccinations", "Vitamins",
   "Water", "Other",
 ];
 
