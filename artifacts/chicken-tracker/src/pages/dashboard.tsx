@@ -411,13 +411,9 @@ export default function Dashboard() {
               <p className="text-primary-foreground/50 text-[10px]">minimum to not lose money</p>
             </div>
             <div>
-              <p className="text-primary-foreground/70 text-xs">
-                {(data.totalActualEggs ?? 0) > 0 ? "Actual Cost / Egg" : "Projected Cost / Egg"}
-              </p>
+              <p className="text-primary-foreground/70 text-xs">Cost / Egg</p>
               <p className="font-bold">{formatUGX(data.costPerEgg)}</p>
-              <p className="text-primary-foreground/50 text-[10px]">
-                {(data.totalActualEggs ?? 0) > 0 ? "feed + expenses ÷ eggs so far" : "full 80-week cycle projection"}
-              </p>
+              <p className="text-primary-foreground/50 text-[10px]">expenses ÷ projected cycle eggs</p>
             </div>
           </div>
 

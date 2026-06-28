@@ -266,13 +266,14 @@ router.get("/summary", async (req, res): Promise<void> => {
 
   const profitMarginPct = flock?.profitMarginPct ?? 0.3;
 
-  // Pricing is based entirely on actual recorded expenses:
-  // - Before eggs arrive: actual expenses ÷ projected egg count (early estimate)
-  // - Once eggs are collected: actual expenses ÷ actual eggs (real cost per egg)
+  // Spread total actual expenses over expected full-cycle egg production.
+  // Using actual eggs so far as the denominator causes inflated prices early in
+  // the cycle because rearing costs are huge but eggs are few — dividing by
+  // projected total eggs gives a realistic per-egg cost at any point in the cycle.
   const totalProjectedEggs = fullCycleProjectedEggs;
-  const costPerEgg = totalActualEggs > 0
-    ? totalExpenses / totalActualEggs
-    : (fullCycleProjectedEggs > 0 ? totalExpenses / fullCycleProjectedEggs : 0);
+  const costPerEgg = fullCycleProjectedEggs > 0
+    ? totalExpenses / fullCycleProjectedEggs
+    : 0;
   const suggestedPricePerEgg = costPerEgg * (1 + profitMarginPct);
   const breakEvenPricePerTray = costPerEgg * 30;
   const suggestedPricePerTray = breakEvenPricePerTray * (1 + profitMarginPct);
