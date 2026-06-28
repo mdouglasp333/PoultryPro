@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, eq, asc } from "drizzle-orm";
-import { db, eggProductionTable, flocksTable, dailyRecordsTable } from "@workspace/db";
+import { db, eggProductionTable, flocksTable, dailyRecordsTable, birdSalesTable } from "@workspace/db";
 import {
   GetEggProductionResponse,
   UpdateEggProductionWeekBody,
@@ -44,41 +44,76 @@ router.get("/egg-production", async (req, res): Promise<void> => {
   }
 
   const endWeek = flock.endOfCycleWeek || 80;
-  const effectiveBirds = flock.numberOfBirds * (1 - 0.005);
   const startMs = dateToUtcMs(flock.startDate);
 
-  // Fetch manual egg-production entries and daily records in parallel
-  const [manualRows, dailyRows] = await Promise.all([
+  // Compute current flock age in EAT (matches summary.ts logic)
+  const EAT_MS = 3 * 60 * 60 * 1000;
+  const now = new Date();
+  const nowEAT   = new Date(now.getTime()   + EAT_MS);
+  const startEAT = new Date(new Date(flock.startDate + "T00:00:00Z").getTime() + EAT_MS);
+  const nowDay   = Date.UTC(nowEAT.getUTCFullYear(),   nowEAT.getUTCMonth(),   nowEAT.getUTCDate());
+  const startDay = Date.UTC(startEAT.getUTCFullYear(), startEAT.getUTCMonth(), startEAT.getUTCDate());
+  const daysPassed     = Math.max(0, Math.floor((nowDay - startDay) / (1000 * 60 * 60 * 24)));
+  const currentWeekNum = Math.floor(daysPassed / 7);
+  // Days elapsed in the current week including today (1–7); 0 only if flock just started
+  const daysInCurrentWeek = Math.max(1, (daysPassed % 7) + 1);
+
+  // Fetch manual entries, daily records (eggs + mortality), and bird sales in parallel
+  const [manualRows, dailyRows, birdSaleRows] = await Promise.all([
     db.select().from(eggProductionTable)
       .where(eq(eggProductionTable.flockId, flockId))
       .orderBy(asc(eggProductionTable.week)),
     db.select({
-      date: dailyRecordsTable.date,
-      eggsCollected: dailyRecordsTable.eggsCollected,
+      date:           dailyRecordsTable.date,
+      eggsCollected:  dailyRecordsTable.eggsCollected,
+      deadBirdsToday: dailyRecordsTable.deadBirdsToday,
     }).from(dailyRecordsTable)
       .where(eq(dailyRecordsTable.flockId, flockId))
       .orderBy(asc(dailyRecordsTable.date)),
+    db.select({
+      date:      birdSalesTable.date,
+      birdsSold: birdSalesTable.birdsSold,
+    }).from(birdSalesTable)
+      .where(eq(birdSalesTable.flockId, flockId))
+      .orderBy(asc(birdSalesTable.date)),
   ]);
 
   const manualMap = new Map(manualRows.map((r) => [r.week, r]));
 
-  // Aggregate eggsCollected from daily records into weeks
-  // Week number = floor(daysSinceStart / 7)  — 0-indexed, matching age display
-  const dailyEggsByWeek = new Map<number, number>();
+  // Aggregate eggs, deaths, and bird sales by 0-indexed week
+  const dailyEggsByWeek   = new Map<number, number>();
+  const deathsByWeek      = new Map<number, number>();
   for (const row of dailyRows) {
-    const recordMs = dateToUtcMs(row.date);
-    const daysSinceStart = Math.floor((recordMs - startMs) / 86400000);
-    if (daysSinceStart < 0) continue; // record before flock start — skip
-    const week = Math.floor(daysSinceStart / 7);
-    dailyEggsByWeek.set(week, (dailyEggsByWeek.get(week) ?? 0) + (row.eggsCollected ?? 0));
+    const daysSinceStart = Math.floor((dateToUtcMs(row.date) - startMs) / 86400000);
+    if (daysSinceStart < 0) continue;
+    const w = Math.floor(daysSinceStart / 7);
+    dailyEggsByWeek.set(w, (dailyEggsByWeek.get(w) ?? 0) + (row.eggsCollected  ?? 0));
+    deathsByWeek.set(w,    (deathsByWeek.get(w)    ?? 0) + (row.deadBirdsToday ?? 0));
+  }
+  const salesByWeek = new Map<number, number>();
+  for (const row of birdSaleRows) {
+    const daysSinceStart = Math.floor((dateToUtcMs(row.date) - startMs) / 86400000);
+    if (daysSinceStart < 0) continue;
+    const w = Math.floor(daysSinceStart / 7);
+    salesByWeek.set(w, (salesByWeek.get(w) ?? 0) + (row.birdsSold ?? 0));
   }
 
+  // Build weekly rows, tracking live birds cumulatively
+  // liveBirds at start of week w = initial birds − all deaths/sales in weeks 0..(w-1)
+  let cumulativeDeaths = 0;
+  let cumulativeSales  = 0;
   const weeks = [];
-  for (let w = 0; w <= endWeek; w++) {
-    const productionPct = getProductionPct(w) / 100;
-    const projectedEggs = productionPct * effectiveBirds * 7;
 
-    // Priority: daily records aggregate → manual entry → 0
+  for (let w = 0; w <= endWeek; w++) {
+    const liveBirds    = Math.max(0, flock.numberOfBirds - cumulativeDeaths - cumulativeSales);
+    const productionPct = getProductionPct(w) / 100;
+
+    // For the current partial week project only days elapsed so far;
+    // for past and future weeks use the full 7-day period.
+    const projDays     = w === currentWeekNum ? daysInCurrentWeek : 7;
+    const projectedEggs = productionPct * liveBirds * projDays;
+
+    // Actual eggs: daily records take priority over manual entries
     let actualEggs = 0;
     if (dailyEggsByWeek.has(w)) {
       actualEggs = dailyEggsByWeek.get(w)!;
@@ -87,8 +122,13 @@ router.get("/egg-production", async (req, res): Promise<void> => {
     }
 
     weeks.push({ week: w, productionPct, projectedEggs, actualEggs });
+
+    // Accumulate this week's removals so next week starts with the right live count
+    cumulativeDeaths += deathsByWeek.get(w) ?? 0;
+    cumulativeSales  += salesByWeek.get(w)  ?? 0;
   }
 
+  res.setHeader("Cache-Control", "no-store");
   res.json(GetEggProductionResponse.parse(weeks));
 });
 
