@@ -151,7 +151,7 @@ router.get("/summary", async (req, res): Promise<void> => {
     dailyFeedRequirementKg = feedPerBird * currentLiveBirds;
     currentFeedPhase = getPhaseForPreset(flockAgeWeeks, flock.feedFormulaPreset);
 
-    const currentWeek = Math.ceil(flockAgeWeeks);
+    const currentWeek = Math.floor(flockAgeWeeks);
     const pct = getProductionPct(currentWeek) / 100;
     projectedEggsPerDay = pct * currentLiveBirds;
   }
