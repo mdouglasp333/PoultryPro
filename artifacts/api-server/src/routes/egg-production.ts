@@ -63,18 +63,18 @@ router.get("/egg-production", async (req, res): Promise<void> => {
   const manualMap = new Map(manualRows.map((r) => [r.week, r]));
 
   // Aggregate eggsCollected from daily records into weeks
-  // Week number = floor(daysSinceStart / 7) + 1
+  // Week number = floor(daysSinceStart / 7)  — 0-indexed, matching age display
   const dailyEggsByWeek = new Map<number, number>();
   for (const row of dailyRows) {
     const recordMs = dateToUtcMs(row.date);
     const daysSinceStart = Math.floor((recordMs - startMs) / 86400000);
     if (daysSinceStart < 0) continue; // record before flock start — skip
-    const week = Math.max(1, Math.ceil(daysSinceStart / 7));
+    const week = Math.floor(daysSinceStart / 7);
     dailyEggsByWeek.set(week, (dailyEggsByWeek.get(week) ?? 0) + (row.eggsCollected ?? 0));
   }
 
   const weeks = [];
-  for (let w = 1; w <= endWeek; w++) {
+  for (let w = 0; w <= endWeek; w++) {
     const productionPct = getProductionPct(w) / 100;
     const projectedEggs = productionPct * effectiveBirds * 7;
 
