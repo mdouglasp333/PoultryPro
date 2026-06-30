@@ -23,6 +23,7 @@ const recordSchema = z.object({
   date: z.string().min(1, "Date is required"),
   feedConsumedKg: z.coerce.number().min(0).default(0),
   eggsCollected: z.coerce.number().min(0).default(0),
+  brokenEggs: z.coerce.number().min(0).default(0),
   eggsSold: z.coerce.number().min(0).default(0),
   eggRevenueUgx: z.coerce.number().min(0).default(0),
   birdsCulledSold: z.coerce.number().min(0).default(0),
@@ -38,6 +39,7 @@ const emptyValues = (date: string): RecordFormValues => ({
   date,
   feedConsumedKg: 0,
   eggsCollected: 0,
+  brokenEggs: 0,
   eggsSold: 0,
   eggRevenueUgx: 0,
   birdsCulledSold: 0,
@@ -183,6 +185,7 @@ export default function DailyRecords() {
         date: existing.date,
         feedConsumedKg: existing.feedConsumedKg ?? 0,
         eggsCollected: existing.eggsCollected ?? 0,
+        brokenEggs: existing.brokenEggs ?? 0,
         eggsSold: sold,
         // For today: recompute from quantities × current price so stale data is corrected.
         // For past records: load the stored revenue as-is (historical value is preserved).
@@ -396,13 +399,21 @@ export default function DailyRecords() {
                 Egg Collection
               </h2>
             </div>
-            <div className="grid grid-cols-1">
+            <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium mb-2">Eggs Collected</label>
                 <input
                   type="number" min="0"
                   {...form.register("eggsCollected")}
                   className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-2 text-destructive/80">Broken Eggs</label>
+                <input
+                  type="number" min="0"
+                  {...form.register("brokenEggs")}
+                  className="w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"
                 />
               </div>
             </div>

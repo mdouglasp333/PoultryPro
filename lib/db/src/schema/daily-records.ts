@@ -15,6 +15,7 @@ export const dailyRecordsTable = pgTable("daily_records", {
   cullRevenueUgx: real("cull_revenue_ugx").default(0),
   pooRevenueUgx: real("poo_revenue_ugx").default(0),
   deadBirdsToday: real("dead_birds_today").default(0),
+  brokenEggs: real("broken_eggs").default(0),
   feedCostUgx: real("feed_cost_ugx"),
   snapshotEggPricePerEgg: real("snapshot_egg_price_per_egg"),
   snapshotCullPricePerBird: real("snapshot_cull_price_per_bird"),

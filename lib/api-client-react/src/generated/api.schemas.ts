@@ -83,6 +83,7 @@ export interface DailyRecord {
   cullRevenueUgx?: number;
   pooRevenueUgx?: number;
   deadBirdsToday?: number;
+  brokenEggs?: number;
   feedCostUgx?: number | null;
   snapshotEggPricePerEgg?: number | null;
   snapshotCullPricePerBird?: number | null;
@@ -100,6 +101,7 @@ export interface DailyRecordInput {
   cullRevenueUgx?: number;
   pooRevenueUgx?: number;
   deadBirdsToday?: number;
+  brokenEggs?: number;
   notes?: string;
 }
 

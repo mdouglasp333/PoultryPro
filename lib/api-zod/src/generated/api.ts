@@ -152,6 +152,7 @@ export const GetDailyRecordsResponseItem = zod.object({
   cullRevenueUgx: zod.number().optional(),
   pooRevenueUgx: zod.number().optional(),
   deadBirdsToday: zod.number().optional(),
+  brokenEggs: zod.number().optional(),
   feedCostUgx: zod.number().nullable().optional(),
   snapshotEggPricePerEgg: zod.number().nullable().optional(),
   snapshotCullPricePerBird: zod.number().nullable().optional(),
@@ -173,6 +174,7 @@ export const CreateDailyRecordBody = zod.object({
   cullRevenueUgx: zod.number().optional(),
   pooRevenueUgx: zod.number().optional(),
   deadBirdsToday: zod.number().optional(),
+  brokenEggs: zod.number().optional(),
   notes: zod.string().optional(),
 });
 
@@ -187,6 +189,7 @@ export const CreateDailyRecordResponse = zod.object({
   cullRevenueUgx: zod.number().optional(),
   pooRevenueUgx: zod.number().optional(),
   deadBirdsToday: zod.number().optional(),
+  brokenEggs: zod.number().optional(),
   feedCostUgx: zod.number().nullable().optional(),
   snapshotEggPricePerEgg: zod.number().nullable().optional(),
   snapshotCullPricePerBird: zod.number().nullable().optional(),
@@ -211,6 +214,7 @@ export const UpdateDailyRecordBody = zod.object({
   cullRevenueUgx: zod.number().optional(),
   pooRevenueUgx: zod.number().optional(),
   deadBirdsToday: zod.number().optional(),
+  brokenEggs: zod.number().optional(),
   notes: zod.string().optional(),
 });
 
@@ -225,6 +229,7 @@ export const UpdateDailyRecordResponse = zod.object({
   cullRevenueUgx: zod.number().optional(),
   pooRevenueUgx: zod.number().optional(),
   deadBirdsToday: zod.number().optional(),
+  brokenEggs: zod.number().optional(),
   feedCostUgx: zod.number().nullable().optional(),
   snapshotEggPricePerEgg: zod.number().nullable().optional(),
   snapshotCullPricePerBird: zod.number().nullable().optional(),

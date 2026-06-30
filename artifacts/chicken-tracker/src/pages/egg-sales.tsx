@@ -3,6 +3,7 @@ import { Redirect } from "wouter";
 import { Layout } from "@/components/layout";
 import {
   useGetEggSales,
+  useGetDailyRecords,
   useCreateEggSale,
   useDeleteEggSale,
   useUpdateEggSalePayment,
@@ -1005,6 +1006,7 @@ function DebtorsPanel({ sales, canManage }: { sales: EggSale[]; canManage: boole
 // ── Main Page ──────────────────────────────────────────────────────────────────
 export default function EggSalesPage() {
   const { data: sales = [], isLoading } = useGetEggSales();
+  const { data: dailyRecords = [] } = useGetDailyRecords();
   const { user } = useAuth();
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState("");
@@ -1030,6 +1032,11 @@ export default function EggSalesPage() {
   const totalTrays  = sales.reduce((sum, s) => sum + s.eggsSold / 30, 0);
   const debtorCount = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit").length;
 
+  const totalEggsCollected = dailyRecords.reduce((sum, r) => sum + (r.eggsCollected ?? 0), 0);
+  const totalEggsBroken    = dailyRecords.reduce((sum, r) => sum + (r.brokenEggs ?? 0), 0);
+  const totalEggsSold      = sales.reduce((sum, s) => sum + s.eggsSold, 0);
+  const availableForSale   = Math.max(0, totalEggsCollected - totalEggsBroken - totalEggsSold);
+
   return (
     <Layout>
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -1051,6 +1058,27 @@ export default function EggSalesPage() {
               Record Sale
             </button>
           )}
+        </div>
+
+        {/* Available for Sale KPI */}
+        <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${availableForSale === 0 ? "bg-amber-50 border-amber-300" : "bg-green-50 border-green-300"}`}>
+          <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${availableForSale === 0 ? "bg-amber-100" : "bg-green-100"}`}>
+            <Package className={`w-5 h-5 ${availableForSale === 0 ? "text-amber-600" : "text-green-700"}`} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${availableForSale === 0 ? "text-amber-700" : "text-green-700"}`}>
+              Available for Sale
+            </div>
+            <div className={`text-2xl font-bold ${availableForSale === 0 ? "text-amber-700" : "text-green-800"}`}>
+              {availableForSale.toLocaleString()} eggs
+              <span className={`text-sm font-medium ml-2 ${availableForSale === 0 ? "text-amber-600" : "text-green-600"}`}>
+                ({parseFloat((availableForSale / 30).toFixed(1))} trays)
+              </span>
+            </div>
+            <div className="text-xs text-muted-foreground mt-0.5">
+              {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {totalEggsSold.toLocaleString()} sold
+            </div>
+          </div>
         </div>
 
         {/* Summary cards */}

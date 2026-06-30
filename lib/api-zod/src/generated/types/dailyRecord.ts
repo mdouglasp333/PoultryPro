@@ -16,5 +16,6 @@ export interface DailyRecord {
   birdsCulledSold?: number;
   cullRevenueUgx?: number;
   deadBirdsToday?: number;
+  brokenEggs?: number;
   notes?: string;
 }
