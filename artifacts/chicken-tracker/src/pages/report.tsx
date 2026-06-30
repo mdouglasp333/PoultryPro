@@ -338,6 +338,7 @@ export default function Report() {
           costPerKgForPhase={costPerKgForPhase}
           currentFeedPhase={summary?.currentFeedPhase}
           flockAgeWeeks={summary?.flockAgeWeeks ?? 0}
+          flockStartMs={flockStartMs}
           deleteRecord={(id) => {
             if (confirm("Delete this record?")) {
               deleteRecord.mutate({ id }, {
@@ -487,6 +488,7 @@ function DailyTab({
   costPerKgForPhase,
   currentFeedPhase,
   flockAgeWeeks,
+  flockStartMs,
   deleteRecord,
 }: {
   records: any[];
@@ -495,6 +497,7 @@ function DailyTab({
   costPerKgForPhase: (phase: string) => number;
   currentFeedPhase?: string;
   flockAgeWeeks: number;
+  flockStartMs: number;
   deleteRecord: (id: number) => void;
 }) {
   const todayStr = new Date().toISOString().split("T")[0];
