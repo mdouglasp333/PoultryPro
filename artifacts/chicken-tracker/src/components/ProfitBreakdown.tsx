@@ -244,7 +244,7 @@ export function ProfitBreakdown({ dailyFinancials, flockType = "layer", override
               </tr>
             </thead>
             <tbody>
-              {rows.map((row, i) => {
+              {[...rows].reverse().map((row, i) => {
                 const isProfit = row.profit >= 0;
                 return (
                   <tr key={row.key} className={`border-b border-border/50 ${i % 2 === 0 ? "" : "bg-muted/20"} hover:bg-muted/30 transition-colors`}>
