@@ -725,7 +725,7 @@ function DailyTab({
           <table className="w-full text-sm">
             <thead>
               <tr>
-                {["Date", "Feed (kg)", "Feed Cost", "Collected", "Sold", "Egg Rev.", "Culled", "Cull Rev.", "Manure Rev.", "Deaths", "Notes", ""].map((h) => (
+                {["Date", "Feed (kg)", "Feed Cost", "Collected", "Manure Rev.", "Deaths", "Notes", ""].map((h) => (
                   <th key={h} className="px-3 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -755,10 +755,6 @@ function DailyTab({
                         {fc > 0 ? ugx(Math.round(fc)) : "—"}
                       </td>
                       <td className="px-2 py-2 w-20">{inlineInput("eggsCollected")}</td>
-                      <td className="px-2 py-2 w-20">{inlineInput("eggsSold")}</td>
-                      <td className="px-2 py-2 w-24">{inlineInput("eggRevenueUgx")}</td>
-                      <td className="px-2 py-2 w-20">{inlineInput("birdsCulledSold")}</td>
-                      <td className="px-2 py-2 w-24">{inlineInput("cullRevenueUgx")}</td>
                       <td className="px-2 py-2 w-24">{inlineInput("pooRevenueUgx")}</td>
                       <td className="px-2 py-2 w-20">{inlineInput("deadBirdsToday")}</td>
                       <td className="px-2 py-2">
@@ -818,16 +814,6 @@ function DailyTab({
                       {fc > 0 ? ugx(Math.round(fc)) : "—"}
                     </td>
                     <td className="px-3 py-3 tabular-nums">{row.eggsCollected ?? 0}</td>
-                    <td className="px-3 py-3 tabular-nums">{row.eggsSold ?? 0}</td>
-                    <td className="px-3 py-3 tabular-nums text-primary font-medium">
-                      {wasSaved
-                        ? <span className="text-green-600 text-xs font-bold">✓ Saved</span>
-                        : (row.eggRevenueUgx ?? 0) > 0 ? ugx(row.eggRevenueUgx) : "—"}
-                    </td>
-                    <td className="px-3 py-3 tabular-nums">{row.birdsCulledSold ?? 0}</td>
-                    <td className="px-3 py-3 tabular-nums text-primary font-medium">
-                      {(row.cullRevenueUgx ?? 0) > 0 ? ugx(row.cullRevenueUgx) : "—"}
-                    </td>
                     <td className="px-3 py-3 tabular-nums text-primary font-medium">
                       {(row.pooRevenueUgx ?? 0) > 0 ? ugx(row.pooRevenueUgx) : "—"}
                     </td>
