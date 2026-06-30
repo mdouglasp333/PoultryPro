@@ -295,62 +295,56 @@ export default function Dashboard() {
       {activeTab === "overview" && (<>
 
       {/* KPI Grid — hidden entirely for user role */}
-      {!isUser && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-4">
-          <MetricCard
-            title="Total Revenue"
-            value={formatUGX(data.totalRevenue)}
-            icon={CircleDollarSign}
-            subtitle="Cash collected (excl. outstanding)"
-          />
-          <MetricCard 
-            title="Total Expenses" 
-            value={formatUGX(data.totalExpenses)} 
-            icon={Wallet} 
-            subtitle={`Feed cost (ref): ${formatUGX(data.totalFeedCost)}`}
-          />
-          <MetricCard 
-            title="Total Eggs" 
-            value={formatNum(data.totalActualEggs)} 
-            icon={Egg} 
-            subtitle={`Projected: ${formatNum(Math.round(data.totalProjectedEggs || 0))}`}
-          />
-          <MetricCard 
-            title="Mortality Rate" 
-            value={`${formatNum((data.mortalityRate || 0) * 100)}%`} 
-            icon={AlertTriangle} 
-            trend={(data.mortalityRate || 0) > 0.05 ? "negative" : "neutral"}
-            subtitle="Target < 5%"
-          />
-        </div>
-      )}
-
-      {/* Available for Sale banner */}
       {!isUser && (() => {
         const totalEggsCollected = dailyRecords.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
         const totalEggsBroken    = dailyRecords.reduce((s, r) => s + (r.brokenEggs ?? 0), 0);
         const totalEggsSold      = eggSalesData.reduce((s, r) => s + (r.eggsSold ?? 0), 0);
         const avail              = Math.max(0, totalEggsCollected - totalEggsBroken - totalEggsSold);
-        const isEmpty = avail === 0;
+        const availEmpty = avail === 0;
         return (
-          <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm mb-8 ${isEmpty ? "bg-amber-50 border-amber-300" : "bg-green-50 border-green-300"}`}>
-            <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${isEmpty ? "bg-amber-100" : "bg-green-100"}`}>
-              <Package className={`w-5 h-5 ${isEmpty ? "text-amber-600" : "text-green-700"}`} />
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <MetricCard
+              title="Total Revenue"
+              value={formatUGX(data.totalRevenue)}
+              icon={CircleDollarSign}
+              subtitle="Cash collected (excl. outstanding)"
+            />
+            <MetricCard
+              title="Total Expenses"
+              value={formatUGX(data.totalExpenses)}
+              icon={Wallet}
+              subtitle={`Feed cost (ref): ${formatUGX(data.totalFeedCost)}`}
+            />
+            {/* Combined Eggs card */}
+            <div className="bg-card rounded-2xl p-6 border border-border shadow-sm shadow-black/5 hover:shadow-md hover:scale-[1.03] active:scale-[0.98] transition-all duration-200">
+              <div className="flex justify-between items-start mb-4">
+                <div className="p-3 rounded-xl bg-primary/10 text-primary">
+                  <Egg className="w-6 h-6" />
+                </div>
+                <div className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${availEmpty ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"}`}>
+                  <Package className="w-3 h-3" />
+                  {avail.toLocaleString()} avail.
+                </div>
+              </div>
+              <div>
+                <h4 className="text-muted-foreground text-sm font-medium">Total Eggs</h4>
+                <p className="text-2xl font-bold font-display mt-1 text-foreground">{formatNum(data.totalActualEggs)}</p>
+                <div className={`mt-2 text-xs font-semibold ${availEmpty ? "text-amber-600" : "text-green-700"}`}>
+                  {avail.toLocaleString()} eggs available for sale
+                  <span className="font-normal text-muted-foreground ml-1">({parseFloat((avail / 30).toFixed(1))} trays)</span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Projected: {formatNum(Math.round(data.totalProjectedEggs || 0))}
+                </p>
+              </div>
             </div>
-            <div className="flex-1 min-w-0">
-              <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${isEmpty ? "text-amber-700" : "text-green-700"}`}>
-                Available for Sale
-              </div>
-              <div className={`text-2xl font-bold ${isEmpty ? "text-amber-700" : "text-green-800"}`}>
-                {avail.toLocaleString()} eggs
-                <span className={`text-sm font-medium ml-2 ${isEmpty ? "text-amber-600" : "text-green-600"}`}>
-                  ({parseFloat((avail / 30).toFixed(1))} trays)
-                </span>
-              </div>
-              <div className="text-xs text-muted-foreground mt-0.5">
-                {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {totalEggsSold.toLocaleString()} sold
-              </div>
-            </div>
+            <MetricCard
+              title="Mortality Rate"
+              value={`${formatNum((data.mortalityRate || 0) * 100)}%`}
+              icon={AlertTriangle}
+              trend={(data.mortalityRate || 0) > 0.05 ? "negative" : "neutral"}
+              subtitle="Target < 5%"
+            />
           </div>
         );
       })()}
