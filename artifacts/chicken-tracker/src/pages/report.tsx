@@ -455,16 +455,28 @@ const PHASE_BAR_COLORS: Record<string, string> = {
   "Layer 2":     "bg-pink-400",
 };
 
-// Days elapsed since each phase started (based on getFeedPhase thresholds)
+// First day of each phase (day 0 = flock hatch day)
 const PHASE_START_DAYS: Record<string, number> = {
   "Pre Starter": 0,
-  "Starter":     Math.round(1  * 7),  // ageWeeks=1  → day 7
-  "Grower":      Math.round(6  * 7),  // ageWeeks=6  → day 42
-  "Developer":   Math.round(10 * 7),  // ageWeeks=10 → day 70
-  "Pre Layer":   Math.round(17 * 7),  // ageWeeks=17 → day 119
-  "Pre Peak":    Math.round(19 * 7),  // ageWeeks=19 → day 133
-  "Layer 1":     Math.round(28 * 7),  // ageWeeks=28 → day 196
-  "Layer 2":     Math.round(45 * 7),  // ageWeeks=45 → day 315
+  "Starter":     7,    // week 1
+  "Grower":      42,   // week 6
+  "Developer":   70,   // week 10
+  "Pre Layer":   119,  // week 17
+  "Pre Peak":    133,  // week 19
+  "Layer 1":     196,  // week 28
+  "Layer 2":     315,  // week 45
+};
+
+// Full calendar length of each completed phase
+const PHASE_FULL_DAYS: Record<string, number> = {
+  "Pre Starter": 7,    // days 0-6
+  "Starter":     35,   // days 7-41
+  "Grower":      28,   // days 42-69
+  "Developer":   49,   // days 70-118
+  "Pre Layer":   14,   // days 119-132
+  "Pre Peak":    63,   // days 133-195
+  "Layer 1":     119,  // days 196-314
+  // "Layer 2" is ongoing — no fixed end
 };
 
 function DailyTab({
@@ -561,31 +573,43 @@ function DailyTab({
   );
 
   // ── Build phase breakdown ──
-  const phaseMap: Record<string, { kg: number; cost: number; days: number }> = {};
+  const phaseMap: Record<string, { kg: number; cost: number; records: number }> = {};
   for (const r of records) {
     const phase = phaseForRecord(r.date);
     const kg = r.feedConsumedKg ?? 0;
     const cost = feedCostForRecord(r.date, kg);
-    if (!phaseMap[phase]) phaseMap[phase] = { kg: 0, cost: 0, days: 0 };
+    if (!phaseMap[phase]) phaseMap[phase] = { kg: 0, cost: 0, records: 0 };
     phaseMap[phase].kg += kg;
     phaseMap[phase].cost += cost;
-    phaseMap[phase].days += 1;
+    phaseMap[phase].records += 1;
   }
   // Always include the current active phase so the transition shows immediately
   if (currentFeedPhase && !phaseMap[currentFeedPhase]) {
-    phaseMap[currentFeedPhase] = { kg: 0, cost: 0, days: 0 };
+    phaseMap[currentFeedPhase] = { kg: 0, cost: 0, records: 0 };
   }
-  // For the current active phase, use actual calendar days elapsed (not just record count)
-  // so days in phase is accurate even if today's record hasn't been entered yet.
-  if (currentFeedPhase && currentFeedPhase in PHASE_START_DAYS) {
-    const todayDaysPassed = Math.round(flockAgeWeeks * 7);
-    const phaseStartDay   = PHASE_START_DAYS[currentFeedPhase];
-    const daysElapsed     = Math.max(1, todayDaysPassed - phaseStartDay + 1);
-    phaseMap[currentFeedPhase].days = Math.max(phaseMap[currentFeedPhase].days, daysElapsed);
-  }
+
+  // Compute accurate calendar days per phase:
+  //  - Completed past phases → use known fixed duration from PHASE_FULL_DAYS
+  //  - Current active phase  → calendar days elapsed since phase start
+  //  - Layer 2 (open-ended)  → calendar days elapsed since it started
+  const todayDaysPassed = Math.round(flockAgeWeeks * 7);
   const phaseBreakdown = PHASE_ORDER
     .filter((p) => phaseMap[p])
-    .map((p) => ({ phase: p, ...phaseMap[p], isCurrent: p === currentFeedPhase }));
+    .map((p) => {
+      const { kg, cost, records: rec } = phaseMap[p];
+      const isCurrent = p === currentFeedPhase;
+      let calendarDays: number;
+      if (isCurrent || !(p in PHASE_FULL_DAYS)) {
+        // Current phase or Layer 2: days elapsed since phase started
+        const phaseStartDay = PHASE_START_DAYS[p] ?? 0;
+        calendarDays = Math.max(1, todayDaysPassed - phaseStartDay + 1);
+      } else {
+        // Completed phase: use the known fixed duration
+        calendarDays = PHASE_FULL_DAYS[p];
+      }
+      const avgKgPerDay = calendarDays > 0 ? kg / calendarDays : 0;
+      return { phase: p, kg, cost, calendarDays, records: rec, avgKgPerDay, isCurrent };
+    });
   const maxKg = Math.max(...phaseBreakdown.map((p) => p.kg), 1);
 
   const totalFeed = records.reduce((s, r) => s + (r.feedConsumedKg ?? 0), 0);
@@ -626,29 +650,36 @@ function DailyTab({
             </span>
           </div>
           <div className="space-y-3">
-            {phaseBreakdown.map(({ phase, kg, cost, days, isCurrent }) => {
+            {phaseBreakdown.map(({ phase, kg, cost, calendarDays, records: rec, avgKgPerDay, isCurrent }) => {
               const barPct = Math.round((kg / maxKg) * 100);
               const colorCls = PHASE_COLORS[phase] ?? "bg-muted border-border text-foreground";
               const barCls = PHASE_BAR_COLORS[phase] ?? "bg-primary";
               const costPerKg = costPerKgForPhase(phase);
               return (
                 <div key={phase} className={`rounded-xl border px-4 py-3 ${colorCls} ${isCurrent ? "ring-2 ring-offset-1 ring-current" : ""}`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-3">
+                  <div className="flex items-center justify-between mb-2 flex-wrap gap-y-2">
+                    <div className="flex items-center gap-3 flex-wrap">
                       <span className="text-sm font-bold">{phase}</span>
                       {isCurrent && (
                         <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-current/10 border border-current/30">
                           Current Phase
                         </span>
                       )}
-                      {days > 0 && (
-                        <span className="text-xs opacity-70">{days} day{days !== 1 ? "s" : ""}</span>
-                      )}
+                      <span className="text-xs opacity-70">
+                        {calendarDays} day{calendarDays !== 1 ? "s" : ""}
+                        {rec !== calendarDays && (
+                          <span className="ml-1 opacity-60">({rec} recorded)</span>
+                        )}
+                      </span>
                     </div>
-                    <div className="flex items-center gap-4 text-right">
+                    <div className="flex items-center gap-4 text-right flex-wrap justify-end">
                       <div>
-                        <p className="text-xs opacity-60 uppercase tracking-wide font-medium">Feed</p>
+                        <p className="text-xs opacity-60 uppercase tracking-wide font-medium">Total Feed</p>
                         <p className="font-display font-bold text-sm">{kg > 0 ? kg.toFixed(1) + " kg" : "—"}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs opacity-60 uppercase tracking-wide font-medium">Avg/Day</p>
+                        <p className="font-display font-bold text-sm">{avgKgPerDay > 0 ? avgKgPerDay.toFixed(2) + " kg" : "—"}</p>
                       </div>
                       <div>
                         <p className="text-xs opacity-60 uppercase tracking-wide font-medium">Cost/kg</p>
