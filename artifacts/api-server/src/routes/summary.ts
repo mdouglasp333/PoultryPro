@@ -10,16 +10,15 @@ const router: IRouter = Router();
 export const summaryCache = new TtlCache<unknown>(30_000);
 
 function getFeedPhase(ageWeeks: number): string {
-  // Boundaries match the formula's startWeek values so phase changes
-  // align with the completed-weeks number shown in the age display.
-  if (ageWeeks <  2) return "Pre Starter"; // display weeks 0–1
-  if (ageWeeks <  7) return "Starter";     // display weeks 2–6
-  if (ageWeeks < 11) return "Grower";      // display weeks 7–10
-  if (ageWeeks < 18) return "Developer";   // display weeks 11–17
-  if (ageWeeks < 20) return "Pre Layer";   // display weeks 18–19
-  if (ageWeeks < 29) return "Pre Peak";    // display weeks 20–28
-  if (ageWeeks < 46) return "Layer 1";     // display weeks 29–45
-  return "Layer 2";                        // display weeks 46+
+  // Standard Koudijs 8-phase layer boundaries
+  if (ageWeeks <  1) return "Pre Starter"; // days 0–6   (1 week)
+  if (ageWeeks <  6) return "Starter";     // days 7–41  (5 weeks)
+  if (ageWeeks < 10) return "Grower";      // days 42–69 (4 weeks)
+  if (ageWeeks < 17) return "Developer";   // days 70–118 (7 weeks)
+  if (ageWeeks < 19) return "Pre Layer";   // days 119–132 (2 weeks)
+  if (ageWeeks < 28) return "Pre Peak";    // days 133–195 (9 weeks)
+  if (ageWeeks < 45) return "Layer 1";     // days 196–314 (17 weeks)
+  return "Layer 2";                        // days 315+
 }
 
 /** Hendrix 5-phase naming (Chick / Grower / Pre-lay / Layer 1 / Layer 2) */
