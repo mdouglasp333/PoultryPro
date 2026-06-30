@@ -576,6 +576,8 @@ function DailyTab({
   // ── Build phase breakdown ──
   const phaseMap: Record<string, { kg: number; cost: number; records: number }> = {};
   for (const r of records) {
+    const recordDateMs = new Date(r.date + "T00:00:00Z").getTime();
+    if (recordDateMs < flockStartMs) continue; // skip records entered before placement date
     const phase = phaseForRecord(r.date);
     const kg = r.feedConsumedKg ?? 0;
     const cost = feedCostForRecord(r.date, kg);
