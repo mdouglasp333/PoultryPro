@@ -66,15 +66,15 @@ function ugx(n: number | null | undefined) {
 }
 
 function getFeedPhase(ageWeeks: number): string {
-  // Standard Koudijs 8-phase layer boundaries — must match summary.ts
-  if (ageWeeks <  1) return "Pre Starter"; // days 0–6   (1 week)
-  if (ageWeeks <  6) return "Starter";     // days 7–41  (5 weeks)
-  if (ageWeeks < 10) return "Grower";      // days 42–69 (4 weeks)
-  if (ageWeeks < 17) return "Developer";   // days 70–118 (7 weeks)
-  if (ageWeeks < 19) return "Pre Layer";   // days 119–132 (2 weeks)
-  if (ageWeeks < 28) return "Pre Peak";    // days 133–195 (9 weeks)
-  if (ageWeeks < 45) return "Layer 1";     // days 196–314 (17 weeks)
-  return "Layer 2";                        // days 315+
+  // Must match summary.ts exactly
+  if (ageWeeks <  1) return "Pre Starter"; // days 0–6    (1 week)
+  if (ageWeeks <  7) return "Starter";     // days 7–48   (6 weeks)
+  if (ageWeeks < 11) return "Grower";      // days 49–76  (4 weeks)
+  if (ageWeeks < 18) return "Developer";   // days 77–125 (7 weeks)
+  if (ageWeeks < 20) return "Pre Layer";   // days 126–139 (2 weeks)
+  if (ageWeeks < 29) return "Pre Peak";    // days 140–202 (9 weeks)
+  if (ageWeeks < 46) return "Layer 1";     // days 203–321 (17 weeks)
+  return "Layer 2";                        // days 322+
 }
 
 const PHASE_KEYS: Record<string, string> = {
@@ -456,27 +456,27 @@ const PHASE_BAR_COLORS: Record<string, string> = {
   "Layer 2":     "bg-pink-400",
 };
 
-// First day of each phase — matches standard Koudijs boundaries in summary.ts
+// First day of each phase — must match getFeedPhase boundaries above
 const PHASE_START_DAYS: Record<string, number> = {
   "Pre Starter": 0,    // week 0
   "Starter":     7,    // week 1
-  "Grower":      42,   // week 6
-  "Developer":   70,   // week 10
-  "Pre Layer":   119,  // week 17
-  "Pre Peak":    133,  // week 19
-  "Layer 1":     196,  // week 28
-  "Layer 2":     315,  // week 45
+  "Grower":      49,   // week 7
+  "Developer":   77,   // week 11
+  "Pre Layer":   126,  // week 18
+  "Pre Peak":    140,  // week 20
+  "Layer 1":     203,  // week 29
+  "Layer 2":     322,  // week 46
 };
 
 // Full calendar length of each completed phase
 const PHASE_FULL_DAYS: Record<string, number> = {
-  "Pre Starter": 7,    // days 0–6   (1 week)
-  "Starter":     35,   // days 7–41  (5 weeks)
-  "Grower":      28,   // days 42–69 (4 weeks)
-  "Developer":   49,   // days 70–118 (7 weeks)
-  "Pre Layer":   14,   // days 119–132 (2 weeks)
-  "Pre Peak":    63,   // days 133–195 (9 weeks)
-  "Layer 1":     119,  // days 196–314 (17 weeks)
+  "Pre Starter": 7,    // days 0–6    (1 week)
+  "Starter":     42,   // days 7–48   (6 weeks)
+  "Grower":      28,   // days 49–76  (4 weeks)
+  "Developer":   49,   // days 77–125 (7 weeks)
+  "Pre Layer":   14,   // days 126–139 (2 weeks)
+  "Pre Peak":    63,   // days 140–202 (9 weeks)
+  "Layer 1":     119,  // days 203–321 (17 weeks)
   // "Layer 2" is ongoing — no fixed end
 };
 

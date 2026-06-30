@@ -30,7 +30,7 @@ function unwrapLegacy(body: unknown): unknown {
 
 function getFeedPhase(ageWeeks: number): string {
   // Boundaries must match summary.ts exactly
-  if (ageWeeks <  2) return "Pre Starter"; // display weeks 0–1
+  if (ageWeeks <  1) return "Pre Starter"; // days 0–6 (1 week)
   if (ageWeeks <  7) return "Starter";     // display weeks 2–6
   if (ageWeeks < 11) return "Grower";      // display weeks 7–10
   if (ageWeeks < 18) return "Developer";   // display weeks 11–17
