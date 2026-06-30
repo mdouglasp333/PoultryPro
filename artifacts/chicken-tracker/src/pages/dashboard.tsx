@@ -321,10 +321,6 @@ export default function Dashboard() {
                 <div className="p-3 rounded-xl bg-primary/10 text-primary">
                   <Egg className="w-6 h-6" />
                 </div>
-                <div className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${availEmpty ? "bg-amber-100 text-amber-700" : "bg-green-100 text-green-700"}`}>
-                  <Package className="w-3 h-3" />
-                  {avail.toLocaleString()} avail.
-                </div>
               </div>
               <div>
                 <h4 className="text-muted-foreground text-sm font-medium">Total Eggs</h4>
