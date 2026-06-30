@@ -5,6 +5,8 @@ import {
   useGetVaccinationSchedule,
   useUpdateVaccinationEntry,
   useGetFeedFormulation,
+  useGetDailyRecords,
+  useGetEggSales,
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { playAlert, playWarning, playAlertAuto, playWarningAuto } from "@/lib/sounds";
@@ -14,7 +16,7 @@ import {
 } from "recharts";
 import { 
   Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
-  Wheat, Scale, CircleDollarSign, LayoutDashboard
+  Wheat, Scale, CircleDollarSign, LayoutDashboard, Package
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -117,6 +119,8 @@ export default function Dashboard() {
   const isUser = user?.role === "user";
   const isBroilerFlock = activeFlock?.birdType === "broiler";
   const [activeTab, setActiveTab] = useState<"overview" | "feed">("overview");
+  const { data: dailyRecords = [] } = useGetDailyRecords();
+  const { data: eggSalesData = [] } = useGetEggSales();
 
   const handleToggleVaccine = (id: number, currentStatus: boolean) => {
     updateVaccine.mutate(
@@ -292,7 +296,7 @@ export default function Dashboard() {
 
       {/* KPI Grid — hidden entirely for user role */}
       {!isUser && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-4">
           <MetricCard
             title="Total Revenue"
             value={formatUGX(data.totalRevenue)}
@@ -320,6 +324,36 @@ export default function Dashboard() {
           />
         </div>
       )}
+
+      {/* Available for Sale banner */}
+      {!isUser && (() => {
+        const totalEggsCollected = dailyRecords.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
+        const totalEggsBroken    = dailyRecords.reduce((s, r) => s + (r.brokenEggs ?? 0), 0);
+        const totalEggsSold      = eggSalesData.reduce((s, r) => s + (r.eggsSold ?? 0), 0);
+        const avail              = Math.max(0, totalEggsCollected - totalEggsBroken - totalEggsSold);
+        const isEmpty = avail === 0;
+        return (
+          <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm mb-8 ${isEmpty ? "bg-amber-50 border-amber-300" : "bg-green-50 border-green-300"}`}>
+            <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${isEmpty ? "bg-amber-100" : "bg-green-100"}`}>
+              <Package className={`w-5 h-5 ${isEmpty ? "text-amber-600" : "text-green-700"}`} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${isEmpty ? "text-amber-700" : "text-green-700"}`}>
+                Available for Sale
+              </div>
+              <div className={`text-2xl font-bold ${isEmpty ? "text-amber-700" : "text-green-800"}`}>
+                {avail.toLocaleString()} eggs
+                <span className={`text-sm font-medium ml-2 ${isEmpty ? "text-amber-600" : "text-green-600"}`}>
+                  ({parseFloat((avail / 30).toFixed(1))} trays)
+                </span>
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {totalEggsSold.toLocaleString()} sold
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Today at a Glance */}
       {(() => {

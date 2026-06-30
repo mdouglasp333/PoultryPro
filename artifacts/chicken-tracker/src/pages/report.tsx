@@ -376,6 +376,7 @@ export default function Report() {
       {tab === "egg-sales" && (
         <EggSalesTab
           sales={eggSales ?? []}
+          records={records ?? []}
           canAdmin={canAdmin}
           deleteSale={(id) => {
             if (confirm("Delete this sale record?")) {
@@ -1487,10 +1488,12 @@ function CustomerBalancesSection({ formatUGX }: { formatUGX: (v: number) => stri
 
 function EggSalesTab({
   sales,
+  records,
   canAdmin,
   deleteSale,
 }: {
   sales: any[];
+  records: any[];
   canAdmin: boolean;
   deleteSale: (id: number) => void;
 }) {
@@ -1505,6 +1508,11 @@ function EggSalesTab({
   const totalTrays       = sales.reduce((s, r) => s + (r.traysSold ?? 0), 0);
   const debtorCount      = sales.filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit").length;
 
+  const totalEggsCollected = records.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
+  const totalEggsBroken    = records.reduce((s, r) => s + (r.brokenEggs ?? 0), 0);
+  const availableForSale   = Math.max(0, totalEggsCollected - totalEggsBroken - totalEggs);
+  const availEmpty = availableForSale === 0;
+
   function payBadge(sale: any) {
     const st = sale.paymentStatus ?? "paid";
     if (st === "paid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">Paid</span>;
@@ -1515,6 +1523,27 @@ function EggSalesTab({
 
   return (
     <div className="space-y-5">
+      {/* Available for Sale banner */}
+      <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${availEmpty ? "bg-amber-50 border-amber-300" : "bg-green-50 border-green-300"}`}>
+        <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${availEmpty ? "bg-amber-100" : "bg-green-100"}`}>
+          <Package className={`w-5 h-5 ${availEmpty ? "text-amber-600" : "text-green-700"}`} />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${availEmpty ? "text-amber-700" : "text-green-700"}`}>
+            Available for Sale
+          </div>
+          <div className={`text-2xl font-bold ${availEmpty ? "text-amber-700" : "text-green-800"}`}>
+            {availableForSale.toLocaleString()} eggs
+            <span className={`text-sm font-medium ml-2 ${availEmpty ? "text-amber-600" : "text-green-600"}`}>
+              ({parseFloat((availableForSale / 30).toFixed(1))} trays)
+            </span>
+          </div>
+          <div className="text-xs text-muted-foreground mt-0.5">
+            {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {totalEggs.toLocaleString()} sold
+          </div>
+        </div>
+      </div>
+
       {/* Summary stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[

@@ -298,8 +298,9 @@ function RecordPaymentModal({ sale, onClose }: PaymentModalProps) {
 // ── Add Sale Modal ────────────────────────────────────────────────────────────
 interface AddModalProps {
   onClose: () => void;
+  availableForSale: number;
 }
-function AddSaleModal({ onClose }: AddModalProps) {
+function AddSaleModal({ onClose, availableForSale }: AddModalProps) {
   const createMutation = useCreateEggSale();
   const createCustomerMutation = useCreateCustomer();
   const updateCustomerMutation = useUpdateCustomer();
@@ -408,6 +409,10 @@ function AddSaleModal({ onClose }: AddModalProps) {
     setError("");
     if (!form.buyerName.trim()) { setError("Buyer name is required."); return; }
     if (!form.eggsSold || form.eggsSold <= 0) { setError("Enter number of eggs sold."); return; }
+    if (form.eggsSold > availableForSale) {
+      setError(`Only ${availableForSale.toLocaleString()} eggs (${parseFloat((availableForSale / 30).toFixed(1))} trays) are available for sale. Record more eggs in Daily Records first.`);
+      return;
+    }
     if (!form.pricePerTrayUgx || form.pricePerTrayUgx <= 0) { setError("Enter price per tray."); return; }
     if ((form.paymentStatus === "partial" || form.paymentStatus === "overpaid") && (!form.amountPaidUgx || form.amountPaidUgx <= 0) && !creditApplied) {
       setError("Enter the amount paid.");
@@ -654,16 +659,34 @@ function AddSaleModal({ onClose }: AddModalProps) {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-sm font-semibold mb-1.5">Eggs Sold *</label>
+              <label className="block text-sm font-semibold mb-1.5">
+                Eggs Sold *
+                {availableForSale > 0 && (
+                  <span className="ml-2 text-xs font-normal text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
+                    max {availableForSale.toLocaleString()}
+                  </span>
+                )}
+                {availableForSale === 0 && (
+                  <span className="ml-2 text-xs font-normal text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
+                    none available
+                  </span>
+                )}
+              </label>
               <input
                 type="number"
                 min={1}
+                max={availableForSale || undefined}
                 value={form.eggsSold || ""}
                 onChange={e => set("eggsSold", Number(e.target.value))}
                 placeholder="e.g. 900"
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+                className={`w-full border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 ${form.eggsSold > availableForSale && availableForSale > 0 ? "border-red-400 focus:ring-red-200" : "border-border"}`}
                 required
               />
+              {form.eggsSold > availableForSale && availableForSale > 0 && (
+                <p className="text-xs text-red-600 mt-1 font-medium">
+                  Exceeds available stock by {(form.eggsSold - availableForSale).toLocaleString()} eggs
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-semibold mb-1.5">
@@ -1168,7 +1191,7 @@ export default function EggSalesPage() {
         )}
       </div>
 
-      {showAdd && <AddSaleModal onClose={() => setShowAdd(false)} />}
+      {showAdd && <AddSaleModal onClose={() => setShowAdd(false)} availableForSale={availableForSale} />}
     </Layout>
   );
 }
