@@ -29,14 +29,15 @@ function unwrapLegacy(body: unknown): unknown {
 }
 
 function getFeedPhase(ageWeeks: number): string {
-  if (ageWeeks < 1)  return "Pre Starter"; // day 0–7
-  if (ageWeeks < 6)  return "Starter";     // day 8–41
-  if (ageWeeks < 10) return "Grower";      // day 42–69
-  if (ageWeeks < 17) return "Developer";   // day 70–118
-  if (ageWeeks < 19) return "Pre Layer";   // day 119–132
-  if (ageWeeks < 28) return "Pre Peak";    // day 133–195
-  if (ageWeeks < 45) return "Layer 1";     // day 196–314
-  return "Layer 2";                        // day 315+
+  // Boundaries must match summary.ts exactly
+  if (ageWeeks <  2) return "Pre Starter"; // display weeks 0–1
+  if (ageWeeks <  7) return "Starter";     // display weeks 2–6
+  if (ageWeeks < 11) return "Grower";      // display weeks 7–10
+  if (ageWeeks < 18) return "Developer";   // display weeks 11–17
+  if (ageWeeks < 20) return "Pre Layer";   // display weeks 18–19
+  if (ageWeeks < 29) return "Pre Peak";    // display weeks 20–28
+  if (ageWeeks < 46) return "Layer 1";     // display weeks 29–45
+  return "Layer 2";                        // display weeks 46+
 }
 
 const PHASE_KEY_MAP: Record<string, string> = {
