@@ -31,7 +31,13 @@ function dateToUtcMs(dateStr: string): number {
 }
 
 router.get("/egg-production", async (req, res): Promise<void> => {
-  const flockId = req.activeFlockId;
+  let flockId: number | null = null;
+  if (req.query.flockId) {
+    const id = parseInt(String(req.query.flockId));
+    flockId = !isNaN(id) ? id : req.activeFlockId ?? null;
+  } else {
+    flockId = req.activeFlockId ?? null;
+  }
   if (!flockId) {
     res.json(GetEggProductionResponse.parse([]));
     return;

@@ -90,8 +90,9 @@ const PHASE_KEYS: Record<string, string> = {
 
 export default function Report() {
   const [tab, setTab] = useState<Tab>("daily");
+  const [viewMode, setViewMode] = useState<"active" | "farm" | number>("active");
   const { canAdmin } = useAuth();
-  const { activeFlock, isLoading: flockLoading } = useFlock();
+  const { flocks, activeFlock, isLoading: flockLoading } = useFlock();
   const isBroilerFlock = activeFlock?.birdType === "broiler";
 
   const { data: records } = useGetDailyRecords();
@@ -110,6 +111,51 @@ export default function Report() {
   const deleteRecord = useDeleteDailyRecord();
   const deleteExpense = useDeleteExpense();
   const queryClient = useQueryClient();
+
+  // ── Scoped queries for non-active-flock views ────────────────────────────
+  const scopeParam = viewMode === "farm" ? "?scope=farm" : typeof viewMode === "number" ? `?flockId=${viewMode}` : "";
+  const { data: scopedRecords } = useQuery({
+    queryKey: ["/api/daily-records", viewMode],
+    queryFn: () => customFetch<any[]>(`/api/daily-records${scopeParam}`),
+    enabled: viewMode !== "active",
+    staleTime: 60_000,
+  });
+  const { data: scopedExpenses } = useQuery({
+    queryKey: ["/api/expenses", viewMode],
+    queryFn: () => customFetch<any[]>(`/api/expenses${scopeParam}`),
+    enabled: viewMode !== "active",
+    staleTime: 60_000,
+  });
+  const { data: scopedEggSales } = useQuery({
+    queryKey: ["/api/egg-sales", viewMode],
+    queryFn: () => customFetch<any[]>(`/api/egg-sales${scopeParam}`),
+    enabled: viewMode !== "active",
+    staleTime: 60_000,
+  });
+  const { data: scopedBirdSales } = useQuery({
+    queryKey: ["/api/bird-sales", viewMode],
+    queryFn: () => customFetch<any[]>(`/api/bird-sales${scopeParam}`),
+    enabled: viewMode !== "active",
+    staleTime: 60_000,
+  });
+  const { data: scopedProduction } = useQuery({
+    queryKey: ["/api/egg-production", viewMode],
+    queryFn: () => customFetch<any[]>(`/api/egg-production${scopeParam}`),
+    enabled: typeof viewMode === "number",
+    staleTime: 60_000,
+  });
+
+  // ── Resolved display data ────────────────────────────────────────────────
+  const isActiveFlock = viewMode === "active";
+  const displayRecords  = isActiveFlock ? (records  ?? []) : (scopedRecords  ?? []);
+  const displayExpenses = isActiveFlock ? (expenses ?? []) : (scopedExpenses ?? []);
+  const displayEggSales = isActiveFlock ? (eggSales ?? []) : (scopedEggSales ?? []);
+  const displayBirdSales = isActiveFlock ? (birdSales ?? []) : (scopedBirdSales ?? []);
+  const displayProduction = isActiveFlock
+    ? production
+    : typeof viewMode === "number"
+      ? (scopedProduction ?? [])
+      : undefined;
 
   // Wait for flock type to be known before choosing which report to render
   if (flockLoading) {
@@ -188,6 +234,9 @@ export default function Report() {
   const sortedExpenses = expenses
     ? [...expenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
     : [];
+
+  const displaySortedRecords  = [...displayRecords].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const displaySortedExpenses = [...displayExpenses].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   // ── Excel export (admin only) ──────────────────────────────────────────────
   function exportToExcel() {
@@ -311,34 +360,62 @@ export default function Report() {
         )}
       </div>
 
-      {/* Tab bar */}
-      <div className="flex gap-1 bg-muted/50 p-1 rounded-xl mb-6 border border-border w-fit">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all hover:scale-[1.05] active:scale-[0.97] ${
-              tab === t.id
-                ? "bg-card text-foreground shadow-sm border border-border"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
+      {/* Tab bar + Flock scope selector */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="flex gap-1 bg-muted/50 p-1 rounded-xl border border-border w-fit">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setTab(t.id)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all hover:scale-[1.05] active:scale-[0.97] ${
+                tab === t.id
+                  ? "bg-card text-foreground shadow-sm border border-border"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t.icon}
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="bg-card rounded-xl border border-border px-3 py-2 flex items-center gap-2 shadow-sm">
+          <BarChart3 className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+          <span className="text-xs font-semibold text-muted-foreground whitespace-nowrap">Viewing:</span>
+          <select
+            value={viewMode === "active" ? "active" : viewMode === "farm" ? "farm" : String(viewMode)}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === "active") setViewMode("active");
+              else if (v === "farm") setViewMode("farm");
+              else setViewMode(Number(v));
+            }}
+            className="text-sm border border-border rounded-lg px-2 py-1 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
           >
-            {t.icon}
-            {t.label}
-          </button>
-        ))}
+            <option value="active">Active Flock{activeFlock ? ` — ${activeFlock.name}` : ""}</option>
+            {flocks.filter(f => !f.isActive).map(f => (
+              <option key={f.id} value={String(f.id)}>{f.name} (archived)</option>
+            ))}
+            <option value="farm">All Flocks — Entire Farm</option>
+          </select>
+          {!isActiveFlock && (
+            <span className="text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full font-semibold whitespace-nowrap">
+              {viewMode === "farm" ? "All Flocks" : "Archived"}
+            </span>
+          )}
+        </div>
       </div>
 
       {/* ── DAILY RECORDS TAB ── */}
       {tab === "daily" && (
         <DailyTab
-          records={sortedRecords}
+          records={displaySortedRecords}
           feedCostForRecord={feedCostForRecord}
           phaseForRecord={phaseForRecord}
           costPerKgForPhase={costPerKgForPhase}
           currentFeedPhase={summary?.currentFeedPhase}
           flockAgeWeeks={summary?.flockAgeWeeks ?? 0}
           flockStartMs={flockStartMs}
+          isActiveFlock={isActiveFlock}
           deleteRecord={(id) => {
             if (confirm("Delete this record?")) {
               deleteRecord.mutate({ id }, {
@@ -356,8 +433,9 @@ export default function Report() {
       {/* ── EXPENSES TAB ── */}
       {tab === "expenses" && (
         <ExpensesTab
-          expenses={sortedExpenses}
-          inventory={inventory ?? []}
+          expenses={displaySortedExpenses}
+          inventory={isActiveFlock ? (inventory ?? []) : []}
+          isActiveFlock={isActiveFlock}
           deleteExpense={(id) => {
             if (confirm("Delete this expense?")) {
               deleteExpense.mutate({ id }, {
@@ -372,14 +450,19 @@ export default function Report() {
       )}
 
       {/* ── EGG PRODUCTION TAB ── */}
-      {tab === "eggs" && <EggsTab production={production} />}
+      {tab === "eggs" && (
+        <EggsTab
+          production={displayProduction}
+          viewMode={viewMode}
+        />
+      )}
 
       {/* ── EGG SALES TAB ── */}
       {tab === "egg-sales" && (
         <EggSalesTab
-          sales={eggSales ?? []}
-          records={records ?? []}
-          canAdmin={canAdmin}
+          sales={displayEggSales}
+          records={displayRecords}
+          canAdmin={canAdmin && isActiveFlock}
           deleteSale={(id) => {
             if (confirm("Delete this sale record?")) {
               deleteEggSale.mutate(id, {
@@ -396,8 +479,8 @@ export default function Report() {
       {/* ── BIRD SALES TAB ── */}
       {tab === "bird-sales" && (
         <BirdSalesTab
-          sales={birdSales ?? []}
-          canAdmin={canAdmin}
+          sales={displayBirdSales}
+          canAdmin={canAdmin && isActiveFlock}
           deleteSale={(id) => {
             if (confirm("Delete this sale record?")) {
               deleteBirdSale.mutate(id, {
@@ -422,6 +505,8 @@ export default function Report() {
           totalBirdSalesRevenue={summary?.totalBirdSalesRevenue ?? 0}
           eggSales={eggSales ?? []}
           birdSales={birdSales ?? []}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
         />
       )}
     </Layout>
@@ -489,6 +574,7 @@ function DailyTab({
   currentFeedPhase,
   flockAgeWeeks,
   flockStartMs,
+  isActiveFlock,
   deleteRecord,
 }: {
   records: any[];
@@ -498,6 +584,7 @@ function DailyTab({
   currentFeedPhase?: string;
   flockAgeWeeks: number;
   flockStartMs: number;
+  isActiveFlock: boolean;
   deleteRecord: (id: number) => void;
 }) {
   const todayStr = new Date().toISOString().split("T")[0];
@@ -832,7 +919,7 @@ function DailyTab({
                     <td className="px-3 py-3 text-muted-foreground max-w-[120px] truncate">{row.notes || "—"}</td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-1">
-                        {isToday ? (
+                        {isActiveFlock && isToday ? (
                           <>
                             <button
                               onClick={() => startEdit(row)}
@@ -850,7 +937,7 @@ function DailyTab({
                             </button>
                           </>
                         ) : (
-                          <span title="Record locked — past day">
+                          <span title={isActiveFlock ? "Record locked — past day" : "View only"}>
                             <Lock className="w-3.5 h-3.5 text-slate-300" />
                           </span>
                         )}
@@ -872,10 +959,12 @@ function DailyTab({
 function ExpensesTab({
   expenses,
   inventory,
+  isActiveFlock,
   deleteExpense,
 }: {
   expenses: any[];
   inventory: any[];
+  isActiveFlock: boolean;
   deleteExpense: (id: number) => void;
 }) {
   const total = expenses.reduce((s, e) => s + (e.amountUgx ?? 0), 0);
@@ -1015,9 +1104,13 @@ function ExpensesTab({
                   <td className="px-4 py-3 font-semibold tabular-nums">{(row.amountUgx ?? 0).toLocaleString()}</td>
                   <td className="px-4 py-3 text-muted-foreground max-w-xs truncate">{row.notes || "—"}</td>
                   <td className="px-4 py-3">
-                    <button onClick={() => deleteExpense(row.id)} className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors">
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    {isActiveFlock ? (
+                      <button onClick={() => deleteExpense(row.id)} className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 text-slate-300" />
+                    )}
                   </td>
                 </tr>
               ))}
@@ -1038,7 +1131,17 @@ function ExpensesTab({
 
 // ── EGG PRODUCTION TABLE ─────────────────────────────────────────────────────
 
-function EggsTab({ production }: { production: any[] | undefined }) {
+function EggsTab({ production, viewMode }: { production: any[] | undefined; viewMode: "active" | "farm" | number }) {
+  if (viewMode === "farm") {
+    return (
+      <div className="bg-card border border-border rounded-2xl p-10 text-center text-muted-foreground shadow-sm">
+        <Egg className="w-10 h-10 mx-auto mb-3 text-muted-foreground/50" />
+        <p className="font-semibold text-base text-foreground mb-1">Per-Flock View Only</p>
+        <p className="text-sm">Egg production projections are calculated per-flock. Select a specific archived flock or the active flock to view weekly production data.</p>
+      </div>
+    );
+  }
+
   const rows = production?.filter((p) => p.productionPct > 0) ?? [];
   const totalProjected = rows.reduce((s, r) => s + Math.round(r.projectedEggs), 0);
   const totalActual = rows.reduce((s, r) => s + (r.actualEggs ?? 0), 0);
@@ -1127,6 +1230,8 @@ function FinancialTab({
   totalBirdSalesRevenue,
   eggSales,
   birdSales,
+  viewMode,
+  setViewMode,
 }: {
   summary: any;
   records: any[];
@@ -1136,9 +1241,10 @@ function FinancialTab({
   totalBirdSalesRevenue: number;
   eggSales: any[];
   birdSales: any[];
+  viewMode: "active" | "farm" | number;
+  setViewMode: (v: "active" | "farm" | number) => void;
 }) {
-  const { flocks, activeFlock } = useFlock();
-  const [viewMode, setViewMode] = useState<"active" | "farm" | number>("active");
+  const { activeFlock } = useFlock();
 
   const formatUGX = (v: number) =>
     new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
@@ -1149,32 +1255,6 @@ function FinancialTab({
     enabled: viewMode !== "active",
   });
 
-  const archivedFlocks = flocks.filter(f => !f.isActive);
-
-  const viewSelector = (
-    <div className="bg-card rounded-xl border border-border p-3 flex flex-wrap items-center gap-3 mb-5">
-      <span className="text-sm font-semibold text-muted-foreground flex items-center gap-1.5">
-        <TrendingUp className="w-4 h-4" /> Viewing:
-      </span>
-      <select
-        value={viewMode === "active" ? "active" : viewMode === "farm" ? "farm" : String(viewMode)}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === "active") setViewMode("active");
-          else if (v === "farm") setViewMode("farm");
-          else setViewMode(Number(v));
-        }}
-        className="text-sm border border-border rounded-lg px-3 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
-      >
-        <option value="active">Active Flock — {activeFlock?.name ?? "None"}</option>
-        {archivedFlocks.map(f => (
-          <option key={f.id} value={String(f.id)}>{f.name} (archived)</option>
-        ))}
-        <option value="farm">All Flocks — Entire Farm</option>
-      </select>
-    </div>
-  );
-
   // ── Farm-wide overview ──────────────────────────────────────────────────
   if (viewMode === "farm") {
     if (farmLoading || !farmData) {
@@ -1183,7 +1263,6 @@ function FinancialTab({
     const { flocks: flockList, farmTotal } = farmData;
     return (
       <div className="space-y-6">
-        {viewSelector}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
             { label: "Farm Total Revenue", value: formatUGX(farmTotal.totalRevenue), color: "text-green-600" },
@@ -1259,7 +1338,6 @@ function FinancialTab({
     }
     return (
       <div className="space-y-6">
-        {viewSelector}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
             { label: "Total Revenue", value: formatUGX(flockData.totalRevenue), color: "text-green-600" },
@@ -1309,8 +1387,6 @@ function FinancialTab({
 
   return (
     <div className="space-y-6">
-      {viewSelector}
-
       {/* KPI cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {kpis.map((k) => (

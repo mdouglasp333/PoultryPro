@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { and, eq, asc } from "drizzle-orm";
-import { db, expensesTable } from "@workspace/db";
+import { and, eq, asc, inArray } from "drizzle-orm";
+import { db, expensesTable, flocksTable } from "@workspace/db";
 import {
   GetExpensesResponse,
   CreateExpenseBody,
@@ -28,13 +28,20 @@ function unwrapLegacy(body: unknown): unknown {
 }
 
 router.get("/expenses", async (req, res): Promise<void> => {
-  const flockId = req.activeFlockId;
-  const filter = flockId ? eq(expensesTable.flockId, flockId) : undefined;
-  const rows = await db
-    .select()
-    .from(expensesTable)
-    .where(filter)
-    .orderBy(asc(expensesTable.date));
+  const farmId = req.user?.farmId;
+  let filter;
+  if (req.query.scope === "farm" && farmId) {
+    const fls = await db.select({ id: flocksTable.id }).from(flocksTable).where(eq(flocksTable.farmId, farmId));
+    if (fls.length === 0) { res.json([]); return; }
+    filter = inArray(expensesTable.flockId, fls.map(f => f.id));
+  } else if (req.query.flockId) {
+    const id = parseInt(String(req.query.flockId));
+    filter = !isNaN(id) ? eq(expensesTable.flockId, id) : undefined;
+  } else {
+    const flockId = req.activeFlockId;
+    filter = flockId ? eq(expensesTable.flockId, flockId) : undefined;
+  }
+  const rows = await db.select().from(expensesTable).where(filter).orderBy(asc(expensesTable.date));
   res.json(GetExpensesResponse.parse(rows));
 });
 

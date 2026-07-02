@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, asc, isNull } from "drizzle-orm";
+import { and, eq, asc, isNull, inArray } from "drizzle-orm";
 import { db, dailyRecordsTable, feedIngredientsTable, flocksTable } from "@workspace/db";
 import {
   GetDailyRecordsResponse,
@@ -103,13 +103,20 @@ async function getFlockPriceSnapshot(flockId: number | null): Promise<{
 }
 
 router.get("/daily-records", async (req, res): Promise<void> => {
-  const flockId = req.activeFlockId;
-  const filter = flockId ? eq(dailyRecordsTable.flockId, flockId) : undefined;
-  const rows = await db
-    .select()
-    .from(dailyRecordsTable)
-    .where(filter)
-    .orderBy(asc(dailyRecordsTable.date));
+  const farmId = req.user?.farmId;
+  let filter;
+  if (req.query.scope === "farm" && farmId) {
+    const fls = await db.select({ id: flocksTable.id }).from(flocksTable).where(eq(flocksTable.farmId, farmId));
+    if (fls.length === 0) { res.json([]); return; }
+    filter = inArray(dailyRecordsTable.flockId, fls.map(f => f.id));
+  } else if (req.query.flockId) {
+    const id = parseInt(String(req.query.flockId));
+    filter = !isNaN(id) ? eq(dailyRecordsTable.flockId, id) : undefined;
+  } else {
+    const flockId = req.activeFlockId;
+    filter = flockId ? eq(dailyRecordsTable.flockId, flockId) : undefined;
+  }
+  const rows = await db.select().from(dailyRecordsTable).where(filter).orderBy(asc(dailyRecordsTable.date));
   res.json(GetDailyRecordsResponse.parse(rows));
 });
 

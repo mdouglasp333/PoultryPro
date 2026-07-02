@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, count } from "drizzle-orm";
-import { db, birdSalesTable, customerCreditsTable } from "@workspace/db";
+import { eq, and, desc, count, inArray } from "drizzle-orm";
+import { db, birdSalesTable, customerCreditsTable, flocksTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -18,15 +18,22 @@ function resolvePayment(paymentStatus: string, amountPaidUgx: number, totalUgx: 
 
 // ── GET /bird-sales ───────────────────────────────────────────────────────────
 router.get("/bird-sales", async (req, res): Promise<void> => {
-  const flockId = req.activeFlockId;
-  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
-
-  const sales = await db
-    .select()
-    .from(birdSalesTable)
-    .where(eq(birdSalesTable.flockId, flockId))
-    .orderBy(desc(birdSalesTable.date), desc(birdSalesTable.id));
-
+  const farmId = req.user?.farmId;
+  let filter;
+  if (req.query.scope === "farm" && farmId) {
+    const fls = await db.select({ id: flocksTable.id }).from(flocksTable).where(eq(flocksTable.farmId, farmId));
+    if (fls.length === 0) { res.json([]); return; }
+    filter = inArray(birdSalesTable.flockId, fls.map(f => f.id));
+  } else if (req.query.flockId) {
+    const id = parseInt(String(req.query.flockId));
+    if (isNaN(id)) { res.status(400).json({ error: "Invalid flockId" }); return; }
+    filter = eq(birdSalesTable.flockId, id);
+  } else {
+    const flockId = req.activeFlockId;
+    if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+    filter = eq(birdSalesTable.flockId, flockId);
+  }
+  const sales = await db.select().from(birdSalesTable).where(filter).orderBy(desc(birdSalesTable.date), desc(birdSalesTable.id));
   res.json(sales);
 });
 
