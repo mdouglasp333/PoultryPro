@@ -35,7 +35,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
-  const { buyerName, customerId, date, traysSold, eggsSold, pricePerTrayUgx, paymentStatus, amountPaidUgx, notes, creditApplied } = req.body ?? {};
+  const { buyerName, customerId, date, traysSold, eggsSold, pricePerTrayUgx, paymentStatus, amountPaidUgx, notes, creditApplied, isBrokenEggsSale } = req.body ?? {};
 
   if (
     typeof buyerName !== "string" || buyerName.trim().length === 0 ||
@@ -78,6 +78,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
       paymentStatus: validStatus,
       amountPaidUgx: resolvedAmountPaid,
       notes: notes ?? null,
+      isBrokenEggsSale: isBrokenEggsSale === true,
     })
     .returning();
 

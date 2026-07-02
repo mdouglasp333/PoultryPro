@@ -220,6 +220,7 @@ export interface EggSale {
   paymentStatus: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx: number;
   notes: string | null;
+  isBrokenEggsSale: boolean;
   createdAt: string;
 }
 
@@ -234,6 +235,16 @@ export interface CreateEggSaleInput {
   amountPaidUgx?: number;
   creditApplied?: boolean;
   notes?: string;
+  isBrokenEggsSale?: boolean;
+}
+
+export interface EggStockData {
+  totalEggsCollected: number;
+  totalEggsBroken: number;
+  totalRegularEggsSold: number;
+  totalBrokenEggsSold: number;
+  regularAvailable: number;
+  brokenAvailable: number;
 }
 
 export interface UpdatePaymentInput {
@@ -307,6 +318,19 @@ export function useUpdateEggSalePayment(options?: UseMutationOptions<EggSale, Er
       options?.onSuccess?.(...args);
     },
     ...options,
+  });
+}
+
+export const getEggStockQueryKey = () => ["/api/egg-stock"] as const;
+
+export const getEggStock = () =>
+  customFetch<EggStockData>("/api/egg-stock", { method: "GET" });
+
+export function useGetEggStock(options?: { query?: UseQueryOptions<EggStockData, Error> }) {
+  return useQuery<EggStockData, Error>({
+    queryKey: getEggStockQueryKey(),
+    queryFn: getEggStock,
+    ...options?.query,
   });
 }
 

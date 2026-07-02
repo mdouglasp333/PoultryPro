@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, real, date, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, real, date, text, timestamp, boolean } from "drizzle-orm/pg-core";
 import { flocksTable } from "./flock";
 import { customersTable } from "./customers";
 
@@ -16,6 +16,7 @@ export const eggSalesTable = pgTable("egg_sales", {
   paymentStatus: text("payment_status").notNull().default("paid"),
   amountPaidUgx: real("amount_paid_ugx").notNull().default(0),
   notes: text("notes"),
+  isBrokenEggsSale: boolean("is_broken_eggs_sale").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

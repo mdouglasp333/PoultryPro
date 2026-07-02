@@ -4,6 +4,7 @@ import { Layout } from "@/components/layout";
 import {
   useGetEggSales,
   useGetDailyRecords,
+  useGetEggStock,
   useCreateEggSale,
   useDeleteEggSale,
   useUpdateEggSalePayment,
@@ -12,6 +13,7 @@ import {
   useUpdateCustomer,
   useGetCustomerBalance,
   useQueryClient,
+  getEggStockQueryKey,
   type EggSale,
   type CreateEggSaleInput,
   type Customer,
@@ -299,12 +301,14 @@ function RecordPaymentModal({ sale, onClose }: PaymentModalProps) {
 interface AddModalProps {
   onClose: () => void;
   availableForSale: number;
+  brokenAvailable: number;
 }
-function AddSaleModal({ onClose, availableForSale }: AddModalProps) {
+function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalProps) {
   const createMutation = useCreateEggSale();
   const createCustomerMutation = useCreateCustomer();
   const updateCustomerMutation = useUpdateCustomer();
   const queryClient = useQueryClient();
+  const [isBrokenEggsSale, setIsBrokenEggsSale] = useState(false);
   const [form, setForm] = useState<CreateEggSaleInput>({
     buyerName: "",
     date: today(),
@@ -315,6 +319,8 @@ function AddSaleModal({ onClose, availableForSale }: AddModalProps) {
     amountPaidUgx: 0,
     notes: "",
   });
+
+  const stockLimit = isBrokenEggsSale ? brokenAvailable : availableForSale;
   const [error, setError] = useState("");
   const [autoTrays, setAutoTrays] = useState(true);
 
@@ -409,8 +415,9 @@ function AddSaleModal({ onClose, availableForSale }: AddModalProps) {
     setError("");
     if (!form.buyerName.trim()) { setError("Buyer name is required."); return; }
     if (!form.eggsSold || form.eggsSold <= 0) { setError("Enter number of eggs sold."); return; }
-    if (form.eggsSold > availableForSale) {
-      setError(`Only ${availableForSale.toLocaleString()} eggs (${parseFloat((availableForSale / 30).toFixed(1))} trays) are available for sale. Record more eggs in Daily Records first.`);
+    if (form.eggsSold > stockLimit) {
+      const kind = isBrokenEggsSale ? "broken eggs" : "eggs";
+      setError(`Only ${stockLimit.toLocaleString()} ${kind} (${parseFloat((stockLimit / 30).toFixed(1))} trays) are available. Record more in Daily Records first.`);
       return;
     }
     if (!form.pricePerTrayUgx || form.pricePerTrayUgx <= 0) { setError("Enter price per tray."); return; }
@@ -432,7 +439,9 @@ function AddSaleModal({ onClose, availableForSale }: AddModalProps) {
         traysSold: derivedTrays,
         creditApplied: creditApplied || undefined,
         notes: form.notes || undefined,
+        isBrokenEggsSale,
       });
+      queryClient.invalidateQueries({ queryKey: getEggStockQueryKey() });
       if (selectedCustomer) {
         queryClient.removeQueries({ queryKey: ["/api/customers/balance", selectedCustomer.id] });
       }
@@ -647,6 +656,23 @@ function AddSaleModal({ onClose, availableForSale }: AddModalProps) {
             )}
           </div>
 
+          {/* ── Broken Eggs Toggle ── */}
+          {brokenAvailable > 0 && (
+            <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5">
+              <div>
+                <div className="text-sm font-semibold text-amber-900">Broken Eggs Sale</div>
+                <div className="text-xs text-amber-700">{brokenAvailable.toLocaleString()} broken eggs available</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setIsBrokenEggsSale(v => !v); set("eggsSold", 0); }}
+                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${isBrokenEggsSale ? "bg-amber-500" : "bg-muted"}`}
+              >
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${isBrokenEggsSale ? "translate-x-6" : "translate-x-1"}`} />
+              </button>
+            </div>
+          )}
+
           <div>
             <label className="block text-sm font-semibold mb-1.5">Purchase Date *</label>
             <input
@@ -660,13 +686,13 @@ function AddSaleModal({ onClose, availableForSale }: AddModalProps) {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-sm font-semibold mb-1.5">
-                Eggs Sold *
-                {availableForSale > 0 && (
+                {isBrokenEggsSale ? "Broken Eggs Sold *" : "Eggs Sold *"}
+                {stockLimit > 0 && (
                   <span className="ml-2 text-xs font-normal text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
-                    max {availableForSale.toLocaleString()}
+                    max {stockLimit.toLocaleString()}
                   </span>
                 )}
-                {availableForSale === 0 && (
+                {stockLimit === 0 && (
                   <span className="ml-2 text-xs font-normal text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
                     none available
                   </span>
@@ -675,16 +701,16 @@ function AddSaleModal({ onClose, availableForSale }: AddModalProps) {
               <input
                 type="number"
                 min={1}
-                max={availableForSale || undefined}
+                max={stockLimit || undefined}
                 value={form.eggsSold || ""}
                 onChange={e => set("eggsSold", Number(e.target.value))}
                 placeholder="e.g. 900"
-                className={`w-full border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 ${form.eggsSold > availableForSale && availableForSale > 0 ? "border-red-400 focus:ring-red-200" : "border-border"}`}
+                className={`w-full border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 ${form.eggsSold > stockLimit && stockLimit > 0 ? "border-red-400 focus:ring-red-200" : "border-border"}`}
                 required
               />
-              {form.eggsSold > availableForSale && availableForSale > 0 && (
+              {form.eggsSold > stockLimit && stockLimit > 0 && (
                 <p className="text-xs text-red-600 mt-1 font-medium">
-                  Exceeds available stock by {(form.eggsSold - availableForSale).toLocaleString()} eggs
+                  Exceeds available stock by {(form.eggsSold - stockLimit).toLocaleString()} eggs
                 </p>
               )}
             </div>
@@ -1055,10 +1081,12 @@ export default function EggSalesPage() {
   const totalTrays  = sales.reduce((sum, s) => sum + s.eggsSold / 30, 0);
   const debtorCount = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit").length;
 
-  const totalEggsCollected = dailyRecords.reduce((sum, r) => sum + (r.eggsCollected ?? 0), 0);
-  const totalEggsBroken    = dailyRecords.reduce((sum, r) => sum + (r.brokenEggs ?? 0), 0);
-  const totalEggsSold      = sales.reduce((sum, s) => sum + s.eggsSold, 0);
-  const availableForSale   = Math.max(0, totalEggsCollected - totalEggsBroken - totalEggsSold);
+  const { data: eggStock } = useGetEggStock();
+  const availableForSale = eggStock?.regularAvailable ?? 0;
+  const brokenAvailable  = eggStock?.brokenAvailable  ?? 0;
+  const totalEggsCollected = eggStock?.totalEggsCollected ?? 0;
+  const totalEggsBroken    = eggStock?.totalEggsBroken    ?? 0;
+  const totalEggsSold      = (eggStock?.totalRegularEggsSold ?? 0) + (eggStock?.totalBrokenEggsSold ?? 0);
 
   return (
     <Layout>
@@ -1084,22 +1112,43 @@ export default function EggSalesPage() {
         </div>
 
         {/* Available for Sale KPI */}
-        <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${availableForSale === 0 ? "bg-amber-50 border-amber-300" : "bg-green-50 border-green-300"}`}>
-          <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${availableForSale === 0 ? "bg-amber-100" : "bg-green-100"}`}>
-            <Package className={`w-5 h-5 ${availableForSale === 0 ? "text-amber-600" : "text-green-700"}`} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${availableForSale === 0 ? "bg-amber-50 border-amber-300" : "bg-green-50 border-green-300"}`}>
+            <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${availableForSale === 0 ? "bg-amber-100" : "bg-green-100"}`}>
+              <Package className={`w-5 h-5 ${availableForSale === 0 ? "text-amber-600" : "text-green-700"}`} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${availableForSale === 0 ? "text-amber-700" : "text-green-700"}`}>
+                Regular Eggs Available
+              </div>
+              <div className={`text-2xl font-bold ${availableForSale === 0 ? "text-amber-700" : "text-green-800"}`}>
+                {availableForSale.toLocaleString()} eggs
+                <span className={`text-sm font-medium ml-2 ${availableForSale === 0 ? "text-amber-600" : "text-green-600"}`}>
+                  ({parseFloat((availableForSale / 30).toFixed(1))} trays)
+                </span>
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                All flocks · {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {totalEggsSold.toLocaleString()} sold
+              </div>
+            </div>
           </div>
-          <div className="flex-1 min-w-0">
-            <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${availableForSale === 0 ? "text-amber-700" : "text-green-700"}`}>
-              Available for Sale
+          <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${brokenAvailable === 0 ? "bg-muted/40 border-border" : "bg-amber-50 border-amber-300"}`}>
+            <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${brokenAvailable === 0 ? "bg-muted" : "bg-amber-100"}`}>
+              <Package className={`w-5 h-5 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-600"}`} />
             </div>
-            <div className={`text-2xl font-bold ${availableForSale === 0 ? "text-amber-700" : "text-green-800"}`}>
-              {availableForSale.toLocaleString()} eggs
-              <span className={`text-sm font-medium ml-2 ${availableForSale === 0 ? "text-amber-600" : "text-green-600"}`}>
-                ({parseFloat((availableForSale / 30).toFixed(1))} trays)
-              </span>
-            </div>
-            <div className="text-xs text-muted-foreground mt-0.5">
-              {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {totalEggsSold.toLocaleString()} sold
+            <div className="flex-1 min-w-0">
+              <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-700"}`}>
+                Broken Eggs Available
+              </div>
+              <div className={`text-2xl font-bold ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-700"}`}>
+                {brokenAvailable.toLocaleString()} eggs
+                <span className={`text-sm font-medium ml-2 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-600"}`}>
+                  ({parseFloat((brokenAvailable / 30).toFixed(1))} trays)
+                </span>
+              </div>
+              <div className="text-xs text-muted-foreground mt-0.5">
+                All flocks · {totalEggsBroken.toLocaleString()} broken − {eggStock?.totalBrokenEggsSold?.toLocaleString() ?? "0"} sold
+              </div>
             </div>
           </div>
         </div>
@@ -1191,7 +1240,7 @@ export default function EggSalesPage() {
         )}
       </div>
 
-      {showAdd && <AddSaleModal onClose={() => setShowAdd(false)} availableForSale={availableForSale} />}
+      {showAdd && <AddSaleModal onClose={() => setShowAdd(false)} availableForSale={availableForSale} brokenAvailable={brokenAvailable} />}
     </Layout>
   );
 }
