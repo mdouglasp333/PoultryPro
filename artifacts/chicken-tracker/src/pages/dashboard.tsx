@@ -296,10 +296,10 @@ export default function Dashboard() {
 
       {/* KPI Grid — hidden entirely for user role */}
       {!isUser && (() => {
-        const totalEggsCollected = dailyRecords.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
-        const totalEggsBroken    = dailyRecords.reduce((s, r) => s + (r.brokenEggs ?? 0), 0);
-        const totalEggsSold      = eggSalesData.reduce((s, r) => s + (r.eggsSold ?? 0), 0);
-        const avail              = Math.max(0, totalEggsCollected - totalEggsBroken - totalEggsSold);
+        const totalEggsCollected  = dailyRecords.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
+        const totalEggsBroken     = dailyRecords.reduce((s, r) => s + (r.brokenEggs ?? 0), 0);
+        const regularEggsSold     = eggSalesData.filter((s: any) => !s.isBrokenEggsSale).reduce((s: number, r: any) => s + (r.eggsSold ?? 0), 0);
+        const avail               = Math.max(0, totalEggsCollected - totalEggsBroken - regularEggsSold);
         const availEmpty = avail === 0;
         return (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

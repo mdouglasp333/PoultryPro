@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, inArray, sql } from "drizzle-orm";
 import { db, flocksTable, dailyRecordsTable, eggSalesTable } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -26,15 +26,15 @@ router.get("/egg-stock", async (req, res): Promise<void> => {
       totalBroken:    sql<number>`coalesce(sum(${dailyRecordsTable.brokenEggs}), 0)`,
     })
     .from(dailyRecordsTable)
-    .where(sql`${dailyRecordsTable.flockId} = ANY(${sql.raw(`ARRAY[${flockIds.join(",")}]::int[]`)})`);
+    .where(inArray(dailyRecordsTable.flockId, flockIds));
 
   const [regularSales] = await db
     .select({ total: sql<number>`coalesce(sum(${eggSalesTable.eggsSold}), 0)` })
     .from(eggSalesTable)
     .where(
       and(
-        sql`${eggSalesTable.flockId} = ANY(${sql.raw(`ARRAY[${flockIds.join(",")}]::int[]`)})`,
-        eq(eggSalesTable.isBrokenEggsSale, false)
+        inArray(eggSalesTable.flockId, flockIds),
+        sql`coalesce(${eggSalesTable.isBrokenEggsSale}, false) = false`
       )
     );
 
@@ -43,15 +43,15 @@ router.get("/egg-stock", async (req, res): Promise<void> => {
     .from(eggSalesTable)
     .where(
       and(
-        sql`${eggSalesTable.flockId} = ANY(${sql.raw(`ARRAY[${flockIds.join(",")}]::int[]`)})`,
-        eq(eggSalesTable.isBrokenEggsSale, true)
+        inArray(eggSalesTable.flockId, flockIds),
+        sql`coalesce(${eggSalesTable.isBrokenEggsSale}, false) = true`
       )
     );
 
-  const totalCollected  = Number(records?.totalCollected ?? 0);
-  const totalBroken     = Number(records?.totalBroken ?? 0);
-  const totalRegSold    = Number(regularSales?.total ?? 0);
-  const totalBrknSold   = Number(brokenSales?.total ?? 0);
+  const totalCollected = Number(records?.totalCollected ?? 0);
+  const totalBroken    = Number(records?.totalBroken ?? 0);
+  const totalRegSold   = Number(regularSales?.total ?? 0);
+  const totalBrknSold  = Number(brokenSales?.total ?? 0);
 
   res.json({
     totalEggsCollected:   totalCollected,

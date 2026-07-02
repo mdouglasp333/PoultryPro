@@ -1531,9 +1531,12 @@ function EggSalesTab({
   const totalTrays       = sales.reduce((s, r) => s + (r.traysSold ?? 0), 0);
   const debtorCount      = sales.filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit").length;
 
-  const totalEggsCollected = records.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
-  const totalEggsBroken    = records.reduce((s, r) => s + (r.brokenEggs ?? 0), 0);
-  const availableForSale   = Math.max(0, totalEggsCollected - totalEggsBroken - totalEggs);
+  const totalEggsCollected   = records.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
+  const totalEggsBroken      = records.reduce((s, r) => s + (r.brokenEggs ?? 0), 0);
+  const regularEggsSold      = sales.filter(r => !r.isBrokenEggsSale).reduce((s, r) => s + (r.eggsSold ?? 0), 0);
+  const brokenEggsSold       = sales.filter(r => r.isBrokenEggsSale).reduce((s, r) => s + (r.eggsSold ?? 0), 0);
+  const availableForSale     = Math.max(0, totalEggsCollected - totalEggsBroken - regularEggsSold);
+  const brokenAvailable      = Math.max(0, totalEggsBroken - brokenEggsSold);
   const availEmpty = availableForSale === 0;
 
   function payBadge(sale: any) {
@@ -1546,23 +1549,44 @@ function EggSalesTab({
 
   return (
     <div className="space-y-5">
-      {/* Available for Sale banner */}
-      <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${availEmpty ? "bg-amber-50 border-amber-300" : "bg-green-50 border-green-300"}`}>
-        <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${availEmpty ? "bg-amber-100" : "bg-green-100"}`}>
-          <Package className={`w-5 h-5 ${availEmpty ? "text-amber-600" : "text-green-700"}`} />
+      {/* Available for Sale banners */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${availEmpty ? "bg-amber-50 border-amber-300" : "bg-green-50 border-green-300"}`}>
+          <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${availEmpty ? "bg-amber-100" : "bg-green-100"}`}>
+            <Package className={`w-5 h-5 ${availEmpty ? "text-amber-600" : "text-green-700"}`} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${availEmpty ? "text-amber-700" : "text-green-700"}`}>
+              Regular Eggs Available
+            </div>
+            <div className={`text-2xl font-bold ${availEmpty ? "text-amber-700" : "text-green-800"}`}>
+              {availableForSale.toLocaleString()} eggs
+              <span className={`text-sm font-medium ml-2 ${availEmpty ? "text-amber-600" : "text-green-600"}`}>
+                ({parseFloat((availableForSale / 30).toFixed(1))} trays)
+              </span>
+            </div>
+            <div className="text-xs text-muted-foreground mt-0.5">
+              Active flock · {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {regularEggsSold.toLocaleString()} sold
+            </div>
+          </div>
         </div>
-        <div className="flex-1 min-w-0">
-          <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${availEmpty ? "text-amber-700" : "text-green-700"}`}>
-            Available for Sale
+        <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${brokenAvailable === 0 ? "bg-muted/40 border-border" : "bg-amber-50 border-amber-300"}`}>
+          <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${brokenAvailable === 0 ? "bg-muted" : "bg-amber-100"}`}>
+            <Package className={`w-5 h-5 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-600"}`} />
           </div>
-          <div className={`text-2xl font-bold ${availEmpty ? "text-amber-700" : "text-green-800"}`}>
-            {availableForSale.toLocaleString()} eggs
-            <span className={`text-sm font-medium ml-2 ${availEmpty ? "text-amber-600" : "text-green-600"}`}>
-              ({parseFloat((availableForSale / 30).toFixed(1))} trays)
-            </span>
-          </div>
-          <div className="text-xs text-muted-foreground mt-0.5">
-            {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {totalEggs.toLocaleString()} sold
+          <div className="flex-1 min-w-0">
+            <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-700"}`}>
+              Broken Eggs Available
+            </div>
+            <div className={`text-2xl font-bold ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-700"}`}>
+              {brokenAvailable.toLocaleString()} eggs
+              <span className={`text-sm font-medium ml-2 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-600"}`}>
+                ({parseFloat((brokenAvailable / 30).toFixed(1))} trays)
+              </span>
+            </div>
+            <div className="text-xs text-muted-foreground mt-0.5">
+              Active flock · {totalEggsBroken.toLocaleString()} broken − {brokenEggsSold.toLocaleString()} sold
+            </div>
           </div>
         </div>
       </div>
@@ -1606,7 +1630,7 @@ function EggSalesTab({
             <table className="w-full text-sm min-w-[800px]">
               <thead>
                 <tr className="bg-muted/40 border-b border-border">
-                  {["Date", "Receipt #", "Buyer", "Eggs", "Trays", "Price/Tray", "Total", "Paid", "Balance", "Status", ...(canAdmin ? [""] : [])].map((h) => (
+                  {["Date", "Receipt #", "Buyer", "Type", "Eggs", "Trays", "Price/Tray", "Total", "Paid", "Balance", "Status", ...(canAdmin ? [""] : [])].map((h) => (
                     <th key={h} className="px-3 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
                   ))}
                 </tr>
@@ -1619,6 +1643,11 @@ function EggSalesTab({
                       <td className="px-3 py-3 font-medium whitespace-nowrap">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
                       <td className="px-3 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
                       <td className="px-3 py-3 font-semibold">{sale.buyerName}</td>
+                      <td className="px-3 py-3">
+                        {sale.isBrokenEggsSale
+                          ? <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Broken</span>
+                          : <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">Regular</span>}
+                      </td>
                       <td className="px-3 py-3 tabular-nums text-right">{fmt(sale.eggsSold)}</td>
                       <td className="px-3 py-3 tabular-nums text-right">{fmt(sale.traysSold)}</td>
                       <td className="px-3 py-3 tabular-nums text-right">{ugx(sale.pricePerTrayUgx)}</td>
