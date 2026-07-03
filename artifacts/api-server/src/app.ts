@@ -72,10 +72,28 @@ const staticDir =
 
 if (fs.existsSync(staticDir)) {
   logger.info({ staticDir }, "Serving frontend static files");
+
+  // sw.js must never be cached — browsers byte-compare it to detect updates,
+  // but only if the HTTP cache doesn't intercept first.
+  app.get("/sw.js", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    res.sendFile(path.join(staticDir, "sw.js"));
+  });
+
+  // index.html: always fresh so the latest hashed bundle URL is used.
+  app.get("/", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    res.sendFile(path.join(staticDir, "index.html"));
+  });
+
   app.use(express.static(staticDir));
+
   // SPA catch-all: return index.html for any unmatched route so that
   // client-side routing (Wouter) works after a hard refresh.
   app.get("/{*path}", (_req, res) => {
+    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     res.sendFile(path.join(staticDir, "index.html"));
   });
 } else {

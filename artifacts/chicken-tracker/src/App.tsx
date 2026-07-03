@@ -1,6 +1,7 @@
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import { QueryClient, QueryClientProvider, useQueryClient, QueryCache, MutationCache } from "@tanstack/react-query";
+import { useEffect } from "react";
 import Dashboard from "./pages/dashboard";
 import DailyRecords from "./pages/daily-records";
 import Report from "./pages/report";
@@ -124,6 +125,14 @@ function AppContent() {
 }
 
 function App() {
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    // When a new service worker takes control, reload to get the freshest assets.
+    const handleControllerChange = () => window.location.reload();
+    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange);
+    return () => navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange);
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
