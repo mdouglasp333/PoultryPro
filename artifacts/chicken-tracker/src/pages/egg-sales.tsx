@@ -1087,7 +1087,8 @@ export default function EggSalesPage() {
   const brokenAvailable  = eggStock?.brokenAvailable  ?? 0;
   const totalEggsCollected = eggStock?.totalEggsCollected ?? 0;
   const totalEggsBroken    = eggStock?.totalEggsBroken    ?? 0;
-  const totalEggsSold      = (eggStock?.totalRegularEggsSold ?? 0) + (eggStock?.totalBrokenEggsSold ?? 0);
+  const totalRegularSold   = eggStock?.totalRegularEggsSold ?? 0;
+  const totalBrokenSold    = eggStock?.totalBrokenEggsSold ?? 0;
 
   return (
     <Layout>
@@ -1129,7 +1130,7 @@ export default function EggSalesPage() {
                 </span>
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                All flocks · {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {totalEggsSold.toLocaleString()} sold
+                All flocks · {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {totalRegularSold.toLocaleString()} sold
               </div>
             </div>
           </div>
@@ -1148,7 +1149,7 @@ export default function EggSalesPage() {
                 </span>
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                All flocks · {totalEggsBroken.toLocaleString()} broken − {eggStock?.totalBrokenEggsSold?.toLocaleString() ?? "0"} sold
+                All flocks · {totalEggsBroken.toLocaleString()} broken − {totalBrokenSold.toLocaleString()} sold
               </div>
             </div>
           </div>
