@@ -12,8 +12,10 @@ import {
   useGetFeedFormulation,
   useGetEggSales,
   useDeleteEggSale,
+  useUpdateEggSalePayment,
   useGetBirdSales,
   useDeleteBirdSale,
+  useUpdateBirdSalePayment,
   useGetCustomerBalances,
   customFetch,
   type CustomerNetBalance,
@@ -45,6 +47,8 @@ import {
   ChevronDown,
   ChevronRight,
   User,
+  Banknote,
+  AlertCircle,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
@@ -1586,6 +1590,112 @@ function CustomerBalancesSection({ formatUGX }: { formatUGX: (v: number) => stri
   );
 }
 
+// ── SHARED PAY MODAL ──────────────────────────────────────────────────────────
+
+function PayModal({
+  sale,
+  onClose,
+  onSubmit,
+  isPending,
+}: {
+  sale: any;
+  onClose: () => void;
+  onSubmit: (status: string, amount: number) => void;
+  isPending: boolean;
+}) {
+  const balance = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? 0));
+  const [status, setStatus] = useState<"paid" | "partial" | "overpaid">("paid");
+  const [amount, setAmount] = useState(0);
+  const [err, setErr] = useState("");
+
+  const cumulative = (sale.amountPaidUgx ?? 0) + amount;
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr("");
+    if ((status === "partial" || status === "overpaid") && amount <= 0) {
+      setErr("Enter the amount being paid now."); return;
+    }
+    if (status === "partial" && cumulative >= sale.totalUgx) {
+      setErr("Amount meets or exceeds total — select 'Fully Paid' or 'Overpayment'."); return;
+    }
+    if (status === "overpaid" && cumulative <= sale.totalUgx) {
+      setErr("For overpayment the total paid must exceed the invoice. Use 'Fully Paid' instead."); return;
+    }
+    onSubmit(status, status === "paid" ? sale.totalUgx : cumulative);
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between p-5 border-b border-border">
+          <div className="flex items-center gap-2 font-bold text-lg">
+            <Banknote className="w-5 h-5 text-primary" /> Record Payment
+          </div>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted transition-colors">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
+          <div className="bg-muted/40 rounded-xl p-3 text-sm space-y-1">
+            <div className="flex justify-between"><span className="text-muted-foreground">Buyer:</span><span className="font-semibold">{sale.buyerName}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Receipt #:</span><span className="font-mono text-xs">{sale.receiptNumber}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Invoice total:</span><span className="font-semibold">{ugx(sale.totalUgx)}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Already paid:</span><span className="font-semibold text-green-600">{ugx(sale.amountPaidUgx ?? 0)}</span></div>
+            <div className="flex justify-between border-t border-border pt-1 mt-1">
+              <span className="text-muted-foreground font-medium">Outstanding:</span>
+              <span className="font-bold text-red-600">{ugx(balance)}</span>
+            </div>
+          </div>
+
+          {err && <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-2.5 text-sm">{err}</div>}
+
+          <div>
+            <label className="block text-sm font-semibold mb-2">Payment type</label>
+            <div className="grid grid-cols-3 gap-2">
+              {(["paid", "partial", "overpaid"] as const).map((s) => (
+                <button key={s} type="button" onClick={() => setStatus(s)}
+                  className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
+                    status === s
+                      ? s === "paid" ? "bg-green-600 text-white border-green-600"
+                        : s === "partial" ? "bg-amber-500 text-white border-amber-500"
+                        : "bg-blue-600 text-white border-blue-600"
+                      : "bg-background border-border hover:bg-muted"
+                  }`}>
+                  {s === "paid" ? "Fully Paid" : s === "partial" ? "Partial" : "Overpayment"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {(status === "partial" || status === "overpaid") && (
+            <div>
+              <label className="block text-sm font-semibold mb-1.5">Amount being paid now (UGX)</label>
+              <input
+                type="number" min={1}
+                value={amount || ""}
+                onChange={e => setAmount(Number(e.target.value))}
+                placeholder={`Up to ${Math.round(balance).toLocaleString()}`}
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+              />
+              {amount > 0 && status === "partial" && (
+                <p className="mt-2 text-sm text-amber-700 font-medium">
+                  Remaining after this payment: {ugx(Math.max(0, balance - amount))}
+                </p>
+              )}
+            </div>
+          )}
+
+          <button type="submit" disabled={isPending}
+            className="w-full py-2.5 rounded-xl font-semibold text-sm bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60 transition-colors">
+            {isPending ? "Saving…" : "Save Payment"}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ── EGG SALES TAB ─────────────────────────────────────────────────────────────
 
 function EggSalesTab({
@@ -1600,12 +1710,17 @@ function EggSalesTab({
   deleteSale: (id: number) => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [payingSale, setPayingSale] = useState<any | null>(null);
+  const [debtOpen, setDebtOpen] = useState(false);
   const toggleCustomer = (name: string) =>
     setCollapsed(prev => {
       const next = new Set(prev);
       next.has(name) ? next.delete(name) : next.add(name);
       return next;
     });
+
+  const payMutation = useUpdateEggSalePayment();
+  const qc = useQueryClient();
 
   const sorted = [...sales].sort((a, b) => b.date.localeCompare(a.date));
 
@@ -1616,7 +1731,8 @@ function EggSalesTab({
     .reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
   const totalEggs        = sales.reduce((s, r) => s + (r.eggsSold ?? 0), 0);
   const totalTrays       = sales.reduce((s, r) => s + (r.traysSold ?? 0), 0);
-  const debtorCount      = sales.filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit").length;
+  const debtors          = sales.filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit");
+  const debtorCount      = debtors.length;
 
   const totalEggsCollected   = records.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
   const totalEggsBroken      = records.reduce((s, r) => s + (r.brokenEggs ?? 0), 0);
@@ -1679,24 +1795,63 @@ function EggSalesTab({
       </div>
 
       {/* Summary stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {[
           { label: "Transactions", value: fmt(sales.length), cls: "" },
           { label: "Eggs Sold", value: fmt(totalEggs), cls: "" },
           { label: "Trays Sold", value: fmt(totalTrays), cls: "" },
           { label: "Invoice Total", value: ugx(totalRevenue), cls: "" },
           { label: "Collected", value: ugx(totalCollected), cls: "border-green-200 text-green-700" },
-          { label: "Outstanding", value: totalOutstanding > 0 ? ugx(totalOutstanding) : "None", cls: totalOutstanding > 0 ? "border-amber-300 bg-amber-50/40 text-red-700" : "border-green-200 bg-green-50/40 text-green-700" },
         ].map((s) => (
           <div key={s.label} className={`bg-card border rounded-xl px-4 py-3 shadow-sm ${s.cls || "border-border"}`}>
             <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{s.label}</p>
             <p className={`font-display font-bold text-base ${s.cls ? "" : "text-foreground"}`}>{s.value}</p>
-            {s.label === "Outstanding" && debtorCount > 0 && (
-              <p className="text-xs text-amber-600 mt-0.5">{debtorCount} debtor{debtorCount !== 1 ? "s" : ""}</p>
-            )}
           </div>
         ))}
       </div>
+
+      {/* Outstanding credit card — expandable debtor list */}
+      {totalOutstanding > 0 && (
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl overflow-hidden shadow-sm">
+          <button
+            className="w-full flex items-center gap-3 px-5 py-4 text-left hover:bg-amber-100/60 transition-colors"
+            onClick={() => setDebtOpen(o => !o)}
+          >
+            <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
+            <div className="flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">Outstanding Balance</p>
+              <p className="font-display font-bold text-lg text-red-700">{ugx(totalOutstanding)}</p>
+              <p className="text-xs text-amber-600">{debtorCount} outstanding receipt{debtorCount !== 1 ? "s" : ""} — click to {debtOpen ? "hide" : "view"} details</p>
+            </div>
+            {debtOpen ? <ChevronDown className="w-4 h-4 text-amber-600" /> : <ChevronRight className="w-4 h-4 text-amber-600" />}
+          </button>
+          {debtOpen && (
+            <div className="border-t border-amber-200 divide-y divide-amber-100">
+              {debtors.map((s: any) => {
+                const bal = Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0));
+                return (
+                  <div key={s.id} className="flex items-center gap-3 px-5 py-3 bg-white/60">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm truncate">{s.buyerName}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{s.receiptNumber} · {format(parseISO(s.date), "MMM d, yyyy")}</p>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <p className="text-sm font-bold text-red-700">{ugx(bal)}</p>
+                      <p className="text-xs text-muted-foreground">{s.paymentStatus === "partial" ? "partial" : "unpaid"}</p>
+                    </div>
+                    <button
+                      onClick={() => setPayingSale(s)}
+                      className="ml-2 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors flex-shrink-0"
+                    >
+                      <Banknote className="w-3 h-3" /> Pay
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {sorted.length === 0 ? (
         <div className="bg-card border border-border rounded-2xl p-10 text-center text-muted-foreground">
@@ -1796,9 +1951,20 @@ function EggSalesTab({
                               <td className="px-3 py-2.5">{payBadge(sale)}</td>
                               {canAdmin && (
                                 <td className="px-3 py-2.5 text-right">
-                                  <button onClick={() => deleteSale(sale.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10" title="Delete">
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    {(sale.paymentStatus === "credit" || sale.paymentStatus === "partial") && (
+                                      <button
+                                        onClick={() => setPayingSale(sale)}
+                                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"
+                                        title="Record Payment"
+                                      >
+                                        <Banknote className="w-3.5 h-3.5" /> Pay
+                                      </button>
+                                    )}
+                                    <button onClick={() => deleteSale(sale.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10" title="Delete">
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
                                 </td>
                               )}
                             </tr>
@@ -1825,6 +1991,19 @@ function EggSalesTab({
           </div>
         );
       })()}
+
+      {payingSale && (
+        <PayModal
+          sale={payingSale}
+          onClose={() => setPayingSale(null)}
+          isPending={payMutation.isPending}
+          onSubmit={async (status, amount) => {
+            await payMutation.mutateAsync({ id: payingSale.id, paymentStatus: status as any, amountPaidUgx: amount });
+            qc.invalidateQueries({ queryKey: ["/api/egg-sales"] });
+            setPayingSale(null);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -1841,12 +2020,17 @@ function BirdSalesTab({
   deleteSale: (id: number) => void;
 }) {
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [payingSale, setPayingSale] = useState<any | null>(null);
+  const [debtOpen, setDebtOpen] = useState(false);
   const toggleCustomer = (name: string) =>
     setCollapsed(prev => {
       const next = new Set(prev);
       next.has(name) ? next.delete(name) : next.add(name);
       return next;
     });
+
+  const payMutation = useUpdateBirdSalePayment();
+  const qc = useQueryClient();
 
   const sorted = [...sales].sort((a, b) => b.date.localeCompare(a.date));
 
@@ -1856,7 +2040,8 @@ function BirdSalesTab({
     .filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit")
     .reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
   const totalBirds       = sales.reduce((s, r) => s + (r.birdsSold ?? 0), 0);
-  const debtorCount      = sales.filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit").length;
+  const debtors          = sales.filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit");
+  const debtorCount      = debtors.length;
 
   function payBadge(sale: any) {
     const st = sale.paymentStatus ?? "paid";
@@ -1869,23 +2054,62 @@ function BirdSalesTab({
   return (
     <div className="space-y-5">
       {/* Summary stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
           { label: "Transactions", value: fmt(sales.length), cls: "" },
           { label: "Birds Sold", value: fmt(totalBirds), cls: "" },
           { label: "Invoice Total", value: ugx(totalRevenue), cls: "" },
           { label: "Collected", value: ugx(totalCollected), cls: "border-green-200 text-green-700" },
-          { label: "Outstanding", value: totalOutstanding > 0 ? ugx(totalOutstanding) : "None", cls: totalOutstanding > 0 ? "border-amber-300 bg-amber-50/40 text-red-700" : "border-green-200 bg-green-50/40 text-green-700" },
         ].map((s) => (
           <div key={s.label} className={`bg-card border rounded-xl px-4 py-3 shadow-sm ${s.cls || "border-border"}`}>
             <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{s.label}</p>
             <p className={`font-display font-bold text-base ${s.cls ? "" : "text-foreground"}`}>{s.value}</p>
-            {s.label === "Outstanding" && debtorCount > 0 && (
-              <p className="text-xs text-amber-600 mt-0.5">{debtorCount} debtor{debtorCount !== 1 ? "s" : ""}</p>
-            )}
           </div>
         ))}
       </div>
+
+      {/* Outstanding credit card — expandable debtor list */}
+      {totalOutstanding > 0 && (
+        <div className="bg-amber-50 border border-amber-300 rounded-2xl overflow-hidden shadow-sm">
+          <button
+            className="w-full flex items-center gap-3 px-5 py-4 text-left hover:bg-amber-100/60 transition-colors"
+            onClick={() => setDebtOpen(o => !o)}
+          >
+            <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
+            <div className="flex-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-amber-700">Outstanding Balance</p>
+              <p className="font-display font-bold text-lg text-red-700">{ugx(totalOutstanding)}</p>
+              <p className="text-xs text-amber-600">{debtorCount} outstanding receipt{debtorCount !== 1 ? "s" : ""} — click to {debtOpen ? "hide" : "view"} details</p>
+            </div>
+            {debtOpen ? <ChevronDown className="w-4 h-4 text-amber-600" /> : <ChevronRight className="w-4 h-4 text-amber-600" />}
+          </button>
+          {debtOpen && (
+            <div className="border-t border-amber-200 divide-y divide-amber-100">
+              {debtors.map((s: any) => {
+                const bal = Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0));
+                return (
+                  <div key={s.id} className="flex items-center gap-3 px-5 py-3 bg-white/60">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-sm truncate">{s.buyerName}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{s.receiptNumber} · {format(parseISO(s.date), "MMM d, yyyy")}</p>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <p className="text-sm font-bold text-red-700">{ugx(bal)}</p>
+                      <p className="text-xs text-muted-foreground">{s.paymentStatus === "partial" ? "partial" : "unpaid"}</p>
+                    </div>
+                    <button
+                      onClick={() => setPayingSale(s)}
+                      className="ml-2 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-colors flex-shrink-0"
+                    >
+                      <Banknote className="w-3 h-3" /> Pay
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {sorted.length === 0 ? (
         <div className="bg-card border border-border rounded-2xl p-10 text-center text-muted-foreground">
@@ -1978,9 +2202,20 @@ function BirdSalesTab({
                               <td className="px-3 py-2.5">{payBadge(sale)}</td>
                               {canAdmin && (
                                 <td className="px-3 py-2.5 text-right">
-                                  <button onClick={() => deleteSale(sale.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10" title="Delete">
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    {(sale.paymentStatus === "credit" || sale.paymentStatus === "partial") && (
+                                      <button
+                                        onClick={() => setPayingSale(sale)}
+                                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"
+                                        title="Record Payment"
+                                      >
+                                        <Banknote className="w-3.5 h-3.5" /> Pay
+                                      </button>
+                                    )}
+                                    <button onClick={() => deleteSale(sale.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10" title="Delete">
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
                                 </td>
                               )}
                             </tr>
@@ -2006,6 +2241,19 @@ function BirdSalesTab({
           </div>
         );
       })()}
+
+      {payingSale && (
+        <PayModal
+          sale={payingSale}
+          onClose={() => setPayingSale(null)}
+          isPending={payMutation.isPending}
+          onSubmit={async (status, amount) => {
+            await payMutation.mutateAsync({ id: payingSale.id, paymentStatus: status as any, amountPaidUgx: amount });
+            qc.invalidateQueries({ queryKey: ["/api/bird-sales"] });
+            setPayingSale(null);
+          }}
+        />
+      )}
     </div>
   );
 }
