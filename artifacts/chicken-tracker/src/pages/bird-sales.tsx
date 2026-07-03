@@ -981,6 +981,7 @@ export default function BirdSalesPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "paid" | "partial" | "credit" | "overpaid">("all");
+  const [collapsedCustomers, setCollapsedCustomers] = useState<Set<string>>(new Set());
 
   const isUser = user?.role === "user";
   if (isUser) return <Redirect to="/" />;
@@ -1115,9 +1116,62 @@ export default function BirdSalesPage() {
           <div className="text-center py-10 text-muted-foreground">No sales match your filter.</div>
         ) : (
           <div className="flex flex-col gap-4">
-            {filtered.map(sale => (
-              <SaleCard key={sale.id} sale={sale} canDelete={canDelete} canManage={canManage} />
-            ))}
+            {(() => {
+              const byCustomer: Record<string, typeof filtered> = {};
+              for (const s of filtered) {
+                const name = s.buyerName || "Unknown";
+                if (!byCustomer[name]) byCustomer[name] = [];
+                byCustomer[name].push(s);
+              }
+              const customerNames = Object.keys(byCustomer).sort((a, b) => {
+                const latestA = [...byCustomer[a]].sort((x, y) => y.date.localeCompare(x.date))[0]?.date ?? "";
+                const latestB = [...byCustomer[b]].sort((x, y) => y.date.localeCompare(x.date))[0]?.date ?? "";
+                return latestB.localeCompare(latestA);
+              });
+              return customerNames.map(name => {
+                const group = byCustomer[name];
+                const isCollapsed = collapsedCustomers.has(name);
+                const groupTotal = group.reduce((sum, s) => sum + s.totalUgx, 0);
+                const groupOutstanding = group
+                  .filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit")
+                  .reduce((sum, s) => sum + getBalance(s), 0);
+                return (
+                  <div key={name}>
+                    <button
+                      onClick={() => setCollapsedCustomers(prev => {
+                        const next = new Set(prev);
+                        if (next.has(name)) next.delete(name); else next.add(name);
+                        return next;
+                      })}
+                      className="w-full flex items-center justify-between px-4 py-3 bg-primary/5 hover:bg-primary/10 rounded-2xl border border-primary/20 transition-colors mb-2"
+                    >
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <User className="w-4 h-4 text-primary flex-shrink-0" />
+                        <span className="font-bold text-sm">{name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {group.length} {group.length === 1 ? "receipt" : "receipts"} · {UGX(groupTotal)}
+                        </span>
+                        {groupOutstanding > 0 && (
+                          <span className="text-xs bg-red-100 text-red-700 font-semibold px-2 py-0.5 rounded-full">
+                            Owes {UGX(groupOutstanding)}
+                          </span>
+                        )}
+                      </div>
+                      {isCollapsed
+                        ? <ChevronDown className="w-4 h-4 text-muted-foreground flex-shrink-0" />
+                        : <ChevronUp className="w-4 h-4 text-muted-foreground flex-shrink-0" />}
+                    </button>
+                    {!isCollapsed && (
+                      <div className="flex flex-col gap-3 pl-2">
+                        {group.map(sale => (
+                          <SaleCard key={sale.id} sale={sale} canDelete={canDelete} canManage={canManage} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              });
+            })()}
           </div>
         )}
       </div>
