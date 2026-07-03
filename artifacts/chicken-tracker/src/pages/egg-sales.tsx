@@ -1060,7 +1060,7 @@ export default function EggSalesPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "paid" | "partial" | "credit" | "overpaid">("all");
-  const [collapsedCustomers, setCollapsedCustomers] = useState<Set<string>>(new Set());
+  const [expandedCustomers, setExpandedCustomers] = useState<Set<string>>(new Set());
 
   const isUser = user?.role === "user";
   if (isUser) return <Redirect to="/" />;
@@ -1248,7 +1248,7 @@ export default function EggSalesPage() {
               });
               return customerNames.map(name => {
                 const group = byCustomer[name];
-                const isCollapsed = collapsedCustomers.has(name);
+                const isCollapsed = !expandedCustomers.has(name);
                 const groupTotal = group.reduce((sum, s) => sum + s.totalUgx, 0);
                 const groupOutstanding = group
                   .filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit")
@@ -1256,7 +1256,7 @@ export default function EggSalesPage() {
                 return (
                   <div key={name}>
                     <button
-                      onClick={() => setCollapsedCustomers(prev => {
+                      onClick={() => setExpandedCustomers(prev => {
                         const next = new Set(prev);
                         if (next.has(name)) next.delete(name); else next.add(name);
                         return next;
