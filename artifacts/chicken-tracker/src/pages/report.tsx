@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { formatFlockAge } from "@/lib/utils";
 import { ProfitBreakdown } from "@/components/ProfitBreakdown";
 import {
@@ -42,6 +42,9 @@ import {
   ShoppingCart,
   Receipt,
   Drumstick,
+  ChevronDown,
+  ChevronRight,
+  User,
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
@@ -1596,6 +1599,14 @@ function EggSalesTab({
   canAdmin: boolean;
   deleteSale: (id: number) => void;
 }) {
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const toggleCustomer = (name: string) =>
+    setCollapsed(prev => {
+      const next = new Set(prev);
+      next.has(name) ? next.delete(name) : next.add(name);
+      return next;
+    });
+
   const sorted = [...sales].sort((a, b) => b.date.localeCompare(a.date));
 
   const totalRevenue     = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
@@ -1693,71 +1704,127 @@ function EggSalesTab({
           <p className="font-medium">No egg sales recorded yet.</p>
           <p className="text-sm mt-1">Record sales from the Egg Sales page.</p>
         </div>
-      ) : (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
-          <div className="p-5 border-b border-border flex items-center gap-2">
-            <ShoppingCart className="w-5 h-5 text-primary" />
-            <h3 className="font-display font-bold text-base">Egg Sales History</h3>
-            <span className="ml-auto text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
-              {sorted.length} sale{sorted.length !== 1 ? "s" : ""}
-            </span>
+      ) : (() => {
+        // ── Group by customer ──────────────────────────────────────────────
+        const byCustomer: Record<string, { sales: any[]; total: number; collected: number; outstanding: number; eggs: number; trays: number; latestDate: string }> = {};
+        for (const s of sorted) {
+          const name = s.buyerName ?? "Unknown";
+          if (!byCustomer[name]) byCustomer[name] = { sales: [], total: 0, collected: 0, outstanding: 0, eggs: 0, trays: 0, latestDate: s.date };
+          const g = byCustomer[name];
+          g.sales.push(s);
+          g.total     += s.totalUgx ?? 0;
+          g.collected += s.amountPaidUgx ?? s.totalUgx ?? 0;
+          g.outstanding += Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? s.totalUgx ?? 0));
+          g.eggs  += s.eggsSold  ?? 0;
+          g.trays += s.traysSold ?? 0;
+          if (s.date > g.latestDate) g.latestDate = s.date;
+        }
+        // Sort groups: outstanding first, then by latest sale date desc
+        const groups = Object.entries(byCustomer).sort(([, a], [, b]) => {
+          if (b.outstanding !== a.outstanding) return b.outstanding - a.outstanding;
+          return b.latestDate.localeCompare(a.latestDate);
+        });
+        const cols = 11 + (canAdmin ? 1 : 0);
+
+        return (
+          <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+            <div className="p-5 border-b border-border flex items-center gap-2">
+              <ShoppingCart className="w-5 h-5 text-primary" />
+              <h3 className="font-display font-bold text-base">Egg Sales History</h3>
+              <span className="text-xs text-muted-foreground ml-1">— {groups.length} customer{groups.length !== 1 ? "s" : ""}</span>
+              <span className="ml-auto text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
+                {sorted.length} sale{sorted.length !== 1 ? "s" : ""}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm min-w-[800px]">
+                <thead>
+                  <tr className="bg-muted/40 border-b border-border">
+                    {["Date", "Receipt #", "Type", "Eggs", "Trays", "Price/Tray", "Total", "Paid", "Balance", "Status", ...(canAdmin ? [""] : [])].map((h) => (
+                      <th key={h} className="px-3 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map(([customerName, g]) => {
+                    const isOpen = !collapsed.has(customerName);
+                    const hasDebt = g.outstanding > 0;
+                    return (
+                      <React.Fragment key={customerName}>
+                        {/* ── Customer header row ── */}
+                        <tr
+                          onClick={() => toggleCustomer(customerName)}
+                          className={`cursor-pointer select-none border-t-2 ${hasDebt ? "border-amber-200 bg-amber-50/60 hover:bg-amber-100/60" : "border-border bg-muted/30 hover:bg-muted/50"} transition-colors`}
+                        >
+                          <td className="px-3 py-2.5" colSpan={cols}>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-muted-foreground flex-shrink-0">
+                                {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                              </span>
+                              <User className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                              <span className="font-bold text-sm text-foreground">{customerName}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {g.sales.length} receipt{g.sales.length !== 1 ? "s" : ""} · {fmt(g.eggs)} eggs · {fmt(g.trays)} trays
+                              </span>
+                              <span className="ml-auto flex items-center gap-3 flex-shrink-0 text-xs tabular-nums">
+                                <span className="text-muted-foreground">Invoice: <span className="font-semibold text-foreground">{ugx(g.total)}</span></span>
+                                <span className="text-green-700">Paid: <span className="font-semibold">{ugx(g.collected)}</span></span>
+                                {hasDebt && <span className="text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded-full border border-red-200">Owes {ugx(g.outstanding)}</span>}
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+
+                        {/* ── Individual receipts ── */}
+                        {isOpen && g.sales.map((sale: any) => {
+                          const bal = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
+                          return (
+                            <tr key={sale.id} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
+                              <td className="pl-9 pr-3 py-2.5 font-medium whitespace-nowrap text-sm">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
+                              <td className="px-3 py-2.5 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
+                              <td className="px-3 py-2.5">
+                                {sale.isBrokenEggsSale
+                                  ? <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Broken</span>
+                                  : <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">Regular</span>}
+                              </td>
+                              <td className="px-3 py-2.5 tabular-nums text-right">{fmt(sale.eggsSold)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right">{fmt(sale.traysSold)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right">{ugx(sale.pricePerTrayUgx)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right font-bold">{ugx(sale.totalUgx)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right text-green-700 font-medium">{ugx(sale.amountPaidUgx ?? sale.totalUgx)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right font-bold text-red-700">{bal > 0 ? ugx(bal) : "—"}</td>
+                              <td className="px-3 py-2.5">{payBadge(sale)}</td>
+                              {canAdmin && (
+                                <td className="px-3 py-2.5 text-right">
+                                  <button onClick={() => deleteSale(sale.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10" title="Delete">
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-muted/30 font-bold border-t-2 border-border">
+                    <td className="px-3 py-3" colSpan={3}>Farm Total</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{fmt(totalEggs)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{fmt(totalTrays)}</td>
+                    <td className="px-3 py-3" />
+                    <td className="px-3 py-3 text-right font-bold">{ugx(totalRevenue)}</td>
+                    <td className="px-3 py-3 text-right text-green-700">{ugx(totalCollected)}</td>
+                    <td className="px-3 py-3 text-right text-red-700">{totalOutstanding > 0 ? ugx(totalOutstanding) : "—"}</td>
+                    <td className="px-3 py-3" />{canAdmin && <td />}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[800px]">
-              <thead>
-                <tr className="bg-muted/40 border-b border-border">
-                  {["Date", "Receipt #", "Buyer", "Type", "Eggs", "Trays", "Price/Tray", "Total", "Paid", "Balance", "Status", ...(canAdmin ? [""] : [])].map((h) => (
-                    <th key={h} className="px-3 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {sorted.map((sale) => {
-                  const bal = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
-                  return (
-                    <tr key={sale.id} className={`hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
-                      <td className="px-3 py-3 font-medium whitespace-nowrap">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
-                      <td className="px-3 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
-                      <td className="px-3 py-3 font-semibold">{sale.buyerName}</td>
-                      <td className="px-3 py-3">
-                        {sale.isBrokenEggsSale
-                          ? <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Broken</span>
-                          : <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">Regular</span>}
-                      </td>
-                      <td className="px-3 py-3 tabular-nums text-right">{fmt(sale.eggsSold)}</td>
-                      <td className="px-3 py-3 tabular-nums text-right">{fmt(sale.traysSold)}</td>
-                      <td className="px-3 py-3 tabular-nums text-right">{ugx(sale.pricePerTrayUgx)}</td>
-                      <td className="px-3 py-3 tabular-nums text-right font-bold">{ugx(sale.totalUgx)}</td>
-                      <td className="px-3 py-3 tabular-nums text-right text-green-700 font-medium">{ugx(sale.amountPaidUgx ?? sale.totalUgx)}</td>
-                      <td className="px-3 py-3 tabular-nums text-right font-bold text-red-700">{bal > 0 ? ugx(bal) : "—"}</td>
-                      <td className="px-3 py-3">{payBadge(sale)}</td>
-                      {canAdmin && (
-                        <td className="px-3 py-3 text-right">
-                          <button onClick={() => deleteSale(sale.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10" title="Delete">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="bg-muted/30 font-bold border-t-2 border-border">
-                  <td className="px-3 py-3" colSpan={3}>Total</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{fmt(totalEggs)}</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{fmt(totalTrays)}</td>
-                  <td className="px-3 py-3" />
-                  <td className="px-3 py-3 text-right font-bold">{ugx(totalRevenue)}</td>
-                  <td className="px-3 py-3 text-right text-green-700">{ugx(totalCollected)}</td>
-                  <td className="px-3 py-3 text-right text-red-700">{totalOutstanding > 0 ? ugx(totalOutstanding) : "—"}</td>
-                  <td className="px-3 py-3" />{canAdmin && <td />}
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
@@ -1773,6 +1840,14 @@ function BirdSalesTab({
   canAdmin: boolean;
   deleteSale: (id: number) => void;
 }) {
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const toggleCustomer = (name: string) =>
+    setCollapsed(prev => {
+      const next = new Set(prev);
+      next.has(name) ? next.delete(name) : next.add(name);
+      return next;
+    });
+
   const sorted = [...sales].sort((a, b) => b.date.localeCompare(a.date));
 
   const totalRevenue     = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
@@ -1818,64 +1893,119 @@ function BirdSalesTab({
           <p className="font-medium">No bird sales recorded yet.</p>
           <p className="text-sm mt-1">Record sales from the Bird Sales page.</p>
         </div>
-      ) : (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
-          <div className="p-5 border-b border-border flex items-center gap-2">
-            <Drumstick className="w-5 h-5 text-primary" />
-            <h3 className="font-display font-bold text-base">Bird Sales History</h3>
-            <span className="ml-auto text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
-              {sorted.length} sale{sorted.length !== 1 ? "s" : ""}
-            </span>
+      ) : (() => {
+        // ── Group by customer ──────────────────────────────────────────────
+        const byCustomer: Record<string, { sales: any[]; total: number; collected: number; outstanding: number; birds: number; latestDate: string }> = {};
+        for (const s of sorted) {
+          const name = s.buyerName ?? "Unknown";
+          if (!byCustomer[name]) byCustomer[name] = { sales: [], total: 0, collected: 0, outstanding: 0, birds: 0, latestDate: s.date };
+          const g = byCustomer[name];
+          g.sales.push(s);
+          g.total       += s.totalUgx ?? 0;
+          g.collected   += s.amountPaidUgx ?? s.totalUgx ?? 0;
+          g.outstanding += Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? s.totalUgx ?? 0));
+          g.birds       += s.birdsSold ?? 0;
+          if (s.date > g.latestDate) g.latestDate = s.date;
+        }
+        // Sort groups: outstanding first, then by latest sale date desc
+        const groups = Object.entries(byCustomer).sort(([, a], [, b]) => {
+          if (b.outstanding !== a.outstanding) return b.outstanding - a.outstanding;
+          return b.latestDate.localeCompare(a.latestDate);
+        });
+        const cols = 9 + (canAdmin ? 1 : 0);
+
+        return (
+          <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+            <div className="p-5 border-b border-border flex items-center gap-2">
+              <Drumstick className="w-5 h-5 text-primary" />
+              <h3 className="font-display font-bold text-base">Bird Sales History</h3>
+              <span className="text-xs text-muted-foreground ml-1">— {groups.length} customer{groups.length !== 1 ? "s" : ""}</span>
+              <span className="ml-auto text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
+                {sorted.length} sale{sorted.length !== 1 ? "s" : ""}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm min-w-[750px]">
+                <thead>
+                  <tr className="bg-muted/40 border-b border-border">
+                    {["Date", "Receipt #", "Birds", "Price/Bird", "Total", "Paid", "Balance", "Status", ...(canAdmin ? [""] : [])].map((h) => (
+                      <th key={h} className="px-3 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map(([customerName, g]) => {
+                    const isOpen = !collapsed.has(customerName);
+                    const hasDebt = g.outstanding > 0;
+                    return (
+                      <React.Fragment key={customerName}>
+                        {/* ── Customer header row ── */}
+                        <tr
+                          onClick={() => toggleCustomer(customerName)}
+                          className={`cursor-pointer select-none border-t-2 ${hasDebt ? "border-amber-200 bg-amber-50/60 hover:bg-amber-100/60" : "border-border bg-muted/30 hover:bg-muted/50"} transition-colors`}
+                        >
+                          <td className="px-3 py-2.5" colSpan={cols}>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-muted-foreground flex-shrink-0">
+                                {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                              </span>
+                              <User className="w-3.5 h-3.5 text-muted-foreground flex-shrink-0" />
+                              <span className="font-bold text-sm text-foreground">{customerName}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {g.sales.length} receipt{g.sales.length !== 1 ? "s" : ""} · {fmt(g.birds)} bird{g.birds !== 1 ? "s" : ""}
+                              </span>
+                              <span className="ml-auto flex items-center gap-3 flex-shrink-0 text-xs tabular-nums">
+                                <span className="text-muted-foreground">Invoice: <span className="font-semibold text-foreground">{ugx(g.total)}</span></span>
+                                <span className="text-green-700">Paid: <span className="font-semibold">{ugx(g.collected)}</span></span>
+                                {hasDebt && <span className="text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded-full border border-red-200">Owes {ugx(g.outstanding)}</span>}
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+
+                        {/* ── Individual receipts ── */}
+                        {isOpen && g.sales.map((sale: any) => {
+                          const bal = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
+                          return (
+                            <tr key={sale.id} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
+                              <td className="pl-9 pr-3 py-2.5 font-medium whitespace-nowrap text-sm">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
+                              <td className="px-3 py-2.5 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right">{fmt(sale.birdsSold)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right">{ugx(sale.pricePerBirdUgx)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right font-bold">{ugx(sale.totalUgx)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right text-green-700 font-medium">{ugx(sale.amountPaidUgx ?? sale.totalUgx)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right font-bold text-red-700">{bal > 0 ? ugx(bal) : "—"}</td>
+                              <td className="px-3 py-2.5">{payBadge(sale)}</td>
+                              {canAdmin && (
+                                <td className="px-3 py-2.5 text-right">
+                                  <button onClick={() => deleteSale(sale.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10" title="Delete">
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-muted/30 font-bold border-t-2 border-border">
+                    <td className="px-3 py-3" colSpan={2}>Farm Total</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{fmt(totalBirds)}</td>
+                    <td className="px-3 py-3" />
+                    <td className="px-3 py-3 text-right font-bold">{ugx(totalRevenue)}</td>
+                    <td className="px-3 py-3 text-right text-green-700">{ugx(totalCollected)}</td>
+                    <td className="px-3 py-3 text-right text-red-700">{totalOutstanding > 0 ? ugx(totalOutstanding) : "—"}</td>
+                    <td className="px-3 py-3" />{canAdmin && <td />}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[750px]">
-              <thead>
-                <tr className="bg-muted/40 border-b border-border">
-                  {["Date", "Receipt #", "Buyer", "Birds", "Price/Bird", "Total", "Paid", "Balance", "Status", ...(canAdmin ? [""] : [])].map((h) => (
-                    <th key={h} className="px-3 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {sorted.map((sale) => {
-                  const bal = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
-                  return (
-                    <tr key={sale.id} className={`hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
-                      <td className="px-3 py-3 font-medium whitespace-nowrap">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
-                      <td className="px-3 py-3 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
-                      <td className="px-3 py-3 font-semibold">{sale.buyerName}</td>
-                      <td className="px-3 py-3 tabular-nums text-right">{fmt(sale.birdsSold)}</td>
-                      <td className="px-3 py-3 tabular-nums text-right">{ugx(sale.pricePerBirdUgx)}</td>
-                      <td className="px-3 py-3 tabular-nums text-right font-bold">{ugx(sale.totalUgx)}</td>
-                      <td className="px-3 py-3 tabular-nums text-right text-green-700 font-medium">{ugx(sale.amountPaidUgx ?? sale.totalUgx)}</td>
-                      <td className="px-3 py-3 tabular-nums text-right font-bold text-red-700">{bal > 0 ? ugx(bal) : "—"}</td>
-                      <td className="px-3 py-3">{payBadge(sale)}</td>
-                      {canAdmin && (
-                        <td className="px-3 py-3 text-right">
-                          <button onClick={() => deleteSale(sale.id)} className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10" title="Delete">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      )}
-                    </tr>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr className="bg-muted/30 font-bold border-t-2 border-border">
-                  <td className="px-3 py-3" colSpan={3}>Total</td>
-                  <td className="px-3 py-3 text-right tabular-nums">{fmt(totalBirds)}</td>
-                  <td className="px-3 py-3" />
-                  <td className="px-3 py-3 text-right font-bold">{ugx(totalRevenue)}</td>
-                  <td className="px-3 py-3 text-right text-green-700">{ugx(totalCollected)}</td>
-                  <td className="px-3 py-3 text-right text-red-700">{totalOutstanding > 0 ? ugx(totalOutstanding) : "—"}</td>
-                  <td className="px-3 py-3" />{canAdmin && <td />}
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
