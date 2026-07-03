@@ -1709,11 +1709,11 @@ function EggSalesTab({
   canAdmin: boolean;
   deleteSale: (id: number) => void;
 }) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [payingSale, setPayingSale] = useState<any | null>(null);
   const [debtOpen, setDebtOpen] = useState(false);
   const toggleCustomer = (name: string) =>
-    setCollapsed(prev => {
+    setExpanded(prev => {
       const next = new Set(prev);
       next.has(name) ? next.delete(name) : next.add(name);
       return next;
@@ -1902,7 +1902,7 @@ function EggSalesTab({
                 </thead>
                 <tbody>
                   {groups.map(([customerName, g]) => {
-                    const isOpen = !collapsed.has(customerName);
+                    const isOpen = expanded.has(customerName);
                     const hasDebt = g.outstanding > 0;
                     return (
                       <React.Fragment key={customerName}>
@@ -2019,11 +2019,11 @@ function BirdSalesTab({
   canAdmin: boolean;
   deleteSale: (id: number) => void;
 }) {
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [payingSale, setPayingSale] = useState<any | null>(null);
   const [debtOpen, setDebtOpen] = useState(false);
   const toggleCustomer = (name: string) =>
-    setCollapsed(prev => {
+    setExpanded(prev => {
       const next = new Set(prev);
       next.has(name) ? next.delete(name) : next.add(name);
       return next;
@@ -2159,7 +2159,7 @@ function BirdSalesTab({
                 </thead>
                 <tbody>
                   {groups.map(([customerName, g]) => {
-                    const isOpen = !collapsed.has(customerName);
+                    const isOpen = expanded.has(customerName);
                     const hasDebt = g.outstanding > 0;
                     return (
                       <React.Fragment key={customerName}>
