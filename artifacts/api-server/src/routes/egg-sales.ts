@@ -42,7 +42,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
-  const { buyerName, customerId, date, traysSold, eggsSold, pricePerTrayUgx, paymentStatus, amountPaidUgx, notes, creditApplied, isBrokenEggsSale } = req.body ?? {};
+  const { buyerName, customerId, date, traysSold, eggsSold, pricePerTrayUgx, discountUgx, paymentStatus, amountPaidUgx, notes, creditApplied, isBrokenEggsSale } = req.body ?? {};
 
   if (
     typeof buyerName !== "string" || buyerName.trim().length === 0 ||
@@ -55,7 +55,9 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
   }
 
   const resolvedTrays = traysSold ?? parseFloat((eggsSold / 30).toFixed(1));
-  const totalUgx = Math.round((eggsSold / 30) * pricePerTrayUgx);
+  const discount = typeof discountUgx === "number" && discountUgx >= 0 ? Math.round(discountUgx) : 0;
+  const grossTotal = Math.round((eggsSold / 30) * pricePerTrayUgx);
+  const totalUgx = Math.max(0, grossTotal - discount);
 
   const rawStatus = typeof paymentStatus === "string" ? paymentStatus : "paid";
   const validStatus = ["paid", "partial", "credit", "overpaid"].includes(rawStatus) ? rawStatus : "paid";
@@ -81,6 +83,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
       traysSold: resolvedTrays,
       eggsSold,
       pricePerTrayUgx,
+      discountUgx: discount,
       totalUgx,
       paymentStatus: validStatus,
       amountPaidUgx: resolvedAmountPaid,

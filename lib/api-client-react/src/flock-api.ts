@@ -229,6 +229,7 @@ export interface EggSale {
   traysSold: number | null;
   eggsSold: number;
   pricePerTrayUgx: number;
+  discountUgx: number;
   totalUgx: number;
   paymentStatus: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx: number;
@@ -244,6 +245,7 @@ export interface CreateEggSaleInput {
   eggsSold: number;
   traysSold?: number;
   pricePerTrayUgx: number;
+  discountUgx?: number;
   paymentStatus?: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx?: number;
   creditApplied?: boolean;
@@ -358,6 +360,7 @@ export interface BirdSale {
   date: string;
   birdsSold: number;
   pricePerBirdUgx: number;
+  discountUgx: number;
   totalUgx: number;
   paymentStatus: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx: number;
@@ -371,6 +374,7 @@ export interface CreateBirdSaleInput {
   date: string;
   birdsSold: number;
   pricePerBirdUgx: number;
+  discountUgx?: number;
   paymentStatus?: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx?: number;
   creditApplied?: boolean;

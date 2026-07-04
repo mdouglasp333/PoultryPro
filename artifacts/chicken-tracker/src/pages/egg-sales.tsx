@@ -148,8 +148,10 @@ function printReceipt(sale: EggSale) {
   <div class="row"><span class="label">Trays sold:</span><span class="value">${parseFloat((sale.eggsSold / 30).toFixed(1))}</span></div>
   <div class="row"><span class="label">Eggs (total):</span><span class="value">${sale.eggsSold.toLocaleString()}</span></div>
   <div class="row"><span class="label">Price / tray:</span><span class="value">${UGX(sale.pricePerTrayUgx)}</span></div>
+  ${(sale.discountUgx ?? 0) > 0 ? `<div class="row"><span class="label">Subtotal:</span><span class="value">${UGX(Math.round((sale.eggsSold / 30) * sale.pricePerTrayUgx))}</span></div>
+  <div class="row" style="color:#16a34a"><span class="label">Discount:</span><span class="value">− ${UGX(sale.discountUgx)}</span></div>` : ""}
   <div class="divider"></div>
-  <div class="row total-row"><span>TOTAL</span><span>${UGX(sale.totalUgx)}</span></div>
+  <div class="row total-row"><span>${(sale.discountUgx ?? 0) > 0 ? "NET TOTAL" : "TOTAL"}</span><span>${UGX(sale.totalUgx)}</span></div>
   <div class="divider"></div>
   ${statusLine}
   ${sale.notes ? `<div class="divider"></div><div class="row"><span class="label">Notes:</span><span>${sale.notes}</span></div>` : ""}
@@ -315,6 +317,7 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
     eggsSold: 0,
     traysSold: undefined,
     pricePerTrayUgx: 0,
+    discountUgx: 0,
     paymentStatus: "paid",
     amountPaidUgx: 0,
     notes: "",
@@ -389,7 +392,8 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
   }
 
   const derivedTrays = autoTrays ? parseFloat(((form.eggsSold || 0) / 30).toFixed(1)) : form.traysSold ?? 0;
-  const total = Math.round((form.eggsSold || 0) / 30 * (form.pricePerTrayUgx || 0));
+  const grossTotal = Math.round((form.eggsSold || 0) / 30 * (form.pricePerTrayUgx || 0));
+  const total = Math.max(0, grossTotal - (form.discountUgx || 0));
   const balance = form.paymentStatus === "paid" ? 0
     : form.paymentStatus === "credit" ? total
     : Math.max(0, total - (form.amountPaidUgx || 0));
@@ -747,10 +751,38 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
               required
             />
           </div>
-          {total > 0 && (
-            <div className="bg-primary/10 border border-primary/20 rounded-xl px-4 py-3 flex items-center justify-between">
-              <span className="text-sm font-semibold text-primary">Invoice Total</span>
-              <span className="text-lg font-bold text-primary">{UGX(total)}</span>
+          <div>
+            <label className="block text-sm font-semibold mb-1.5">Discount (UGX)</label>
+            <input
+              type="number"
+              min={0}
+              value={form.discountUgx || ""}
+              onChange={e => set("discountUgx", Number(e.target.value) || 0)}
+              placeholder="0 — no discount"
+              className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30"
+            />
+          </div>
+          {grossTotal > 0 && (
+            <div className="bg-primary/10 border border-primary/20 rounded-xl px-4 py-3">
+              {(form.discountUgx || 0) > 0 ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-sm text-primary/70">
+                    <span>Subtotal</span><span>{UGX(grossTotal)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-green-700 font-medium">
+                    <span>Discount</span><span>− {UGX(form.discountUgx || 0)}</span>
+                  </div>
+                  <div className="flex items-center justify-between font-bold text-primary border-t border-primary/20 pt-1.5">
+                    <span className="text-sm">Net Total</span>
+                    <span className="text-lg">{UGX(total)}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-primary">Invoice Total</span>
+                  <span className="text-lg font-bold text-primary">{UGX(total)}</span>
+                </div>
+              )}
             </div>
           )}
 
@@ -952,6 +984,9 @@ function SaleCard({ sale, canDelete, canManage }: SaleCardProps) {
           </div>
           <div>
             <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5"><TrendingUp className="w-3 h-3" /> Total</div>
+            {(sale.discountUgx ?? 0) > 0 && (
+              <div className="text-xs text-green-700 font-medium mb-0.5">Discount: − {UGX(sale.discountUgx)}</div>
+            )}
             <div className="text-sm font-bold text-primary">{UGX(sale.totalUgx)}</div>
             {isUnpaid && (
               <div className="text-xs text-red-600 font-medium mt-0.5">Balance: {UGX(balance)}</div>
