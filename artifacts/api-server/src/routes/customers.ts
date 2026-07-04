@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ilike, sql } from "drizzle-orm";
-import { db, customersTable } from "@workspace/db";
+import { db, customersTable, eggSalesTable, birdSalesTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -138,11 +138,23 @@ router.patch("/customers/:id", async (req, res): Promise<void> => {
 
   if (!existing) { res.status(404).json({ error: "Customer not found" }); return; }
 
+  const trimmedName = name.trim();
+
   const [updated] = await db
     .update(customersTable)
-    .set({ name: name.trim(), phone: phone?.trim() || null })
+    .set({ name: trimmedName, phone: phone?.trim() || null })
     .where(and(eq(customersTable.id, customerId), eq(customersTable.farmId, farmId)))
     .returning();
+
+  // Cascade name change to all existing sales records for this customer
+  await Promise.all([
+    db.update(eggSalesTable)
+      .set({ buyerName: trimmedName })
+      .where(eq(eggSalesTable.customerId, customerId)),
+    db.update(birdSalesTable)
+      .set({ buyerName: trimmedName })
+      .where(eq(birdSalesTable.customerId, customerId)),
+  ]);
 
   res.json(updated);
 });
