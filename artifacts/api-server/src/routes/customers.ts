@@ -103,6 +103,23 @@ router.get("/customers/balances", async (req, res): Promise<void> => {
   })));
 });
 
+// ── GET /customers/:id ─────────────────────────────────────────────────────────
+router.get("/customers/:id", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  if (!farmId) { res.status(400).json({ error: "No farm" }); return; }
+
+  const customerId = Number(req.params.id);
+  if (!Number.isFinite(customerId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const [customer] = await db
+    .select()
+    .from(customersTable)
+    .where(and(eq(customersTable.id, customerId), eq(customersTable.farmId, farmId)));
+
+  if (!customer) { res.status(404).json({ error: "Customer not found" }); return; }
+  res.json(customer);
+});
+
 // ── GET /customers ─────────────────────────────────────────────────────────────
 router.get("/customers", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;

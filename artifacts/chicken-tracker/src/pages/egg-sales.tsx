@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { Redirect } from "wouter";
+import { Redirect, Link } from "wouter";
 import { Layout } from "@/components/layout";
 import {
   useGetEggSales,
@@ -931,7 +931,13 @@ function SaleCard({ sale, canDelete, canManage }: SaleCardProps) {
         <div className="px-5 py-4 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
           <div>
             <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5"><User className="w-3 h-3" /> Buyer</div>
-            <div className="text-sm font-semibold">{sale.buyerName}</div>
+            {sale.customerId ? (
+              <Link href={`/customers/${sale.customerId}`} className="text-sm font-semibold text-primary hover:underline">
+                {sale.buyerName}
+              </Link>
+            ) : (
+              <div className="text-sm font-semibold">{sale.buyerName}</div>
+            )}
           </div>
           <div>
             <div className="flex items-center gap-1 text-xs text-muted-foreground mb-0.5"><Calendar className="w-3 h-3" /> Date</div>
@@ -1254,6 +1260,7 @@ export default function EggSalesPage() {
                 const groupOutstanding = group
                   .filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit")
                   .reduce((sum, s) => sum + getBalance(s), 0);
+                const groupCustomerId = group[0]?.customerId;
                 return (
                   <div key={name}>
                     <button
@@ -1266,7 +1273,15 @@ export default function EggSalesPage() {
                     >
                       <div className="flex items-center gap-3 flex-wrap">
                         <User className="w-4 h-4 text-primary flex-shrink-0" />
-                        <span className="font-bold text-sm">{name}</span>
+                        {groupCustomerId ? (
+                          <Link
+                            href={`/customers/${groupCustomerId}`}
+                            onClick={e => e.stopPropagation()}
+                            className="font-bold text-sm text-primary hover:underline"
+                          >{name}</Link>
+                        ) : (
+                          <span className="font-bold text-sm">{name}</span>
+                        )}
                         <span className="text-xs text-muted-foreground">
                           {group.length} {group.length === 1 ? "receipt" : "receipts"} · {UGX(groupTotal)}
                         </span>

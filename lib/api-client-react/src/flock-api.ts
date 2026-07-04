@@ -138,6 +138,18 @@ export function useSearchCustomers(q: string, options?: { query?: UseQueryOption
   });
 }
 
+export const getCustomer = (id: number) =>
+  customFetch<Customer>(`/api/customers/${id}`, { method: "GET" });
+
+export function useGetCustomer(id: number | null) {
+  return useQuery<Customer, Error>({
+    queryKey: ["/api/customers", id],
+    queryFn: () => getCustomer(id!),
+    enabled: id != null && id > 0,
+    staleTime: 30_000,
+  });
+}
+
 export const getCustomerBalance = (id: number) =>
   customFetch<CustomerBalance>(`/api/customers/${id}/balance`, { method: "GET" });
 
@@ -196,11 +208,12 @@ export function useUpdateCustomer(options?: UseMutationOptions<Customer, Error, 
   const queryClient = useQueryClient();
   return useMutation<Customer, Error, { id: number; name: string; phone?: string }>({
     mutationFn: ({ id, ...data }) => updateCustomer(id, data),
-    onSuccess: (...args) => {
+    onSuccess: (updated, ...rest) => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers/search"] });
+      queryClient.setQueryData(["/api/customers", updated.id], updated);
       queryClient.removeQueries({ queryKey: ["/api/customers/balance"] });
       queryClient.refetchQueries({ queryKey: ["/api/customers/balances"] });
-      options?.onSuccess?.(...args);
+      options?.onSuccess?.(updated, ...rest);
     },
     ...options,
   });
