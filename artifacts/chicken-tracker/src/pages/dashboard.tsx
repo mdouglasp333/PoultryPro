@@ -413,38 +413,38 @@ export default function Dashboard() {
 
       {!isUser && <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
         {/* Pricing Strategy Card */}
-        <div className="bg-gradient-to-br from-primary to-primary/80 rounded-2xl p-6 text-primary-foreground shadow-lg shadow-primary/20 flex flex-col gap-4">
+        <div className="bg-gradient-to-br from-sidebar to-sidebar/80 rounded-2xl p-6 text-sidebar-foreground shadow-lg shadow-black/20 flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-primary-foreground/80 font-medium uppercase tracking-wider text-sm">Pricing Strategy</h3>
-            <span className="text-primary-foreground/60 text-[10px] bg-primary-foreground/10 px-2 py-0.5 rounded-full font-medium">Full Cycle Projection</span>
+            <h3 className="text-sidebar-foreground/80 font-medium uppercase tracking-wider text-sm">Pricing Strategy</h3>
+            <span className="text-sidebar-foreground/60 text-[10px] bg-sidebar-foreground/10 px-2 py-0.5 rounded-full font-medium">Full Cycle Projection</span>
           </div>
 
           {/* Suggested price — the main guidance number */}
           <div>
-            <p className="text-primary-foreground/70 text-xs mb-1">
+            <p className="text-sidebar-foreground/70 text-xs mb-1">
               Sell at minimum — {formatNum((data.profitMarginPct ?? 0.3) * 100)}% margin included
             </p>
             <p className="text-4xl font-display font-bold leading-none">{formatUGX(data.suggestedPricePerTray)}</p>
-            <p className="text-primary-foreground/60 text-xs mt-1">per tray (30 eggs)</p>
+            <p className="text-sidebar-foreground/60 text-xs mt-1">per tray (30 eggs)</p>
           </div>
 
-          <div className="border-t border-primary-foreground/20 pt-3 grid grid-cols-2 gap-3">
+          <div className="border-t border-sidebar-foreground/20 pt-3 grid grid-cols-2 gap-3">
             <div>
-              <p className="text-primary-foreground/70 text-xs">Break-even / Tray</p>
+              <p className="text-sidebar-foreground/70 text-xs">Break-even / Tray</p>
               <p className="font-bold">{formatUGX(data.breakEvenPricePerTray)}</p>
-              <p className="text-primary-foreground/50 text-[10px]">minimum to not lose money</p>
+              <p className="text-sidebar-foreground/50 text-[10px]">minimum to not lose money</p>
             </div>
             <div>
-              <p className="text-primary-foreground/70 text-xs">Cost / Egg</p>
+              <p className="text-sidebar-foreground/70 text-xs">Cost / Egg</p>
               <p className="font-bold">{formatUGX(data.costPerEgg)}</p>
-              <p className="text-primary-foreground/50 text-[10px]">expenses ÷ projected cycle eggs</p>
+              <p className="text-sidebar-foreground/50 text-[10px]">expenses ÷ projected cycle eggs</p>
             </div>
           </div>
 
           {/* Market comparison */}
-          <div className="bg-primary-foreground/10 rounded-xl p-3 border border-primary-foreground/20">
+          <div className="bg-sidebar-foreground/10 rounded-xl p-3 border border-sidebar-foreground/20">
             <div className="flex justify-between items-center">
-              <p className="text-primary-foreground/80 text-xs font-medium uppercase tracking-wide">Market Price / Tray</p>
+              <p className="text-sidebar-foreground/80 text-xs font-medium uppercase tracking-wide">Market Price / Tray</p>
               <p className="font-bold">{formatUGX(data.marketPricePerTray)}</p>
             </div>
             <div className="flex items-center gap-1.5 mt-2">
