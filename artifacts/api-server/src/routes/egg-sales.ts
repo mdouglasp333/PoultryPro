@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc, count, inArray } from "drizzle-orm";
-import { db, eggSalesTable, customerCreditsTable, flocksTable } from "@workspace/db";
+import { db, eggSalesTable, flocksTable } from "@workspace/db";
 
 const router: IRouter = Router();
 
@@ -146,17 +146,7 @@ router.delete("/egg-sales/:id", async (req, res): Promise<void> => {
 
   if (!deleted) { res.status(404).json({ error: "Sale not found" }); return; }
 
-  // If the customer had paid any amount, save it as a credit so it is not lost
-  if (deleted.customerId && farmId && (deleted.amountPaidUgx ?? 0) > 0) {
-    await db.insert(customerCreditsTable).values({
-      customerId: deleted.customerId,
-      farmId,
-      amountUgx: deleted.amountPaidUgx,
-      note: `Credit from deleted egg sale receipt ${deleted.receiptNumber}`,
-    });
-  }
-
-  res.json({ ok: true, creditCreated: !!(deleted.customerId && (deleted.amountPaidUgx ?? 0) > 0) });
+  res.json({ ok: true });
 });
 
 export default router;
