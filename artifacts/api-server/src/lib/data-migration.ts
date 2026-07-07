@@ -1,6 +1,6 @@
-import { db, dailyRecordsTable, expensesTable, vaccinationsTable, birdSalesTable } from "@workspace/db";
+import { db, dailyRecordsTable, expensesTable, vaccinationsTable, birdSalesTable, customerCreditsTable } from "@workspace/db";
 import { count, ne, and } from "drizzle-orm";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, like } from "drizzle-orm";
 
 const FLOCK_ID = 1;
 const EXPECTED_DAILY_RECORDS = 41;
@@ -239,4 +239,22 @@ export async function ensureEggSalesTable(): Promise<void> {
     UPDATE egg_sales SET amount_paid_ugx = total_ugx WHERE payment_status = 'paid' AND amount_paid_ugx = 0
   `);
   console.log("[egg-sales] Table ready.");
+}
+
+/**
+ * Removes any customer_credits entries that were auto-created when receipts
+ * were cancelled. These should never have been recorded as credits.
+ * Safe to run on every startup — is a no-op once the rows are gone.
+ */
+export async function clearDeletedReceiptCredits(): Promise<void> {
+  const deleted = await db
+    .delete(customerCreditsTable)
+    .where(like(customerCreditsTable.note, "Credit from deleted%"))
+    .returning({ id: customerCreditsTable.id });
+
+  if (deleted.length > 0) {
+    console.log(`[credits-cleanup] Removed ${deleted.length} stale receipt credit(s).`);
+  } else {
+    console.log("[credits-cleanup] No stale receipt credits found — skipping.");
+  }
 }

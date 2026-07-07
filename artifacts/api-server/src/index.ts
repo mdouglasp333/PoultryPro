@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -60,5 +60,9 @@ app.listen(port, (err) => {
 
   ensureCustomersTable().catch((e) =>
     logger.warn({ err: e }, "Customers table creation failed (non-fatal)")
+  );
+
+  clearDeletedReceiptCredits().catch((e) =>
+    logger.warn({ err: e }, "Receipt credits cleanup failed (non-fatal)")
   );
 });
