@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable, eggProductionTable, eggSalesTable, birdSalesTable } from "@workspace/db";
+import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable, eggProductionTable, eggSalesTable, birdSalesTable, vaccinationsTable } from "@workspace/db";
 import { GetSummaryResponse } from "@workspace/api-zod";
 import { and, asc, eq, sum } from "drizzle-orm";
 import { TtlCache } from "../lib/cache";
@@ -289,17 +289,27 @@ router.get("/summary", async (req, res): Promise<void> => {
   let nextDewormingDate: string | null = null;
 
   if (flock) {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const start = new Date(flock.startDate); start.setHours(0, 0, 0, 0);
-    const daysFromStart = Math.floor((today.getTime() - start.getTime()) / 86400000);
+    // Derive recurring reminders from the actual vaccination schedule table so
+    // this banner always agrees with the Vaccination Calendar — instead of a
+    // separate hardcoded cycle that could drift out of sync with it.
+    // Overdue (not-yet-checked-off) doses are already surfaced by the "missed"
+    // banner, so this picks the next dose that is not yet overdue.
+    const todayStr = new Date().toISOString().split("T")[0];
+    const vaccRows = await db
+      .select()
+      .from(vaccinationsTable)
+      .where(eq(vaccinationsTable.flockId, flock.id))
+      .orderBy(asc(vaccinationsTable.dayOffset));
 
-    let nextNcdDay = 160;
-    while (nextNcdDay <= daysFromStart) nextNcdDay += 56;
-    nextNcdIbDate = addDaysToDate(flock.startDate, nextNcdDay);
+    const nextNcd = vaccRows.find(
+      (v) => !v.done && v.vaccine === "Newcastle + IB" && addDaysToDate(flock.startDate, v.dayOffset - 1) >= todayStr
+    );
+    if (nextNcd) nextNcdIbDate = addDaysToDate(flock.startDate, nextNcd.dayOffset - 1);
 
-    let nextDewormDay = 48;
-    while (nextDewormDay <= daysFromStart) nextDewormDay += 91;
-    nextDewormingDate = addDaysToDate(flock.startDate, nextDewormDay);
+    const nextDeworm = vaccRows.find(
+      (v) => !v.done && v.vaccine === "Dewormer" && addDaysToDate(flock.startDate, v.dayOffset - 1) >= todayStr
+    );
+    if (nextDeworm) nextDewormingDate = addDaysToDate(flock.startDate, nextDeworm.dayOffset - 1);
   }
 
   // Build daily financials for profit breakdown panels

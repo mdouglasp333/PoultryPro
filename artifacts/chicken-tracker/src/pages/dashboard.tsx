@@ -617,7 +617,7 @@ export default function Dashboard() {
                       Newcastle + Infectious Bronchitis — {ncdDays <= 0 ? 'due today!' : ncdDays === 1 ? 'due tomorrow' : `due in ${ncdDays} days`}
                     </p>
                     <p className={`text-xs mt-0.5 ${ncdDays <= 0 ? 'text-red-600' : 'text-amber-600'}`}>
-                      Recurring every 8 weeks · Next dose: {format(ncdDate, 'MMM dd, yyyy')} · Coarse Spray / Drinking Water
+                      Per vaccination schedule · Next dose: {format(ncdDate, 'MMM dd, yyyy')} · Coarse Spray / Drinking Water
                     </p>
                   </div>
                 </div>
@@ -636,7 +636,7 @@ export default function Dashboard() {
                       Deworming — {dewormDays <= 0 ? 'due today!' : dewormDays === 1 ? 'due tomorrow' : `due in ${dewormDays} days`}
                     </p>
                     <p className={`text-xs mt-0.5 ${dewormDays <= 0 ? 'text-red-600' : 'text-amber-600'}`}>
-                      Recurring every 3 months · Next dose: {format(dewormDate, 'MMM dd, yyyy')} · Oral / Drinking Water
+                      Per vaccination schedule · Next dose: {format(dewormDate, 'MMM dd, yyyy')} · Oral / Drinking Water
                     </p>
                   </div>
                 </div>
