@@ -1,0 +1,2 @@
+- [PoultryPro vaccination reminders](poultry-vaccination-reminders.md) — dashboard "next due" banners must be derived from the vaccinations table, never a separate hardcoded cycle.
+- [PoultryPro prod data changes](poultry-prod-data-changes.md) — dev DB writes don't carry to production; data fixes need a startup migration, not just a direct SQL update.

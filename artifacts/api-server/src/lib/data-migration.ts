@@ -258,3 +258,30 @@ export async function clearDeletedReceiptCredits(): Promise<void> {
     console.log("[credits-cleanup] No stale receipt credits found — skipping.");
   }
 }
+
+/**
+ * Marks the Week 20 / Week 24 / Week 29 Newcastle + IB doses for flock 1 as
+ * done — these were confirmed as actually administered but had not been
+ * checked off in the app, which caused the dashboard's "next due" reminder
+ * to disagree with reality. Safe to run on every startup — is a no-op once
+ * the rows are already marked done.
+ */
+export async function markConfirmedNcdIbDosesDone(): Promise<void> {
+  const updated = await db
+    .update(vaccinationsTable)
+    .set({ done: true })
+    .where(
+      and(
+        eq(vaccinationsTable.flockId, FLOCK_ID),
+        sql`${vaccinationsTable.dayOffset} IN (140, 168, 203)`,
+        eq(vaccinationsTable.done, false)
+      )
+    )
+    .returning({ id: vaccinationsTable.id });
+
+  if (updated.length > 0) {
+    console.log(`[ncd-ib-catchup] Marked ${updated.length} confirmed Newcastle + IB dose(s) as done.`);
+  } else {
+    console.log("[ncd-ib-catchup] No pending confirmed doses to mark — skipping.");
+  }
+}
