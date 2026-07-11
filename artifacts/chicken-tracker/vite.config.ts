@@ -14,24 +14,23 @@ if (rawPort && (Number.isNaN(port) || port <= 0)) {
 const basePath = process.env.BASE_PATH ?? "/";
 
 // Only load Replit-specific plugins when running inside the Replit environment.
+// All of these are development-only — none should ship in the production bundle
+// because they inject scripts that connect back to *.replit.dev (Replit's auth
+// proxy), which is unreachable from most Wi-Fi networks.
 const replitPlugins =
-  process.env.REPL_ID !== undefined
+  process.env.REPL_ID !== undefined && process.env.NODE_ENV !== "production"
     ? [
         await import("@replit/vite-plugin-runtime-error-modal").then((m) =>
           m.default()
         ),
-        ...(process.env.NODE_ENV !== "production"
-          ? [
-              await import("@replit/vite-plugin-cartographer").then((m) =>
-                m.cartographer({
-                  root: path.resolve(import.meta.dirname, ".."),
-                })
-              ),
-              await import("@replit/vite-plugin-dev-banner").then((m) =>
-                m.devBanner()
-              ),
-            ]
-          : []),
+        await import("@replit/vite-plugin-cartographer").then((m) =>
+          m.cartographer({
+            root: path.resolve(import.meta.dirname, ".."),
+          })
+        ),
+        await import("@replit/vite-plugin-dev-banner").then((m) =>
+          m.devBanner()
+        ),
       ]
     : [];
 
