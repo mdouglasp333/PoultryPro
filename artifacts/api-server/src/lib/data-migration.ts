@@ -333,6 +333,45 @@ export async function seedTransactionBalances(): Promise<void> {
 }
 
 /**
+ * One-time backfill: attributes all existing expenses that have no linked
+ * transaction record to the donation_fund.  Idempotent — skips any expense
+ * that already has a matching transaction (reference_type='expense',
+ * reference_id=expense.id).  Adjusts the donation_fund balance by the total
+ * amount inserted.
+ */
+export async function backfillExpensesToDonationFund(): Promise<void> {
+  const result = await db.execute(sql`
+    WITH inserted AS (
+      INSERT INTO transactions
+        (farm_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
+      SELECT
+        e.farm_id,
+        e.date::date,
+        'Expense',
+        'donation_fund',
+        e.category,
+        e.amount_ugx,
+        e.notes,
+        'expense',
+        e.id
+      FROM expenses e
+      WHERE NOT EXISTS (
+        SELECT 1 FROM transactions t
+        WHERE t.reference_type = 'expense'
+          AND t.reference_id = e.id
+      )
+      RETURNING amount_ugx
+    )
+    UPDATE balances
+    SET balance_ugx = balance_ugx - (SELECT COALESCE(SUM(amount_ugx), 0) FROM inserted),
+        updated_at  = NOW()
+    WHERE farm_id = 1
+      AND fund_source = 'donation_fund'
+  `);
+  console.log("[backfill] Expenses attributed to donation_fund. Rows result:", JSON.stringify(result));
+}
+
+/**
  * Marks the Week 20 / Week 24 / Week 29 Newcastle + IB doses for flock 1 as
  * done — these were confirmed as actually administered but had not been
  * checked off in the app, which caused the dashboard's "next due" reminder
