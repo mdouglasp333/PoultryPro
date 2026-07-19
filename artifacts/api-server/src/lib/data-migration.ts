@@ -345,8 +345,8 @@ export async function backfillExpensesToDonationFund(): Promise<void> {
       INSERT INTO transactions
         (farm_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
       SELECT
-        e.farm_id,
-        e.date::date,
+        1,
+        e.date,
         'Expense',
         'donation_fund',
         e.category,
