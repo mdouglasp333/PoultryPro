@@ -10,7 +10,7 @@ import {
   UpdateExpenseResponse,
   DeleteExpenseParams,
 } from "@workspace/api-zod";
-import { debitFundInTx } from "./transactions";
+import { debitFundInTx, creditFundInTx } from "./transactions";
 
 const router: IRouter = Router();
 
@@ -107,17 +107,69 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [row] = await db
-    .update(expensesTable)
-    .set(parsed.data)
-    .where(eq(expensesTable.id, params.data.id))
-    .returning();
+  let updatedRow: typeof expensesTable.$inferSelect | undefined;
 
-  if (!row) {
-    res.status(404).json({ error: "Expense not found" });
+  try {
+    await db.transaction(async (tx) => {
+      const [oldRow] = await tx
+        .select()
+        .from(expensesTable)
+        .where(eq(expensesTable.id, params.data.id));
+
+      if (!oldRow) {
+        throw Object.assign(new Error("NOT_FOUND"), {});
+      }
+
+      const [row] = await tx
+        .update(expensesTable)
+        .set(parsed.data)
+        .where(eq(expensesTable.id, params.data.id))
+        .returning();
+
+      updatedRow = row;
+
+      if (parsed.data.amountUgx !== undefined) {
+        const oldAmount = Math.round(Number(oldRow.amountUgx));
+        const newAmount = Math.round(parsed.data.amountUgx);
+        const delta = newAmount - oldAmount;
+
+        if (delta !== 0) {
+          const effectiveDate = parsed.data.date ?? oldRow.date;
+          const effectiveCategory = parsed.data.category ?? oldRow.category;
+
+          if (delta > 0) {
+            await debitFundInTx(tx, {
+              fund: "cash_at_hand",
+              amountUgx: delta,
+              date: effectiveDate,
+              category: effectiveCategory,
+              notes: `Expense #${params.data.id} amount adjustment (+${delta.toLocaleString()} UGX)`,
+            });
+          } else {
+            await creditFundInTx(tx, {
+              fund: "cash_at_hand",
+              amountUgx: Math.abs(delta),
+              date: effectiveDate,
+              category: effectiveCategory,
+              notes: `Expense #${params.data.id} amount adjustment (${delta.toLocaleString()} UGX)`,
+              referenceType: "expense_adjustment",
+              referenceId: params.data.id,
+            });
+          }
+        }
+      }
+    });
+  } catch (err: any) {
+    if (err.message === "NOT_FOUND") {
+      res.status(404).json({ error: "Expense not found" });
+    } else {
+      req.log.error({ err }, "Failed to update expense");
+      res.status(500).json({ error: "Failed to update expense." });
+    }
     return;
   }
-  res.json(UpdateExpenseResponse.parse(row));
+
+  res.json(UpdateExpenseResponse.parse(updatedRow!));
 });
 
 router.delete("/expenses/:id", async (req, res): Promise<void> => {
