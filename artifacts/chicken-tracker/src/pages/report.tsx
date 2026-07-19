@@ -1253,6 +1253,7 @@ function FinancialTab({
   setViewMode: (v: "active" | "farm" | number) => void;
 }) {
   const { activeFlock } = useFlock();
+  const [profitBreakdownOpen, setProfitBreakdownOpen] = useState(false);
 
   const formatUGX = (v: number) =>
     new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
@@ -1543,17 +1544,31 @@ function FinancialTab({
       {/* Customer Account Balances */}
       <CustomerBalancesSection formatUGX={formatUGX} />
 
-      {/* Profit trend chart */}
+      {/* Profit trend chart — collapsible */}
       {(summary as any)?.dailyFinancials?.length > 0 && (
-        <ProfitBreakdown
-          dailyFinancials={(summary as any).dailyFinancials}
-          flockType="layer"
-          overrideTotals={{
-            revenue: s.totalRevenue,
-            expenses: s.totalOtherExpenses,
-            profit: s.netProfit,
-          }}
-        />
+        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+          <button
+            type="button"
+            onClick={() => setProfitBreakdownOpen(o => !o)}
+            className="w-full px-6 py-4 flex items-center justify-between gap-4 hover:bg-muted/30 transition-colors text-left"
+          >
+            <span className="font-display font-bold text-base">Profit Breakdown</span>
+            <ChevronDown className={`w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform ${profitBreakdownOpen ? "" : "-rotate-90"}`} />
+          </button>
+          {profitBreakdownOpen && (
+            <div className="border-t border-border">
+              <ProfitBreakdown
+                dailyFinancials={(summary as any).dailyFinancials}
+                flockType="layer"
+                overrideTotals={{
+                  revenue: s.totalRevenue,
+                  expenses: s.totalOtherExpenses,
+                  profit: s.netProfit,
+                }}
+              />
+            </div>
+          )}
+        </div>
       )}
 
       {/* Fund Ledger */}
