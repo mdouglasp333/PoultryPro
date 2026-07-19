@@ -60,6 +60,57 @@ export async function creditFund(opts: Parameters<typeof creditFundInTx>[1]): Pr
   await db.transaction((tx) => creditFundInTx(tx, opts));
 }
 
+/**
+ * Debit a fund balance and insert a transaction row within an existing
+ * drizzle transaction context. Returns the balance BEFORE the debit so the
+ * caller can detect an overdraft. The debit is always applied — the caller
+ * decides whether to surface a warning.
+ */
+export async function debitFundInTx(
+  tx: DrizzleTx,
+  opts: {
+    fund: "cash_at_hand" | "donation_fund";
+    amountUgx: number;
+    date: string;
+    category: string;
+    notes?: string;
+  }
+): Promise<{ balanceBefore: number }> {
+  const amount = Math.round(opts.amountUgx);
+  const balResult = await tx.execute(sql`
+    SELECT balance_ugx FROM balances
+    WHERE farm_id = ${FARM_ID} AND fund_source = ${opts.fund}
+    FOR UPDATE
+  `);
+  const balanceBefore = Number((balResult as any).rows?.[0]?.balance_ugx ?? (Array.isArray(balResult) ? (balResult as any[])[0]?.balance_ugx : 0) ?? 0);
+  await tx.execute(sql`
+    UPDATE balances
+    SET balance_ugx = balance_ugx - ${amount},
+        updated_at = NOW()
+    WHERE farm_id = ${FARM_ID} AND fund_source = ${opts.fund}
+  `);
+  await tx.execute(sql`
+    INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes)
+    VALUES (
+      ${FARM_ID},
+      ${opts.date},
+      'Expense',
+      ${opts.fund},
+      ${opts.category},
+      ${amount},
+      ${opts.notes ?? null}
+    )
+  `);
+  return { balanceBefore };
+}
+
+/**
+ * Convenience wrapper that opens its own db.transaction().
+ */
+export async function debitFund(opts: Parameters<typeof debitFundInTx>[1]): Promise<{ balanceBefore: number }> {
+  return db.transaction((tx) => debitFundInTx(tx, opts));
+}
+
 // ── GET /api/balances ─────────────────────────────────────────────────────────
 router.get("/balances", async (_req, res): Promise<void> => {
   const result = await db.execute(sql`

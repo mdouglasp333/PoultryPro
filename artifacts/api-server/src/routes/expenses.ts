@@ -10,6 +10,7 @@ import {
   UpdateExpenseResponse,
   DeleteExpenseParams,
 } from "@workspace/api-zod";
+import { debitFundInTx } from "./transactions";
 
 const router: IRouter = Router();
 
@@ -53,11 +54,42 @@ router.post("/expenses", async (req, res): Promise<void> => {
     return;
   }
 
-  const [row] = await db
-    .insert(expensesTable)
-    .values({ ...parsed.data, flockId: req.activeFlockId ?? null })
-    .returning();
-  res.json(CreateExpenseResponse.parse(row));
+  let row: typeof expensesTable.$inferSelect;
+  let overdraft = false;
+  let cashBalanceBefore = 0;
+
+  try {
+    await db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(expensesTable)
+        .values({ ...parsed.data, flockId: req.activeFlockId ?? null })
+        .returning();
+      row = inserted;
+
+      const { balanceBefore } = await debitFundInTx(tx, {
+        fund: "cash_at_hand",
+        amountUgx: parsed.data.amountUgx,
+        date: parsed.data.date,
+        category: parsed.data.category,
+        notes: parsed.data.notes ?? undefined,
+      });
+
+      cashBalanceBefore = balanceBefore;
+      overdraft = parsed.data.amountUgx > balanceBefore;
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to save expense");
+    res.status(500).json({ error: "Failed to save expense." });
+    return;
+  }
+
+  const responseBody: Record<string, unknown> = { ...CreateExpenseResponse.parse(row!) };
+  if (overdraft) {
+    responseBody.warning = `Cash at Hand balance was ${cashBalanceBefore.toLocaleString()} UGX — insufficient to cover this expense of ${Math.round(parsed.data.amountUgx).toLocaleString()} UGX. Balance is now negative.`;
+    responseBody.overdraft = true;
+    responseBody.cashBalanceBefore = cashBalanceBefore;
+  }
+  res.json(responseBody);
 });
 
 router.put("/expenses/:id", async (req, res): Promise<void> => {

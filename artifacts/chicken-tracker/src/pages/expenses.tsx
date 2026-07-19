@@ -82,6 +82,7 @@ export default function Expenses() {
   const [saved, setSaved] = useState<"created" | "updated" | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<AutoSaveStatus>("idle");
+  const [overdraftWarning, setOverdraftWarning] = useState<string | null>(null);
   const userModifiedRef = useRef(false);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -135,6 +136,7 @@ export default function Expenses() {
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
     queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
   };
 
   function onSubmit(data: ExpenseFormValues) {
@@ -177,11 +179,16 @@ export default function Expenses() {
       createMutation.mutate(
         { data },
         {
-          onSuccess: () => {
+          onSuccess: (responseData) => {
             invalidate();
             form.reset({ date: today, category: "", amountUgx: 0, notes: "" });
             setSaved("created");
             setAutoSaveStatus("saved");
+            const rd = responseData as unknown as { overdraft?: boolean; warning?: string };
+            if (rd?.overdraft && rd?.warning) {
+              setOverdraftWarning(rd.warning);
+              setTimeout(() => setOverdraftWarning(null), 10000);
+            }
             setTimeout(() => { setSaved(null); setAutoSaveStatus("idle"); }, 2500);
           },
           onError: () => {
@@ -471,6 +478,13 @@ export default function Expenses() {
                 </button>
               </div>
             </form>
+
+            {overdraftWarning && (
+              <div className="mt-4 flex items-start gap-3 bg-amber-50 border border-amber-300 text-amber-800 rounded-xl px-4 py-3 text-sm">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>{overdraftWarning}</span>
+              </div>
+            )}
           </div>}
 
           {/* ── Records panel (right) ── */}
