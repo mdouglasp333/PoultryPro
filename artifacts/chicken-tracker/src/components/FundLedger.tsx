@@ -1,17 +1,18 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query";
+import { useState, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import {
   Banknote,
   ArrowUpCircle,
   ArrowDownCircle,
+  Wallet,
   ChevronDown,
   ChevronRight,
   AlertCircle,
   Receipt,
   Trash2,
-  Wallet,
+  Search,
+  ChevronLeft,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { customFetch } from "@workspace/api-client-react";
@@ -20,10 +21,18 @@ function ugx(n: number | null | undefined) {
   return `UGX ${Math.round(n ?? 0).toLocaleString()}`;
 }
 
-const FUND_LABELS: Record<string, string> = {
+const SOURCE_LABELS: Record<string, string> = {
   cash_at_hand: "Cash at Hand",
   donation_fund: "Donation Fund",
 };
+
+const TYPE_COLORS: Record<string, string> = {
+  Income: "bg-green-100 text-green-700",
+  Expense: "bg-red-100 text-red-700",
+  Donation: "bg-blue-100 text-blue-700",
+};
+
+const PAGE_SIZE = 20;
 
 export function FundLedger() {
   const { canAdmin } = useAuth();
@@ -31,71 +40,92 @@ export function FundLedger() {
   const todayStr = new Date().toISOString().split("T")[0];
 
   const { data: balances, isLoading: balLoading } = useQuery({
-    queryKey: ["/api/fund-balances"],
-    queryFn: () => customFetch<{ cashAtHand: number; donationFund: number }>("/api/fund-balances"),
+    queryKey: ["/api/balances"],
+    queryFn: () => customFetch<{ cashAtHand: number; donationFund: number; combined: number }>("/api/balances"),
     staleTime: 10_000,
   });
 
   const { data: txRaw, isLoading: txLoading } = useQuery({
-    queryKey: ["/api/fund-transactions"],
-    queryFn: () => customFetch<any[]>("/api/fund-transactions"),
+    queryKey: ["/api/transactions"],
+    queryFn: () => customFetch<any[]>("/api/transactions"),
     staleTime: 10_000,
   });
 
-  const allTransactions: any[] = Array.isArray(txRaw) ? txRaw : ((txRaw as any)?.rows ?? []);
+  const allTx: any[] = Array.isArray(txRaw) ? txRaw : ((txRaw as any)?.rows ?? []);
 
   const [form, setForm] = useState({
     date: todayStr,
-    fund: "cash_at_hand",
-    type: "credit",
+    type: "Income" as "Income" | "Expense" | "Donation",
+    sourceOrDestination: "cash_at_hand" as "cash_at_hand" | "donation_fund",
+    category: "",
     amountUgx: "",
-    description: "",
+    notes: "",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [showForm, setShowForm] = useState(false);
-  const [filterFund, setFilterFund] = useState<"all" | "cash_at_hand" | "donation_fund">("all");
+  const [search, setSearch] = useState("");
+  const [filterType, setFilterType] = useState("all");
+  const [filterSource, setFilterSource] = useState("all");
+  const [page, setPage] = useState(1);
 
   const cashAtHand = balances?.cashAtHand ?? 0;
   const donationFund = balances?.donationFund ?? 0;
-  const totalFunds = cashAtHand + donationFund;
+  const combined = balances?.combined ?? 0;
 
-  const transactions = filterFund === "all"
-    ? allTransactions
-    : allTransactions.filter((tx: any) => tx.fund === filterFund);
+  const transactions = useMemo(() => {
+    let list = allTx;
+    if (filterType !== "all") list = list.filter((tx: any) => tx.type === filterType);
+    if (filterSource !== "all") list = list.filter((tx: any) => tx.source_or_destination === filterSource);
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      list = list.filter((tx: any) =>
+        tx.category?.toLowerCase().includes(q) ||
+        tx.notes?.toLowerCase().includes(q) ||
+        tx.type?.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [allTx, filterType, filterSource, search]);
+
+  const totalPages = Math.max(1, Math.ceil(transactions.length / PAGE_SIZE));
+  const pageStart = (page - 1) * PAGE_SIZE;
+  const paginated = transactions.slice(pageStart, pageStart + PAGE_SIZE);
+
+  function resetPage() { setPage(1); }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
     const amount = parseFloat(form.amountUgx);
     if (isNaN(amount) || amount <= 0) { setFormError("Enter a valid amount."); return; }
-    if (!form.description.trim()) { setFormError("Description is required."); return; }
+    if (!form.category.trim()) { setFormError("Category is required."); return; }
 
-    const balance = form.fund === "cash_at_hand" ? cashAtHand : donationFund;
-    if (form.type === "debit" && amount > balance) {
-      setFormError(`Insufficient balance. ${FUND_LABELS[form.fund]} has ${ugx(balance)}.`);
+    const balance = form.sourceOrDestination === "cash_at_hand" ? cashAtHand : donationFund;
+    if (form.type === "Expense" && amount > balance) {
+      setFormError(`Insufficient balance. ${SOURCE_LABELS[form.sourceOrDestination]} has ${ugx(balance)}.`);
       return;
     }
 
     setSubmitting(true);
     try {
-      await customFetch("/api/fund-transactions", {
+      await customFetch("/api/transactions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           date: form.date,
-          fund: form.fund,
           type: form.type,
+          sourceOrDestination: form.sourceOrDestination,
+          category: form.category.trim(),
           amountUgx: amount,
-          description: form.description.trim(),
-          referenceType: "manual",
+          notes: form.notes.trim() || null,
         }),
       });
-      setForm({ date: todayStr, fund: "cash_at_hand", type: "credit", amountUgx: "", description: "" });
+      setForm({ date: todayStr, type: "Income", sourceOrDestination: "cash_at_hand", category: "", amountUgx: "", notes: "" });
       setShowForm(false);
-      qc.invalidateQueries({ queryKey: ["/api/fund-balances"] });
-      qc.invalidateQueries({ queryKey: ["/api/fund-transactions"] });
+      qc.invalidateQueries({ queryKey: ["/api/balances"] });
+      qc.invalidateQueries({ queryKey: ["/api/transactions"] });
     } catch (err: any) {
       setFormError(err?.message ?? "Failed to save transaction.");
     } finally {
@@ -104,12 +134,12 @@ export function FundLedger() {
   }
 
   async function handleDelete(id: number) {
-    if (!confirm("Delete this transaction?")) return;
+    if (!confirm("Delete this transaction? The balance will be reversed.")) return;
     setDeletingId(id);
     try {
-      await customFetch(`/api/fund-transactions/${id}`, { method: "DELETE" });
-      qc.invalidateQueries({ queryKey: ["/api/fund-balances"] });
-      qc.invalidateQueries({ queryKey: ["/api/fund-transactions"] });
+      await customFetch(`/api/transactions/${id}`, { method: "DELETE" });
+      qc.invalidateQueries({ queryKey: ["/api/balances"] });
+      qc.invalidateQueries({ queryKey: ["/api/transactions"] });
     } catch {
     } finally {
       setDeletingId(null);
@@ -127,11 +157,9 @@ export function FundLedger() {
           </div>
           {balLoading
             ? <div className="h-8 bg-muted animate-pulse rounded" />
-            : <p className={`text-2xl font-display font-bold ${cashAtHand < 0 ? "text-destructive" : "text-green-700"}`}>
-                {ugx(cashAtHand)}
-              </p>
+            : <p className={`text-2xl font-display font-bold ${cashAtHand < 0 ? "text-destructive" : "text-green-700"}`}>{ugx(cashAtHand)}</p>
           }
-          <p className="text-xs text-muted-foreground mt-1">Running balance from all cash in / out</p>
+          <p className="text-xs text-muted-foreground mt-1">Farm operations cash balance</p>
         </div>
 
         <div className="bg-card border border-border rounded-2xl px-5 py-4 shadow-sm">
@@ -141,29 +169,25 @@ export function FundLedger() {
           </div>
           {balLoading
             ? <div className="h-8 bg-muted animate-pulse rounded" />
-            : <p className={`text-2xl font-display font-bold ${donationFund < 0 ? "text-destructive" : "text-blue-700"}`}>
-                {ugx(donationFund)}
-              </p>
+            : <p className={`text-2xl font-display font-bold ${donationFund < 0 ? "text-destructive" : "text-blue-700"}`}>{ugx(donationFund)}</p>
           }
-          <p className="text-xs text-muted-foreground mt-1">Separate reserve fund balance</p>
+          <p className="text-xs text-muted-foreground mt-1">External donor contributions</p>
         </div>
 
         <div className="bg-card border border-border rounded-2xl px-5 py-4 shadow-sm">
           <div className="flex items-center gap-2 mb-2">
             <Wallet className="w-4 h-4 text-primary" />
-            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Total Funds</span>
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Combined Balance</span>
           </div>
           {balLoading
             ? <div className="h-8 bg-muted animate-pulse rounded" />
-            : <p className={`text-2xl font-display font-bold ${totalFunds < 0 ? "text-destructive" : "text-primary"}`}>
-                {ugx(totalFunds)}
-              </p>
+            : <p className={`text-2xl font-display font-bold ${combined < 0 ? "text-destructive" : "text-primary"}`}>{ugx(combined)}</p>
           }
-          <p className="text-xs text-muted-foreground mt-1">Combined balance across all funds</p>
+          <p className="text-xs text-muted-foreground mt-1">Total across all funds</p>
         </div>
       </div>
 
-      {/* Manual Transaction Form (admin only) */}
+      {/* Log Transaction Form (admin only) */}
       {canAdmin && (
         <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
           <button
@@ -171,7 +195,7 @@ export function FundLedger() {
             className="w-full flex items-center gap-2 px-5 py-4 text-left hover:bg-muted/40 transition-colors"
           >
             <ArrowDownCircle className="w-4 h-4 text-primary" />
-            <span className="font-display font-bold text-sm">Record Manual Transaction</span>
+            <span className="font-display font-bold text-sm">Log Transaction</span>
             {showForm ? <ChevronDown className="w-4 h-4 ml-auto text-muted-foreground" /> : <ChevronRight className="w-4 h-4 ml-auto text-muted-foreground" />}
           </button>
           {showForm && (
@@ -188,25 +212,35 @@ export function FundLedger() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1">Fund</label>
+                  <label className="block text-xs font-semibold text-muted-foreground mb-1">Type</label>
                   <select
-                    value={form.fund}
-                    onChange={e => setForm(f => ({ ...f, fund: e.target.value }))}
+                    value={form.type}
+                    onChange={e => {
+                      const t = e.target.value as typeof form.type;
+                      setForm(f => ({
+                        ...f,
+                        type: t,
+                        sourceOrDestination: t === "Donation" ? "donation_fund" : "cash_at_hand",
+                      }));
+                    }}
+                    className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none bg-background"
+                  >
+                    <option value="Income">Income</option>
+                    <option value="Expense">Expense</option>
+                    <option value="Donation">Donation</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-muted-foreground mb-1">
+                    {form.type === "Expense" ? "Deduct from" : "Credit to"}
+                  </label>
+                  <select
+                    value={form.sourceOrDestination}
+                    onChange={e => setForm(f => ({ ...f, sourceOrDestination: e.target.value as typeof f.sourceOrDestination }))}
                     className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                   >
                     <option value="cash_at_hand">Cash at Hand</option>
                     <option value="donation_fund">Donation Fund</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-muted-foreground mb-1">Type</label>
-                  <select
-                    value={form.type}
-                    onChange={e => setForm(f => ({ ...f, type: e.target.value }))}
-                    className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none bg-background"
-                  >
-                    <option value="credit">Credit (money in)</option>
-                    <option value="debit">Debit (money out)</option>
                   </select>
                 </div>
                 <div>
@@ -224,14 +258,24 @@ export function FundLedger() {
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-muted-foreground mb-1">Description</label>
+                <label className="block text-xs font-semibold text-muted-foreground mb-1">Category</label>
                 <input
                   type="text"
-                  placeholder="e.g. Donation received, Cash withdrawal…"
-                  value={form.description}
-                  onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+                  placeholder="e.g. Feed purchase, Donation received, Wages…"
+                  value={form.category}
+                  onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
                   className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                   required
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-muted-foreground mb-1">Notes <span className="font-normal text-muted-foreground">(optional)</span></label>
+                <input
+                  type="text"
+                  placeholder="Any additional details…"
+                  value={form.notes}
+                  onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+                  className="w-full border border-border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
               </div>
               {formError && (
@@ -253,7 +297,7 @@ export function FundLedger() {
                   disabled={submitting}
                   className="px-5 py-2 text-sm rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
-                  {submitting ? "Saving…" : "Save Transaction"}
+                  {submitting ? "Saving…" : "Log Transaction"}
                 </button>
               </div>
             </form>
@@ -263,84 +307,129 @@ export function FundLedger() {
 
       {/* Transaction History */}
       <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
-        <div className="p-5 border-b border-border flex flex-wrap items-center gap-2">
-          <Receipt className="w-4 h-4 text-primary flex-shrink-0" />
-          <h3 className="font-display font-bold text-base">Fund Transaction History</h3>
-          <div className="ml-auto flex items-center gap-2">
+        <div className="p-4 border-b border-border space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Receipt className="w-4 h-4 text-primary flex-shrink-0" />
+            <h3 className="font-display font-bold text-base">Transaction History</h3>
+            {!txLoading && (
+              <span className="ml-auto text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full whitespace-nowrap">
+                {transactions.length} entries
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <div className="relative flex-1 min-w-[180px]">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search category or notes…"
+                value={search}
+                onChange={e => { setSearch(e.target.value); resetPage(); }}
+                className="w-full pl-8 pr-3 py-1.5 text-xs border border-border rounded-lg bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+              />
+            </div>
             <select
-              value={filterFund}
-              onChange={e => setFilterFund(e.target.value as typeof filterFund)}
+              value={filterType}
+              onChange={e => { setFilterType(e.target.value); resetPage(); }}
+              className="text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+            >
+              <option value="all">All Types</option>
+              <option value="Income">Income</option>
+              <option value="Expense">Expense</option>
+              <option value="Donation">Donation</option>
+            </select>
+            <select
+              value={filterSource}
+              onChange={e => { setFilterSource(e.target.value); resetPage(); }}
               className="text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
             >
               <option value="all">All Funds</option>
               <option value="cash_at_hand">Cash at Hand</option>
               <option value="donation_fund">Donation Fund</option>
             </select>
-            {!txLoading && (
-              <span className="text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full whitespace-nowrap">
-                {transactions.length} entries
-              </span>
-            )}
           </div>
         </div>
+
         {txLoading ? (
           <div className="px-5 py-6 text-sm text-muted-foreground">Loading…</div>
         ) : transactions.length === 0 ? (
           <div className="flex flex-col items-center py-10 text-muted-foreground">
             <Banknote className="w-8 h-8 mb-2 opacity-30" />
             <p className="text-sm">No transactions recorded yet.</p>
-            <p className="text-xs mt-0.5">Sales payments are automatically credited to Cash at Hand.</p>
+            <p className="text-xs mt-0.5">Egg and bird sale payments are automatically credited to Cash at Hand.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[600px]">
-              <thead>
-                <tr className="bg-muted/40 border-b border-border">
-                  {["Date", "Fund", "Type", "Amount", "Description", ...(canAdmin ? [""] : [])].map(h => (
-                    <th key={h} className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {transactions.map((tx: any) => (
-                  <tr key={tx.id} className={`border-b border-border/50 hover:bg-muted/20 transition-colors ${tx.type === "credit" ? "bg-green-50/20" : "bg-red-50/10"}`}>
-                    <td className="px-4 py-2.5 font-medium whitespace-nowrap">
-                      {format(parseISO(tx.date), "MMM d, yyyy")}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${tx.fund === "cash_at_hand" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
-                        {FUND_LABELS[tx.fund] ?? tx.fund}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      {tx.type === "credit"
-                        ? <span className="flex items-center gap-1 text-green-700 font-semibold"><ArrowDownCircle className="w-3.5 h-3.5" /> In</span>
-                        : <span className="flex items-center gap-1 text-red-600 font-semibold"><ArrowUpCircle className="w-3.5 h-3.5" /> Out</span>
-                      }
-                    </td>
-                    <td className={`px-4 py-2.5 tabular-nums font-bold ${tx.type === "credit" ? "text-green-700" : "text-red-600"}`}>
-                      {tx.type === "credit" ? "+" : "−"}{ugx(tx.amount_ugx)}
-                    </td>
-                    <td className="px-4 py-2.5 text-muted-foreground text-xs max-w-[200px] truncate">{tx.description}</td>
-                    {canAdmin && (
-                      <td className="px-4 py-2.5 text-right">
-                        {(!tx.reference_type || tx.reference_type === "manual") && (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm min-w-[640px]">
+                <thead>
+                  <tr className="bg-muted/40 border-b border-border">
+                    {["Date", "Type", "Category", "Source / Destination", "Amount (UGX)", "Notes", ...(canAdmin ? [""] : [])].map(h => (
+                      <th key={h} className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider text-left whitespace-nowrap">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginated.map((tx: any) => (
+                    <tr key={tx.id} className={`border-b border-border/50 hover:bg-muted/20 transition-colors`}>
+                      <td className="px-4 py-2.5 font-medium whitespace-nowrap">
+                        {format(parseISO(tx.date), "d MMM yyyy")}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${TYPE_COLORS[tx.type] ?? "bg-muted text-muted-foreground"}`}>
+                          {tx.type}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 font-medium text-foreground max-w-[160px] truncate">{tx.category}</td>
+                      <td className="px-4 py-2.5">
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${tx.source_or_destination === "cash_at_hand" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
+                          {SOURCE_LABELS[tx.source_or_destination] ?? tx.source_or_destination}
+                        </span>
+                      </td>
+                      <td className={`px-4 py-2.5 tabular-nums font-bold ${tx.type === "Expense" ? "text-red-600" : "text-green-700"}`}>
+                        {tx.type === "Expense" ? "−" : "+"}{ugx(tx.amount_ugx)}
+                      </td>
+                      <td className="px-4 py-2.5 text-muted-foreground text-xs max-w-[160px] truncate">{tx.notes ?? "—"}</td>
+                      {canAdmin && (
+                        <td className="px-4 py-2.5 text-right">
                           <button
                             onClick={() => handleDelete(tx.id)}
                             disabled={deletingId === tx.id}
                             className="text-muted-foreground hover:text-destructive transition-colors p-1 rounded-lg hover:bg-destructive/10 disabled:opacity-40"
-                            title="Delete"
+                            title="Delete and reverse balance"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between px-4 py-3 border-t border-border">
+                <button
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                  disabled={page === 1}
+                  className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40 transition-colors"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" /> Prev
+                </button>
+                <span className="text-xs text-muted-foreground">
+                  Page {page} of {totalPages} ({transactions.length} total)
+                </span>
+                <button
+                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                  disabled={page === totalPages}
+                  className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-40 transition-colors"
+                >
+                  Next <ChevronDown className="w-3.5 h-3.5 rotate-[-90deg]" />
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

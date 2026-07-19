@@ -5,125 +5,217 @@ import { sql } from "drizzle-orm";
 const router: IRouter = Router();
 
 const FARM_ID = 1;
-const VALID_FUNDS = ["cash_at_hand", "donation_fund"] as const;
-const VALID_TYPES = ["credit", "debit"] as const;
+
+const VALID_TYPES = ["Income", "Expense", "Donation"] as const;
+const VALID_SOURCES = ["cash_at_hand", "donation_fund"] as const;
 
 function getRows(result: unknown): any[] {
   return (result as any).rows ?? (Array.isArray(result) ? result : []);
 }
 
-async function getFundBalance(fund: string): Promise<number> {
-  const result = await db.execute(sql`
-    SELECT COALESCE(
-      SUM(CASE WHEN type = 'credit' THEN amount_ugx ELSE -amount_ugx END), 0
-    ) AS balance
-    FROM fund_transactions
-    WHERE farm_id = ${FARM_ID} AND fund = ${fund}
-  `);
-  const row = getRows(result)[0];
-  return Number(row?.balance ?? 0);
+/**
+ * Atomically credit a fund balance and insert a transaction row.
+ * Used by sale routes to auto-credit Cash at Hand when a sale is recorded.
+ */
+export async function creditFund(opts: {
+  fund: "cash_at_hand" | "donation_fund";
+  amountUgx: number;
+  date: string;
+  category: string;
+  notes?: string;
+}): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`
+      UPDATE balances
+      SET balance_ugx = balance_ugx + ${Math.round(opts.amountUgx)},
+          updated_at = NOW()
+      WHERE farm_id = ${FARM_ID} AND fund_source = ${opts.fund}
+    `);
+    await tx.execute(sql`
+      INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes)
+      VALUES (
+        ${FARM_ID},
+        ${opts.date},
+        'Income',
+        ${opts.fund},
+        ${opts.category},
+        ${Math.round(opts.amountUgx)},
+        ${opts.notes ?? null}
+      )
+    `);
+  });
 }
 
-// ── GET /api/fund-balances ────────────────────────────────────────────────────
-router.get("/fund-balances", async (_req, res): Promise<void> => {
-  const cashResult = await db.execute(sql`
-    SELECT COALESCE(
-      SUM(CASE WHEN type = 'credit' THEN amount_ugx ELSE -amount_ugx END), 0
-    ) AS balance
-    FROM fund_transactions
-    WHERE farm_id = ${FARM_ID} AND fund = 'cash_at_hand'
+// ── GET /api/balances ─────────────────────────────────────────────────────────
+router.get("/balances", async (_req, res): Promise<void> => {
+  const result = await db.execute(sql`
+    SELECT fund_source, balance_ugx
+    FROM balances
+    WHERE farm_id = ${FARM_ID}
   `);
-  const donationResult = await db.execute(sql`
-    SELECT COALESCE(
-      SUM(CASE WHEN type = 'credit' THEN amount_ugx ELSE -amount_ugx END), 0
-    ) AS balance
-    FROM fund_transactions
-    WHERE farm_id = ${FARM_ID} AND fund = 'donation_fund'
-  `);
-  const cashRow = getRows(cashResult)[0];
-  const donationRow = getRows(donationResult)[0];
+  const rows = getRows(result);
+  const cash = rows.find((r: any) => r.fund_source === "cash_at_hand");
+  const donation = rows.find((r: any) => r.fund_source === "donation_fund");
   res.json({
-    cashAtHand: Number(cashRow?.balance ?? 0),
-    donationFund: Number(donationRow?.balance ?? 0),
+    cashAtHand: Number(cash?.balance_ugx ?? 0),
+    donationFund: Number(donation?.balance_ugx ?? 0),
+    combined: Number(cash?.balance_ugx ?? 0) + Number(donation?.balance_ugx ?? 0),
   });
 });
 
-// ── GET /api/fund-transactions ────────────────────────────────────────────────
-router.get("/fund-transactions", async (req, res): Promise<void> => {
-  const fund = typeof req.query.fund === "string" ? req.query.fund : null;
-  const limitParam = typeof req.query.limit === "string" ? parseInt(req.query.limit) : 100;
-  const limit = isNaN(limitParam) || limitParam < 1 ? 100 : Math.min(limitParam, 500);
+// ── GET /api/transactions ─────────────────────────────────────────────────────
+router.get("/transactions", async (req, res): Promise<void> => {
+  const typeFilter = typeof req.query.type === "string" ? req.query.type : null;
+  const sourceFilter = typeof req.query.source === "string" ? req.query.source : null;
+  const limitParam = typeof req.query.limit === "string" ? parseInt(req.query.limit) : 200;
+  const limit = isNaN(limitParam) || limitParam < 1 ? 200 : Math.min(limitParam, 500);
 
-  const result = (fund && VALID_FUNDS.includes(fund as any))
-    ? await db.execute(sql`
-        SELECT * FROM fund_transactions
-        WHERE farm_id = ${FARM_ID} AND fund = ${fund}
-        ORDER BY date DESC, id DESC
-        LIMIT ${limit}
-      `)
-    : await db.execute(sql`
-        SELECT * FROM fund_transactions
-        WHERE farm_id = ${FARM_ID}
-        ORDER BY date DESC, id DESC
-        LIMIT ${limit}
-      `);
+  let result;
+  if (typeFilter && sourceFilter) {
+    result = await db.execute(sql`
+      SELECT * FROM transactions
+      WHERE farm_id = ${FARM_ID}
+        AND type = ${typeFilter}
+        AND source_or_destination = ${sourceFilter}
+      ORDER BY date DESC, id DESC
+      LIMIT ${limit}
+    `);
+  } else if (typeFilter) {
+    result = await db.execute(sql`
+      SELECT * FROM transactions
+      WHERE farm_id = ${FARM_ID} AND type = ${typeFilter}
+      ORDER BY date DESC, id DESC
+      LIMIT ${limit}
+    `);
+  } else if (sourceFilter) {
+    result = await db.execute(sql`
+      SELECT * FROM transactions
+      WHERE farm_id = ${FARM_ID} AND source_or_destination = ${sourceFilter}
+      ORDER BY date DESC, id DESC
+      LIMIT ${limit}
+    `);
+  } else {
+    result = await db.execute(sql`
+      SELECT * FROM transactions
+      WHERE farm_id = ${FARM_ID}
+      ORDER BY date DESC, id DESC
+      LIMIT ${limit}
+    `);
+  }
   res.json(getRows(result));
 });
 
-// ── POST /api/fund-transactions ───────────────────────────────────────────────
-router.post("/fund-transactions", async (req, res): Promise<void> => {
-  const { date, fund, type, amountUgx, description, referenceType, referenceId, allowOverdraft } = req.body ?? {};
+// ── POST /api/transactions ────────────────────────────────────────────────────
+router.post("/transactions", async (req, res): Promise<void> => {
+  const { date, type, sourceOrDestination, category, amountUgx, notes } = req.body ?? {};
 
   if (
     typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-    !VALID_FUNDS.includes(fund) ||
     !VALID_TYPES.includes(type) ||
-    typeof amountUgx !== "number" || amountUgx <= 0 ||
-    typeof description !== "string" || description.trim().length === 0
+    !VALID_SOURCES.includes(sourceOrDestination) ||
+    typeof category !== "string" || category.trim().length === 0 ||
+    typeof amountUgx !== "number" || amountUgx <= 0
   ) {
-    res.status(400).json({ error: "Invalid data. Provide date, fund, type, amountUgx, description." });
+    res.status(400).json({
+      error: "Invalid data. Provide date, type (Income/Expense/Donation), sourceOrDestination, category, amountUgx.",
+    });
     return;
   }
 
-  if (type === "debit" && !allowOverdraft) {
-    const balance = await getFundBalance(fund);
-    if (balance < amountUgx) {
-      res.status(400).json({ error: "Insufficient balance", balance, required: amountUgx, fund });
-      return;
+  const amount = Math.round(amountUgx);
+
+  try {
+    let newRow: any;
+    await db.transaction(async (tx) => {
+      if (type === "Expense") {
+        const balResult = await tx.execute(sql`
+          SELECT balance_ugx FROM balances
+          WHERE farm_id = ${FARM_ID} AND fund_source = ${sourceOrDestination}
+          FOR UPDATE
+        `);
+        const balRows = getRows(balResult);
+        const balance = Number(balRows[0]?.balance_ugx ?? 0);
+        if (balance < amount) {
+          throw Object.assign(new Error("INSUFFICIENT_BALANCE"), { balance, fund: sourceOrDestination });
+        }
+        await tx.execute(sql`
+          UPDATE balances
+          SET balance_ugx = balance_ugx - ${amount}, updated_at = NOW()
+          WHERE farm_id = ${FARM_ID} AND fund_source = ${sourceOrDestination}
+        `);
+      } else {
+        await tx.execute(sql`
+          UPDATE balances
+          SET balance_ugx = balance_ugx + ${amount}, updated_at = NOW()
+          WHERE farm_id = ${FARM_ID} AND fund_source = ${sourceOrDestination}
+        `);
+      }
+
+      const insertResult = await tx.execute(sql`
+        INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes)
+        VALUES (
+          ${FARM_ID}, ${date}, ${type}, ${sourceOrDestination},
+          ${category.trim()}, ${amount}, ${notes?.trim() ?? null}
+        )
+        RETURNING *
+      `);
+      newRow = getRows(insertResult)[0];
+    });
+
+    res.status(201).json(newRow ?? {});
+  } catch (err: any) {
+    if (err.message === "INSUFFICIENT_BALANCE") {
+      res.status(400).json({
+        error: "Insufficient balance",
+        balance: err.balance,
+        required: amount,
+        fund: err.fund,
+      });
+    } else {
+      console.error("[transactions] POST error:", err);
+      res.status(500).json({ error: "Failed to save transaction." });
     }
   }
-
-  const insertResult = await db.execute(sql`
-    INSERT INTO fund_transactions (farm_id, date, fund, type, amount_ugx, description, reference_type, reference_id)
-    VALUES (
-      ${FARM_ID},
-      ${date},
-      ${fund},
-      ${type},
-      ${Math.round(amountUgx)},
-      ${description.trim()},
-      ${referenceType ?? null},
-      ${referenceId ?? null}
-    )
-    RETURNING *
-  `);
-  const row = getRows(insertResult)[0];
-  res.status(201).json(row ?? {});
 });
 
-// ── DELETE /api/fund-transactions/:id ─────────────────────────────────────────
-router.delete("/fund-transactions/:id", async (req, res): Promise<void> => {
+// ── DELETE /api/transactions/:id ──────────────────────────────────────────────
+router.delete("/transactions/:id", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const result = await db.execute(sql`
-    DELETE FROM fund_transactions
-    WHERE id = ${id} AND farm_id = ${FARM_ID}
-    RETURNING id
-  `);
-  const rows = getRows(result);
-  if (!rows.length) { res.status(404).json({ error: "Transaction not found" }); return; }
-  res.json({ ok: true });
+  try {
+    await db.transaction(async (tx) => {
+      const fetchResult = await tx.execute(sql`
+        SELECT * FROM transactions WHERE id = ${id} AND farm_id = ${FARM_ID}
+      `);
+      const rows = getRows(fetchResult);
+      if (!rows.length) throw Object.assign(new Error("NOT_FOUND"), {});
+      const tx_row = rows[0];
+
+      const delta = tx_row.type === "Expense"
+        ? Number(tx_row.amount_ugx)
+        : -Number(tx_row.amount_ugx);
+
+      await tx.execute(sql`
+        UPDATE balances
+        SET balance_ugx = balance_ugx + ${delta}, updated_at = NOW()
+        WHERE farm_id = ${FARM_ID} AND fund_source = ${tx_row.source_or_destination}
+      `);
+
+      await tx.execute(sql`
+        DELETE FROM transactions WHERE id = ${id} AND farm_id = ${FARM_ID}
+      `);
+    });
+
+    res.json({ ok: true });
+  } catch (err: any) {
+    if (err.message === "NOT_FOUND") {
+      res.status(404).json({ error: "Transaction not found" });
+    } else {
+      console.error("[transactions] DELETE error:", err);
+      res.status(500).json({ error: "Failed to delete transaction." });
+    }
+  }
 });
 
 export default router;

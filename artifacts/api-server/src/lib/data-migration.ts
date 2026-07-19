@@ -260,28 +260,43 @@ export async function clearDeletedReceiptCredits(): Promise<void> {
 }
 
 /**
- * Creates the fund_transactions table for dual-fund cash tracking.
- * Safe to run on every startup — all statements use IF NOT EXISTS.
+ * Creates the transactions + balances tables for dual-fund cash tracking.
+ * Seeds two balance rows (cash_at_hand, donation_fund) if not yet present.
+ * Safe to run on every startup — all statements use IF NOT EXISTS / ON CONFLICT.
  */
-export async function ensureFundTables(): Promise<void> {
+export async function ensureTransactionTables(): Promise<void> {
   await db.execute(sql`
-    CREATE TABLE IF NOT EXISTS fund_transactions (
+    CREATE TABLE IF NOT EXISTS transactions (
       id SERIAL PRIMARY KEY,
       farm_id INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
       date DATE NOT NULL,
-      fund TEXT NOT NULL,
       type TEXT NOT NULL,
+      source_or_destination TEXT NOT NULL,
+      category TEXT NOT NULL,
       amount_ugx REAL NOT NULL,
-      description TEXT NOT NULL,
-      reference_type TEXT,
-      reference_id INTEGER,
+      notes TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
   await db.execute(sql`
-    CREATE INDEX IF NOT EXISTS fund_tx_farm_date_idx ON fund_transactions (farm_id, date DESC)
+    CREATE INDEX IF NOT EXISTS tx_farm_date_idx ON transactions (farm_id, date DESC)
   `);
-  console.log("[fund-tables] Table ready.");
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS balances (
+      id SERIAL PRIMARY KEY,
+      farm_id INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      fund_source TEXT NOT NULL,
+      balance_ugx REAL NOT NULL DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (farm_id, fund_source)
+    )
+  `);
+  await db.execute(sql`
+    INSERT INTO balances (farm_id, fund_source, balance_ugx)
+    VALUES (1, 'cash_at_hand', 0), (1, 'donation_fund', 0)
+    ON CONFLICT (farm_id, fund_source) DO NOTHING
+  `);
+  console.log("[transaction-tables] Tables ready.");
 }
 
 /**
