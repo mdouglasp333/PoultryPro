@@ -291,12 +291,28 @@ export async function ensureTransactionTables(): Promise<void> {
       UNIQUE (farm_id, fund_source)
     )
   `);
+  await seedTransactionBalances();
+  console.log("[transaction-tables] Tables ready.");
+}
+
+/**
+ * Seeds balance rows for farm 1 (cash_at_hand + donation_fund).
+ * Uses a SELECT from farms so the insert is a safe no-op when farm 1 does not
+ * exist yet — no FK violation on a fresh database.
+ * Must be called again after ensureAdminExists() on first boot so the rows
+ * are actually created once the farm record is in place.
+ */
+export async function seedTransactionBalances(): Promise<void> {
   await db.execute(sql`
     INSERT INTO balances (farm_id, fund_source, balance_ugx)
-    VALUES (1, 'cash_at_hand', 0), (1, 'donation_fund', 0)
+    SELECT id, 'cash_at_hand', 0 FROM farms WHERE id = 1
     ON CONFLICT (farm_id, fund_source) DO NOTHING
   `);
-  console.log("[transaction-tables] Tables ready.");
+  await db.execute(sql`
+    INSERT INTO balances (farm_id, fund_source, balance_ugx)
+    SELECT id, 'donation_fund', 0 FROM farms WHERE id = 1
+    ON CONFLICT (farm_id, fund_source) DO NOTHING
+  `);
 }
 
 /**
