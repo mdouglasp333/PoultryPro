@@ -97,6 +97,7 @@ export default function Expenses() {
   const [editDonNotes, setEditDonNotes] = useState("");
   const [editDonSaving, setEditDonSaving] = useState(false);
   const [editDonError, setEditDonError] = useState("");
+  const [deletingDonId, setDeletingDonId] = useState<number | null>(null);
 
   function startEditDonation(tx: any) {
     setEditingDonId(tx.id);
@@ -105,6 +106,19 @@ export default function Expenses() {
     setEditDonAmount(String(Number(tx.amount_ugx)));
     setEditDonNotes(tx.notes ?? "");
     setEditDonError("");
+  }
+
+  async function handleDonationDelete(id: number) {
+    if (!confirm("Delete this donation? The balance will be reversed.")) return;
+    setDeletingDonId(id);
+    try {
+      await customFetch(`/api/transactions/${id}`, { method: "DELETE" });
+      refetchDonations();
+      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
+    } catch {
+    } finally {
+      setDeletingDonId(null);
+    }
   }
 
   async function handleDonationUpdate(id: number) {
@@ -1184,6 +1198,11 @@ export default function Expenses() {
                           className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
                           title="Edit donation">
                           <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" onClick={() => handleDonationDelete(tx.id)} disabled={deletingDonId === tx.id}
+                          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all disabled:opacity-40"
+                          title="Delete donation">
+                          {deletingDonId === tx.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                         </button>
                       </div>
                       )
