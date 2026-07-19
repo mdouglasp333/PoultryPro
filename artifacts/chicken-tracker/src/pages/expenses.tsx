@@ -4,7 +4,7 @@ import { Layout } from "@/components/layout";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Save, Pencil, Trash2, X, CirclePlus, CheckCircle, Loader2, AlertCircle,
   Package, ArrowDownCircle, ArrowUpCircle, BarChart3,
@@ -96,6 +96,15 @@ export default function Expenses() {
   const watchedCategory = form.watch("category");
   const amount = form.watch("amountUgx");
   const allWatchedValues = form.watch();
+
+  const { data: balances } = useQuery({
+    queryKey: ["/api/balances"],
+    queryFn: () => customFetch<{ cashAtHand: number; donationFund: number; combined: number }>("/api/balances"),
+    staleTime: 30_000,
+  });
+  const cashAtHand = balances?.cashAtHand ?? 0;
+  const typedAmount = Number(amount) || 0;
+  const wouldOverdraft = !isEditing && typedAmount > 0 && typedAmount > cashAtHand;
 
   const similarRecords = (allExpenses ?? [])
     .filter(e => isUser || e.category === watchedCategory)
@@ -428,6 +437,19 @@ export default function Expenses() {
                 )}
                 {Number(amount) > 0 && (
                   <p className="text-sm text-muted-foreground mt-2">= {formatUGX(Number(amount))}</p>
+                )}
+                {balances !== undefined && (
+                  <div className={`mt-3 flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg ${
+                    wouldOverdraft
+                      ? "bg-amber-50 border border-amber-200 text-amber-700"
+                      : "bg-muted/50 text-muted-foreground"
+                  }`}>
+                    <AlertCircle className={`w-3.5 h-3.5 flex-shrink-0 ${wouldOverdraft ? "text-amber-500" : "opacity-0 w-0"}`} />
+                    {wouldOverdraft
+                      ? `This expense exceeds your Cash at Hand of ${formatUGX(cashAtHand)}`
+                      : `Cash at Hand: ${formatUGX(cashAtHand)}`
+                    }
+                  </div>
                 )}
               </div>
 
