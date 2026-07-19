@@ -104,7 +104,7 @@ export default function Expenses() {
   });
   const cashAtHand = balances?.cashAtHand ?? 0;
   const typedAmount = Number(amount) || 0;
-  const wouldOverdraft = !isEditing && typedAmount > 0 && typedAmount > cashAtHand;
+  const wouldOverdraft = editingId === null && typedAmount > 0 && typedAmount > cashAtHand;
 
   const similarRecords = (allExpenses ?? [])
     .filter(e => isUser || e.category === watchedCategory)
