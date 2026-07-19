@@ -1371,6 +1371,13 @@ function FinancialTab({
 
   const s = summary;
 
+  const { data: fundBalances } = useQuery({
+    queryKey: ["/api/balances"],
+    queryFn: () => customFetch<{ cashAtHand: number; donationFund: number; combined: number }>("/api/balances"),
+    staleTime: 30_000,
+  });
+  const fmtUgx = (v: number) => new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
+
   const eggInvoiceTotal = eggSales.reduce((acc, r) => acc + (r.totalUgx ?? 0), 0);
   const eggCollected    = eggSales.reduce((acc, r) => acc + (r.amountPaidUgx ?? 0), 0);
   const eggOutstanding  = Math.max(0, eggInvoiceTotal - eggCollected);
@@ -1395,9 +1402,37 @@ function FinancialTab({
 
   return (
     <div className="space-y-6">
-      {/* KPI cards */}
+      {/* KPI cards + fund balance cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {kpis.map((k) => (
+        {kpis.slice(0, 2).map((k) => (
+          <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-3 shadow-sm">
+            <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{k.label}</p>
+            <p className={`font-display font-bold text-base ${k.color}`}>{k.value}</p>
+          </div>
+        ))}
+        {/* Fund balance cards — positioned next to Cash Collected */}
+        <div className="bg-card border border-green-200 rounded-xl px-4 py-3 shadow-sm">
+          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">Cash at Hand</p>
+          <p className={`font-display font-bold text-base ${(fundBalances?.cashAtHand ?? 0) < 0 ? "text-destructive" : "text-green-700"}`}>
+            {fmtUgx(fundBalances?.cashAtHand ?? 0)}
+          </p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">Farm operations cash</p>
+        </div>
+        <div className="bg-card border border-blue-200 rounded-xl px-4 py-3 shadow-sm">
+          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">Donation Fund</p>
+          <p className={`font-display font-bold text-base ${(fundBalances?.donationFund ?? 0) < 0 ? "text-destructive" : "text-blue-700"}`}>
+            {fmtUgx(fundBalances?.donationFund ?? 0)}
+          </p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">Donor contributions</p>
+        </div>
+        <div className="bg-card border border-border rounded-xl px-4 py-3 shadow-sm">
+          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">Combined Balance</p>
+          <p className={`font-display font-bold text-base ${(fundBalances?.combined ?? 0) < 0 ? "text-destructive" : "text-primary"}`}>
+            {fmtUgx(fundBalances?.combined ?? 0)}
+          </p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">Total across all funds</p>
+        </div>
+        {kpis.slice(2).map((k) => (
           <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-3 shadow-sm">
             <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{k.label}</p>
             <p className={`font-display font-bold text-base ${k.color}`}>{k.value}</p>

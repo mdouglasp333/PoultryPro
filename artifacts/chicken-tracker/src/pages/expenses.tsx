@@ -7,7 +7,7 @@ import * as z from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Save, Pencil, Trash2, X, CirclePlus, CheckCircle, Loader2, AlertCircle,
-  Package, ArrowDownCircle, ArrowUpCircle, BarChart3,
+  Package, ArrowDownCircle, BarChart3, Heart, Banknote, Wallet,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
@@ -75,7 +75,57 @@ export default function Expenses() {
   const isUser = user?.role === "user";
   const { isOnline, queueMutation } = useOffline();
 
-  const [activeTab, setActiveTab] = useState<"expenses" | "inventory">("expenses");
+  const [activeTab, setActiveTab] = useState<"expenses" | "inventory" | "donations">("expenses");
+  const [fundSource, setFundSource] = useState<"cash_at_hand" | "donation_fund">("cash_at_hand");
+
+  // ── Donation form state ───────────────────────────────────────────────────────
+  const today = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0];
+  const [donDate, setDonDate] = useState(today);
+  const [donDonor, setDonDonor] = useState("");
+  const [donAmount, setDonAmount] = useState("");
+  const [donNotes, setDonNotes] = useState("");
+  const [donSaving, setDonSaving] = useState(false);
+  const [donSaved, setDonSaved] = useState(false);
+  const [donError, setDonError] = useState("");
+
+  const { data: donationTxs = [], refetch: refetchDonations } = useQuery({
+    queryKey: ["/api/transactions", "Donation"],
+    queryFn: () => customFetch<any[]>("/api/transactions").then(all => all.filter((t: any) => t.type === "Donation")),
+    staleTime: 15_000,
+    enabled: activeTab === "donations",
+  });
+
+  async function handleDonationSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setDonError("");
+    const amount = parseFloat(donAmount);
+    if (isNaN(amount) || amount <= 0) { setDonError("Enter a valid amount."); return; }
+    if (!donDonor.trim()) { setDonError("Donor / source name is required."); return; }
+    setDonSaving(true);
+    try {
+      await customFetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: donDate,
+          type: "Donation",
+          sourceOrDestination: "donation_fund",
+          category: donDonor.trim(),
+          amountUgx: amount,
+          notes: donNotes.trim() || null,
+        }),
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
+      refetchDonations();
+      setDonDonor(""); setDonAmount(""); setDonNotes("");
+      setDonSaved(true);
+      setTimeout(() => setDonSaved(false), 3000);
+    } catch {
+      setDonError("Failed to save donation. Please try again.");
+    }
+    setDonSaving(false);
+  }
 
   // ── Expenses state ───────────────────────────────────────────────────────────
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -85,8 +135,6 @@ export default function Expenses() {
   const [overdraftWarning, setOverdraftWarning] = useState<string | null>(null);
   const userModifiedRef = useRef(false);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const today = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0];
 
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
@@ -103,8 +151,11 @@ export default function Expenses() {
     staleTime: 30_000,
   });
   const cashAtHand = balances?.cashAtHand ?? 0;
+  const donationFundBalance = balances?.donationFund ?? 0;
+  const selectedFundBalance = fundSource === "donation_fund" ? donationFundBalance : cashAtHand;
+  const selectedFundLabel = fundSource === "donation_fund" ? "Donation Fund" : "Cash at Hand";
   const typedAmount = Number(amount) || 0;
-  const wouldOverdraft = editingId === null && typedAmount > 0 && typedAmount > cashAtHand;
+  const wouldOverdraft = editingId === null && typedAmount > 0 && typedAmount > selectedFundBalance;
 
   const similarRecords = (allExpenses ?? [])
     .filter(e => isUser || e.category === watchedCategory)
@@ -171,7 +222,7 @@ export default function Expenses() {
         return;
       }
       updateMutation.mutate(
-        { id: editingId!, data },
+        { id: editingId!, data: { ...data, fundSource } as any },
         {
           onSuccess: () => {
             invalidate();
@@ -186,7 +237,7 @@ export default function Expenses() {
     } else {
       if (!isOnline) { handleQueuedCreate(); return; }
       createMutation.mutate(
-        { data },
+        { data: { ...data, fundSource } as any },
         {
           onSuccess: (responseData) => {
             invalidate();
@@ -373,6 +424,18 @@ export default function Expenses() {
             <span className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0" title="Some items are out of stock" />
           )}
         </button>
+        {!isUser && (
+          <button
+            onClick={() => setActiveTab("donations")}
+            className={`flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium transition-all ${
+              activeTab === "donations"
+                ? "bg-white shadow-sm text-foreground border border-border"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Heart className="w-4 h-4" /> Donations
+          </button>
+        )}
       </div>
 
       {/* ════════════════════════ EXPENSES TAB ════════════════════════ */}
@@ -424,6 +487,42 @@ export default function Expenses() {
               </div>
 
               <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Deduct From</h2>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setFundSource("cash_at_hand")}
+                    className={`flex flex-col items-start gap-1 p-3 rounded-xl border-2 transition-all text-left ${
+                      fundSource === "cash_at_hand"
+                        ? "border-green-500 bg-green-50"
+                        : "border-border hover:border-green-300 hover:bg-green-50/40"
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Banknote className={`w-4 h-4 ${fundSource === "cash_at_hand" ? "text-green-600" : "text-muted-foreground"}`} />
+                      <span className={`text-sm font-semibold ${fundSource === "cash_at_hand" ? "text-green-700" : "text-foreground"}`}>Cash at Hand</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">{balances ? formatUGX(cashAtHand) : "—"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFundSource("donation_fund")}
+                    className={`flex flex-col items-start gap-1 p-3 rounded-xl border-2 transition-all text-left ${
+                      fundSource === "donation_fund"
+                        ? "border-blue-500 bg-blue-50"
+                        : "border-border hover:border-blue-300 hover:bg-blue-50/40"
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Wallet className={`w-4 h-4 ${fundSource === "donation_fund" ? "text-blue-600" : "text-muted-foreground"}`} />
+                      <span className={`text-sm font-semibold ${fundSource === "donation_fund" ? "text-blue-700" : "text-foreground"}`}>Donation Fund</span>
+                    </div>
+                    <span className="text-xs text-muted-foreground">{balances ? formatUGX(donationFundBalance) : "—"}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Amount</h2>
                 <label className="block text-sm font-medium mb-2">Amount (UGX)</label>
                 <input
@@ -446,8 +545,8 @@ export default function Expenses() {
                   }`}>
                     <AlertCircle className={`w-3.5 h-3.5 flex-shrink-0 ${wouldOverdraft ? "text-amber-500" : "opacity-0 w-0"}`} />
                     {wouldOverdraft
-                      ? `This expense exceeds your Cash at Hand of ${formatUGX(cashAtHand)}`
-                      : `Cash at Hand: ${formatUGX(cashAtHand)}`
+                      ? `This expense exceeds your ${selectedFundLabel} of ${formatUGX(selectedFundBalance)}`
+                      : `${selectedFundLabel}: ${formatUGX(selectedFundBalance)}`
                     }
                   </div>
                 )}
@@ -874,6 +973,126 @@ export default function Expenses() {
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ════════════════════════ DONATIONS TAB ════════════════════════ */}
+      {activeTab === "donations" && !isUser && (
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
+          {/* ── Form ── */}
+          <div className="lg:col-span-2">
+            <form onSubmit={handleDonationSubmit} className="space-y-5">
+              {donSaved && (
+                <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 text-blue-700 rounded-xl px-4 py-2.5 text-sm font-medium">
+                  <Heart className="w-4 h-4 flex-shrink-0" /> Donation recorded successfully!
+                </div>
+              )}
+              {donError && (
+                <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-2.5 text-sm">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" /> {donError}
+                </div>
+              )}
+
+              <div className="bg-card border border-border rounded-2xl p-6 shadow-sm space-y-5">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Donation Details</h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Date</label>
+                    <input
+                      type="date" max={today} value={donDate}
+                      onChange={e => setDonDate(e.target.value)}
+                      className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">Donor / Source</label>
+                    <input
+                      type="text" value={donDonor}
+                      onChange={e => setDonDonor(e.target.value)}
+                      placeholder="Name or organisation"
+                      className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Amount</h2>
+                <label className="block text-sm font-medium mb-2">Amount (UGX)</label>
+                <input
+                  type="number" min="0" step="100" value={donAmount}
+                  onChange={e => setDonAmount(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-lg font-semibold"
+                  placeholder="0"
+                />
+                {parseFloat(donAmount) > 0 && (
+                  <p className="text-sm text-muted-foreground mt-2">= {formatUGX(parseFloat(donAmount))}</p>
+                )}
+                {balances !== undefined && (
+                  <div className="mt-3 flex items-center gap-1.5 text-xs px-3 py-2 rounded-lg bg-muted/50 text-muted-foreground">
+                    <Wallet className="w-3.5 h-3.5 flex-shrink-0" />
+                    Donation Fund after: {formatUGX((balances?.donationFund ?? 0) + (parseFloat(donAmount) || 0))}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground mb-4">Notes</h2>
+                <textarea
+                  value={donNotes}
+                  onChange={e => setDonNotes(e.target.value)}
+                  placeholder="Purpose, project, or any additional context…"
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background min-h-[80px] resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit" disabled={donSaving}
+                  className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-sm transition-colors shadow-sm disabled:opacity-60"
+                >
+                  {donSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Heart className="w-4 h-4" />}
+                  {donSaving ? "Saving…" : "Record Donation"}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* ── History ── */}
+          <div className="lg:col-span-3">
+            <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-border bg-muted/20">
+                <h2 className="font-display font-bold text-base">Donation History</h2>
+                <p className="text-xs text-muted-foreground mt-0.5">{donationTxs.length} total donations</p>
+              </div>
+              {donationTxs.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
+                  <Heart className="w-8 h-8 opacity-30" />
+                  <p className="text-sm">No donations recorded yet</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-border/50">
+                  {[...donationTxs].sort((a, b) => b.date.localeCompare(a.date)).map((tx: any) => (
+                    <div key={tx.id} className="flex items-center gap-4 px-6 py-3.5 hover:bg-muted/20 transition-colors">
+                      <div className="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center bg-blue-100">
+                        <Heart className="w-4 h-4 text-blue-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{tx.category ?? tx.sourceOrDestination ?? "—"}</p>
+                        <p className="text-xs text-muted-foreground">{format(new Date(tx.date + "T00:00:00"), "d MMM yyyy")}</p>
+                      </div>
+                      {tx.notes && (
+                        <p className="text-xs text-muted-foreground truncate max-w-[120px] hidden sm:block">{tx.notes}</p>
+                      )}
+                      <span className="text-sm font-semibold text-blue-700 whitespace-nowrap">
+                        +{formatUGX(tx.amountUgx)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

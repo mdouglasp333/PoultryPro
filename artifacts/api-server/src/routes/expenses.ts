@@ -47,7 +47,11 @@ router.get("/expenses", async (req, res): Promise<void> => {
 });
 
 router.post("/expenses", async (req, res): Promise<void> => {
-  const parsed = CreateExpenseBody.safeParse(unwrapLegacy(req.body));
+  const rawBody = unwrapLegacy(req.body) as Record<string, unknown>;
+  const fund: "cash_at_hand" | "donation_fund" =
+    rawBody.fundSource === "donation_fund" ? "donation_fund" : "cash_at_hand";
+
+  const parsed = CreateExpenseBody.safeParse(rawBody);
   if (!parsed.success) {
     req.log.warn({ errors: parsed.error.message }, "Invalid expense body");
     res.status(400).json({ error: parsed.error.message });
@@ -56,7 +60,7 @@ router.post("/expenses", async (req, res): Promise<void> => {
 
   let row: typeof expensesTable.$inferSelect;
   let overdraft = false;
-  let cashBalanceBefore = 0;
+  let balanceBefore = 0;
 
   try {
     await db.transaction(async (tx) => {
@@ -66,15 +70,15 @@ router.post("/expenses", async (req, res): Promise<void> => {
         .returning();
       row = inserted;
 
-      const { balanceBefore } = await debitFundInTx(tx, {
-        fund: "cash_at_hand",
+      const result = await debitFundInTx(tx, {
+        fund,
         amountUgx: parsed.data.amountUgx,
         date: parsed.data.date,
         category: parsed.data.category,
         notes: parsed.data.notes ?? undefined,
       });
 
-      cashBalanceBefore = balanceBefore;
+      balanceBefore = result.balanceBefore;
       overdraft = parsed.data.amountUgx > balanceBefore;
     });
   } catch (err) {
@@ -83,11 +87,12 @@ router.post("/expenses", async (req, res): Promise<void> => {
     return;
   }
 
+  const fundLabel = fund === "donation_fund" ? "Donation Fund" : "Cash at Hand";
   const responseBody: Record<string, unknown> = { ...CreateExpenseResponse.parse(row!) };
   if (overdraft) {
-    responseBody.warning = `Cash at Hand balance was ${cashBalanceBefore.toLocaleString()} UGX — insufficient to cover this expense of ${Math.round(parsed.data.amountUgx).toLocaleString()} UGX. Balance is now negative.`;
+    responseBody.warning = `${fundLabel} balance was ${balanceBefore.toLocaleString()} UGX — insufficient to cover this expense of ${Math.round(parsed.data.amountUgx).toLocaleString()} UGX. Balance is now negative.`;
     responseBody.overdraft = true;
-    responseBody.cashBalanceBefore = cashBalanceBefore;
+    responseBody.cashBalanceBefore = balanceBefore;
   }
   res.json(responseBody);
 });
@@ -100,7 +105,11 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const parsed = UpdateExpenseBody.safeParse(unwrapLegacy(req.body));
+  const rawBody = unwrapLegacy(req.body) as Record<string, unknown>;
+  const fund: "cash_at_hand" | "donation_fund" =
+    rawBody.fundSource === "donation_fund" ? "donation_fund" : "cash_at_hand";
+
+  const parsed = UpdateExpenseBody.safeParse(rawBody);
   if (!parsed.success) {
     req.log.warn({ errors: parsed.error.message }, "Invalid expense body");
     res.status(400).json({ error: parsed.error.message });
@@ -139,7 +148,7 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
 
           if (delta > 0) {
             await debitFundInTx(tx, {
-              fund: "cash_at_hand",
+              fund,
               amountUgx: delta,
               date: effectiveDate,
               category: effectiveCategory,
@@ -147,7 +156,7 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
             });
           } else {
             await creditFundInTx(tx, {
-              fund: "cash_at_hand",
+              fund,
               amountUgx: Math.abs(delta),
               date: effectiveDate,
               category: effectiveCategory,
