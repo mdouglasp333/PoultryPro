@@ -372,6 +372,69 @@ export async function backfillExpensesToDonationFund(): Promise<void> {
 }
 
 /**
+ * One-time backfill: credits all existing egg-sales and bird-sales that have
+ * no linked transaction record to cash_at_hand.  Idempotent — skips any sale
+ * that already has a matching transaction (reference_type + reference_id).
+ * Adjusts the cash_at_hand balance by the total amount inserted.
+ */
+export async function backfillRevenueToCashAtHand(): Promise<void> {
+  const result = await db.execute(sql`
+    WITH egg_inserted AS (
+      INSERT INTO transactions
+        (farm_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
+      SELECT
+        1,
+        es.date,
+        'Income',
+        'cash_at_hand',
+        'Egg sale revenue',
+        es.amount_paid_ugx,
+        'Receipt ' || es.receipt_number,
+        'egg_sale',
+        es.id
+      FROM egg_sales es
+      WHERE es.amount_paid_ugx > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM transactions t
+          WHERE t.reference_type = 'egg_sale'
+            AND t.reference_id = es.id
+        )
+      RETURNING amount_ugx
+    ),
+    bird_inserted AS (
+      INSERT INTO transactions
+        (farm_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
+      SELECT
+        1,
+        bs.date,
+        'Income',
+        'cash_at_hand',
+        'Bird sale revenue',
+        bs.amount_paid_ugx,
+        'Receipt ' || bs.receipt_number,
+        'bird_sale',
+        bs.id
+      FROM bird_sales bs
+      WHERE bs.amount_paid_ugx > 0
+        AND NOT EXISTS (
+          SELECT 1 FROM transactions t
+          WHERE t.reference_type = 'bird_sale'
+            AND t.reference_id = bs.id
+        )
+      RETURNING amount_ugx
+    )
+    UPDATE balances
+    SET balance_ugx = balance_ugx
+          + (SELECT COALESCE(SUM(amount_ugx), 0) FROM egg_inserted)
+          + (SELECT COALESCE(SUM(amount_ugx), 0) FROM bird_inserted),
+        updated_at  = NOW()
+    WHERE farm_id = 1
+      AND fund_source = 'cash_at_hand'
+  `);
+  console.log("[backfill] Revenue credited to cash_at_hand:", JSON.stringify(result));
+}
+
+/**
  * Marks the Week 20 / Week 24 / Week 29 Newcastle + IB doses for flock 1 as
  * done — these were confirmed as actually administered but had not been
  * checked off in the app, which caused the dashboard's "next due" reminder
