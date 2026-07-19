@@ -44,6 +44,7 @@ export function FundLedger() {
     staleTime: 15_000,
   });
 
+  const [open, setOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState("all");
@@ -86,50 +87,56 @@ export function FundLedger() {
 
   return (
     <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
-      <div className="p-4 border-b border-border space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Receipt className="w-4 h-4 text-primary flex-shrink-0" />
-          <h3 className="font-display font-bold text-base">Transaction History</h3>
-          {!txLoading && (
-            <span className="ml-auto text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full whitespace-nowrap">
-              {transactions.length} entries
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <div className="relative flex-1 min-w-[180px]">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search category or notes…"
-              value={search}
-              onChange={e => { setSearch(e.target.value); resetPage(); }}
-              className="w-full pl-8 pr-3 py-1.5 text-xs border border-border rounded-lg bg-background focus:ring-2 focus:ring-primary/20 outline-none"
-            />
-          </div>
-          <select
-            value={filterType}
-            onChange={e => { setFilterType(e.target.value); resetPage(); }}
-            className="text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
-          >
-            <option value="all">All Types</option>
-            <option value="Income">Income</option>
-            <option value="Expense">Expense</option>
-            <option value="Donation">Donation</option>
-          </select>
-          <select
-            value={filterSource}
-            onChange={e => { setFilterSource(e.target.value); resetPage(); }}
-            className="text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
-          >
-            <option value="all">All Funds</option>
-            <option value="cash_at_hand">Cash at Hand</option>
-            <option value="donation_fund">Donation Fund</option>
-          </select>
-        </div>
-      </div>
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="w-full flex flex-wrap items-center gap-2 p-4 hover:bg-muted/30 transition-colors text-left"
+      >
+        <Receipt className="w-4 h-4 text-primary flex-shrink-0" />
+        <h3 className="font-display font-bold text-base">Transaction History</h3>
+        {!txLoading && (
+          <span className="text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full whitespace-nowrap">
+            {transactions.length} entries
+          </span>
+        )}
+        <ChevronDown className={`w-4 h-4 text-muted-foreground ml-auto flex-shrink-0 transition-transform ${open ? "" : "-rotate-90"}`} />
+      </button>
 
-      {txLoading ? (
+      {open && (
+        <>
+          <div className="px-4 pb-3 pt-1 border-t border-border flex flex-wrap gap-2">
+            <div className="relative flex-1 min-w-[180px]">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search category or notes…"
+                value={search}
+                onChange={e => { setSearch(e.target.value); resetPage(); }}
+                className="w-full pl-8 pr-3 py-1.5 text-xs border border-border rounded-lg bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+              />
+            </div>
+            <select
+              value={filterType}
+              onChange={e => { setFilterType(e.target.value); resetPage(); }}
+              className="text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+            >
+              <option value="all">All Types</option>
+              <option value="Income">Income</option>
+              <option value="Expense">Expense</option>
+              <option value="Donation">Donation</option>
+            </select>
+            <select
+              value={filterSource}
+              onChange={e => { setFilterSource(e.target.value); resetPage(); }}
+              className="text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+            >
+              <option value="all">All Funds</option>
+              <option value="cash_at_hand">Cash at Hand</option>
+              <option value="donation_fund">Donation Fund</option>
+            </select>
+          </div>
+
+          {txLoading ? (
         <div className="px-5 py-6 text-sm text-muted-foreground">Loading…</div>
       ) : transactions.length === 0 ? (
         <div className="flex flex-col items-center py-10 text-muted-foreground">
@@ -208,6 +215,8 @@ export function FundLedger() {
               </button>
             </div>
           )}
+        </>
+      )}
         </>
       )}
     </div>
