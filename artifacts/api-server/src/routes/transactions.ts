@@ -88,7 +88,7 @@ router.post("/fund-transactions", async (req, res): Promise<void> => {
   if (type === "debit" && !allowOverdraft) {
     const balance = await getFundBalance(fund);
     if (balance < amountUgx) {
-      res.status(422).json({ error: "Insufficient balance", balance, required: amountUgx, fund });
+      res.status(400).json({ error: "Insufficient balance", balance, required: amountUgx, fund });
       return;
     }
   }

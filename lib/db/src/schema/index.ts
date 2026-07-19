@@ -13,3 +13,4 @@ export * from "./egg-sales";
 export * from "./bird-sales";
 export * from "./customers";
 export * from "./customer-credits";
+export * from "./fund-transactions";

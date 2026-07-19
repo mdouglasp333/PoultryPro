@@ -91,11 +91,15 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
     .returning();
 
   if (resolvedAmountPaid > 0) {
-    db.execute(sql`
-      INSERT INTO fund_transactions (farm_id, date, fund, type, amount_ugx, description, reference_type, reference_id)
-      VALUES (1, ${date}, 'cash_at_hand', 'credit', ${Math.round(resolvedAmountPaid)},
-        ${'Bird sale — ' + receiptNumber}, 'bird_sale', ${row.id})
-    `).catch(() => {});
+    try {
+      await db.execute(sql`
+        INSERT INTO fund_transactions (farm_id, date, fund, type, amount_ugx, description, reference_type, reference_id)
+        VALUES (1, ${date}, 'cash_at_hand', 'credit', ${Math.round(resolvedAmountPaid)},
+          ${'Bird sale — ' + receiptNumber}, 'bird_sale', ${row.id})
+      `);
+    } catch (e) {
+      console.error("[fund-ledger] Failed to credit bird sale", row.id, e);
+    }
   }
 
   res.status(201).json(row);
@@ -152,6 +156,15 @@ router.delete("/bird-sales/:id", async (req, res): Promise<void> => {
     .returning();
 
   if (!deleted) { res.status(404).json({ error: "Sale not found" }); return; }
+
+  try {
+    await db.execute(sql`
+      DELETE FROM fund_transactions
+      WHERE reference_type = 'bird_sale' AND reference_id = ${id}
+    `);
+  } catch (e) {
+    console.error("[fund-ledger] Failed to remove bird sale fund entry", id, e);
+  }
 
   res.json({ ok: true });
 });

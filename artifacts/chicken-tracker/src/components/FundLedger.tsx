@@ -11,6 +11,7 @@ import {
   AlertCircle,
   Receipt,
   Trash2,
+  Wallet,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { customFetch } from "@workspace/api-client-react";
@@ -41,7 +42,7 @@ export function FundLedger() {
     staleTime: 10_000,
   });
 
-  const transactions: any[] = Array.isArray(txRaw) ? txRaw : ((txRaw as any)?.rows ?? []);
+  const allTransactions: any[] = Array.isArray(txRaw) ? txRaw : ((txRaw as any)?.rows ?? []);
 
   const [form, setForm] = useState({
     date: todayStr,
@@ -54,9 +55,15 @@ export function FundLedger() {
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [filterFund, setFilterFund] = useState<"all" | "cash_at_hand" | "donation_fund">("all");
 
   const cashAtHand = balances?.cashAtHand ?? 0;
   const donationFund = balances?.donationFund ?? 0;
+  const totalFunds = cashAtHand + donationFund;
+
+  const transactions = filterFund === "all"
+    ? allTransactions
+    : allTransactions.filter((tx: any) => tx.fund === filterFund);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -112,7 +119,7 @@ export function FundLedger() {
   return (
     <div className="space-y-4">
       {/* Balance Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-card border border-border rounded-2xl px-5 py-4 shadow-sm">
           <div className="flex items-center gap-2 mb-2">
             <Banknote className="w-4 h-4 text-green-600" />
@@ -139,6 +146,20 @@ export function FundLedger() {
               </p>
           }
           <p className="text-xs text-muted-foreground mt-1">Separate reserve fund balance</p>
+        </div>
+
+        <div className="bg-card border border-border rounded-2xl px-5 py-4 shadow-sm">
+          <div className="flex items-center gap-2 mb-2">
+            <Wallet className="w-4 h-4 text-primary" />
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Total Funds</span>
+          </div>
+          {balLoading
+            ? <div className="h-8 bg-muted animate-pulse rounded" />
+            : <p className={`text-2xl font-display font-bold ${totalFunds < 0 ? "text-destructive" : "text-primary"}`}>
+                {ugx(totalFunds)}
+              </p>
+          }
+          <p className="text-xs text-muted-foreground mt-1">Combined balance across all funds</p>
         </div>
       </div>
 
@@ -242,14 +263,25 @@ export function FundLedger() {
 
       {/* Transaction History */}
       <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
-        <div className="p-5 border-b border-border flex items-center gap-2">
-          <Receipt className="w-4 h-4 text-primary" />
+        <div className="p-5 border-b border-border flex flex-wrap items-center gap-2">
+          <Receipt className="w-4 h-4 text-primary flex-shrink-0" />
           <h3 className="font-display font-bold text-base">Fund Transaction History</h3>
-          {!txLoading && (
-            <span className="ml-auto text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full">
-              {transactions.length} entries
-            </span>
-          )}
+          <div className="ml-auto flex items-center gap-2">
+            <select
+              value={filterFund}
+              onChange={e => setFilterFund(e.target.value as typeof filterFund)}
+              className="text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+            >
+              <option value="all">All Funds</option>
+              <option value="cash_at_hand">Cash at Hand</option>
+              <option value="donation_fund">Donation Fund</option>
+            </select>
+            {!txLoading && (
+              <span className="text-xs bg-primary/10 text-primary font-semibold px-3 py-1 rounded-full whitespace-nowrap">
+                {transactions.length} entries
+              </span>
+            )}
+          </div>
         </div>
         {txLoading ? (
           <div className="px-5 py-6 text-sm text-muted-foreground">Loading…</div>
