@@ -435,6 +435,53 @@ export async function backfillRevenueToCashAtHand(): Promise<void> {
 }
 
 /**
+ * Corrects the donation_fund balance by removing expense transactions that
+ * were incorrectly backfilled (reference_type = 'expense') and recomputing
+ * the balance from actual Donation credits and explicitly-entered Expense
+ * debits only (reference_type IS NULL means user-entered via the app form).
+ * Safe to run on every startup — exits immediately when no backfill rows exist.
+ */
+export async function fixDonationFundBalance(): Promise<void> {
+  const checkResult = await db.execute(sql`
+    SELECT COUNT(*) AS cnt
+    FROM transactions
+    WHERE farm_id = 1
+      AND source_or_destination = 'donation_fund'
+      AND reference_type = 'expense'
+  `);
+  const rows = checkResult.rows ?? (checkResult as any);
+  const cnt = Number(Array.isArray(rows) ? rows[0]?.cnt : 0);
+  if (cnt === 0) {
+    console.log("[fix-donation-fund] No backfilled expense rows found — skipping.");
+    return;
+  }
+
+  console.log(`[fix-donation-fund] Removing ${cnt} incorrectly backfilled expense transaction(s) from donation_fund.`);
+
+  await db.execute(sql`
+    DELETE FROM transactions
+    WHERE farm_id = 1
+      AND source_or_destination = 'donation_fund'
+      AND reference_type = 'expense'
+  `);
+
+  await db.execute(sql`
+    UPDATE balances
+    SET balance_ugx = (
+      SELECT COALESCE(SUM(CASE WHEN type = 'Donation' THEN amount_ugx ELSE -amount_ugx END), 0)
+      FROM transactions
+      WHERE farm_id = 1
+        AND source_or_destination = 'donation_fund'
+    ),
+    updated_at = NOW()
+    WHERE farm_id = 1
+      AND fund_source = 'donation_fund'
+  `);
+
+  console.log("[fix-donation-fund] Donation fund balance recomputed from actual transactions.");
+}
+
+/**
  * Marks the Week 20 / Week 24 / Week 29 Newcastle + IB doses for flock 1 as
  * done — these were confirmed as actually administered but had not been
  * checked off in the app, which caused the dashboard's "next due" reminder
