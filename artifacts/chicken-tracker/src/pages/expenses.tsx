@@ -87,7 +87,7 @@ export default function Expenses() {
   const [donSaving, setDonSaving] = useState(false);
   const [donSaved, setDonSaved] = useState(false);
   const [donError, setDonError] = useState("");
-  const [donHistoryOpen, setDonHistoryOpen] = useState(true);
+  const [donHistoryOpen, setDonHistoryOpen] = useState(false);
 
   const { data: donationTxs = [], refetch: refetchDonations } = useQuery({
     queryKey: ["/api/transactions", "Donation"],
