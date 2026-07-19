@@ -260,6 +260,31 @@ export async function clearDeletedReceiptCredits(): Promise<void> {
 }
 
 /**
+ * Creates the fund_transactions table for dual-fund cash tracking.
+ * Safe to run on every startup — all statements use IF NOT EXISTS.
+ */
+export async function ensureFundTables(): Promise<void> {
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS fund_transactions (
+      id SERIAL PRIMARY KEY,
+      farm_id INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      date DATE NOT NULL,
+      fund TEXT NOT NULL,
+      type TEXT NOT NULL,
+      amount_ugx REAL NOT NULL,
+      description TEXT NOT NULL,
+      reference_type TEXT,
+      reference_id INTEGER,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS fund_tx_farm_date_idx ON fund_transactions (farm_id, date DESC)
+  `);
+  console.log("[fund-tables] Table ready.");
+}
+
+/**
  * Marks the Week 20 / Week 24 / Week 29 Newcastle + IB doses for flock 1 as
  * done — these were confirmed as actually administered but had not been
  * checked off in the app, which caused the dashboard's "next due" reminder

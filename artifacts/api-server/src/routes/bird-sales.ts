@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc, count, inArray } from "drizzle-orm";
 import { db, birdSalesTable, flocksTable } from "@workspace/db";
+import { sql } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -88,6 +89,14 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
       notes: notes ?? null,
     })
     .returning();
+
+  if (resolvedAmountPaid > 0) {
+    db.execute(sql`
+      INSERT INTO fund_transactions (farm_id, date, fund, type, amount_ugx, description, reference_type, reference_id)
+      VALUES (1, ${date}, 'cash_at_hand', 'credit', ${Math.round(resolvedAmountPaid)},
+        ${'Bird sale — ' + receiptNumber}, 'bird_sale', ${row.id})
+    `).catch(() => {});
+  }
 
   res.status(201).json(row);
 });

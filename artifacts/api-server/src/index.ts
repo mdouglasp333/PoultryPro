@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureFundTables } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -68,5 +68,9 @@ app.listen(port, (err) => {
 
   clearDeletedReceiptCredits().catch((e) =>
     logger.warn({ err: e }, "Receipt credits cleanup failed (non-fatal)")
+  );
+
+  ensureFundTables().catch((e) =>
+    logger.warn({ err: e }, "Fund tables creation failed (non-fatal)")
   );
 });

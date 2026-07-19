@@ -14,6 +14,7 @@ import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
 import { useAuth } from "@/lib/auth";
 import { ProfitBreakdown } from "@/components/ProfitBreakdown";
+import { FundLedger } from "@/components/FundLedger";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
 const fmt = (n: number | null | undefined, dec = 0) =>
@@ -842,6 +843,9 @@ export default function BroilerReport() {
                   }}
                 />
               )}
+
+              {/* Fund Ledger */}
+              <FundLedger />
             </>
           )}
 

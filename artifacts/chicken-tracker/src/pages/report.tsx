@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { formatFlockAge } from "@/lib/utils";
 import { ProfitBreakdown } from "@/components/ProfitBreakdown";
+import { FundLedger } from "@/components/FundLedger";
 import {
   useGetDailyRecords,
   useDeleteDailyRecord,
@@ -1519,6 +1520,9 @@ function FinancialTab({
           }}
         />
       )}
+
+      {/* Fund Ledger */}
+      <FundLedger />
     </div>
   );
 }
