@@ -89,6 +89,46 @@ export default function Expenses() {
   const [donError, setDonError] = useState("");
   const [donHistoryOpen, setDonHistoryOpen] = useState(false);
 
+  // ── Donation edit state ───────────────────────────────────────────────────────
+  const [editingDonId, setEditingDonId] = useState<number | null>(null);
+  const [editDonDate, setEditDonDate] = useState("");
+  const [editDonDonor, setEditDonDonor] = useState("");
+  const [editDonAmount, setEditDonAmount] = useState("");
+  const [editDonNotes, setEditDonNotes] = useState("");
+  const [editDonSaving, setEditDonSaving] = useState(false);
+  const [editDonError, setEditDonError] = useState("");
+
+  function startEditDonation(tx: any) {
+    setEditingDonId(tx.id);
+    setEditDonDate(tx.date);
+    setEditDonDonor(tx.category ?? "");
+    setEditDonAmount(String(Number(tx.amount_ugx)));
+    setEditDonNotes(tx.notes ?? "");
+    setEditDonError("");
+  }
+
+  async function handleDonationUpdate(id: number) {
+    setEditDonError("");
+    const amount = parseFloat(editDonAmount);
+    if (isNaN(amount) || amount <= 0) { setEditDonError("Enter a valid amount."); return; }
+    if (!editDonDonor.trim()) { setEditDonError("Donor / source is required."); return; }
+    setEditDonSaving(true);
+    try {
+      await customFetch(`/api/transactions/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: editDonDate, category: editDonDonor.trim(), amountUgx: amount, notes: editDonNotes.trim() || null }),
+      });
+      setEditingDonId(null);
+      refetchDonations();
+      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
+    } catch {
+      setEditDonError("Failed to save changes. Please try again.");
+    } finally {
+      setEditDonSaving(false);
+    }
+  }
+
   const { data: donationTxs = [], refetch: refetchDonations } = useQuery({
     queryKey: ["/api/transactions", "Donation"],
     queryFn: () => customFetch<any[]>("/api/transactions").then(all => all.filter((t: any) => t.type === "Donation")),
@@ -1084,7 +1124,49 @@ export default function Expenses() {
                 ) : (
                   <div className="divide-y divide-border/50">
                     {[...donationTxs].sort((a: any, b: any) => b.date.localeCompare(a.date)).map((tx: any) => (
-                      <div key={tx.id} className="flex items-center gap-4 px-6 py-3.5 hover:bg-muted/20 transition-colors">
+                      editingDonId === tx.id ? (
+                        <div key={tx.id} className="px-6 py-4 bg-blue-50/50 space-y-3">
+                          {editDonError && (
+                            <p className="text-xs text-red-600 flex items-center gap-1"><AlertCircle className="w-3.5 h-3.5" />{editDonError}</p>
+                          )}
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-medium mb-1">Date</label>
+                              <input type="date" max={today} value={editDonDate} onChange={e => setEditDonDate(e.target.value)}
+                                className="w-full px-3 py-1.5 text-sm rounded-lg border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none" />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium mb-1">Donor / Source</label>
+                              <input type="text" value={editDonDonor} onChange={e => setEditDonDonor(e.target.value)} placeholder="Name or organisation"
+                                className="w-full px-3 py-1.5 text-sm rounded-lg border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none" />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-medium mb-1">Amount (UGX)</label>
+                              <input type="number" min="0" step="100" value={editDonAmount} onChange={e => setEditDonAmount(e.target.value)}
+                                className="w-full px-3 py-1.5 text-sm rounded-lg border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none font-semibold" />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium mb-1">Notes</label>
+                              <input type="text" value={editDonNotes} onChange={e => setEditDonNotes(e.target.value)} placeholder="Optional"
+                                className="w-full px-3 py-1.5 text-sm rounded-lg border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none" />
+                            </div>
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => setEditingDonId(null)}
+                              className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border border-border hover:bg-muted transition-colors">
+                              <X className="w-3.5 h-3.5" /> Cancel
+                            </button>
+                            <button type="button" disabled={editDonSaving} onClick={() => handleDonationUpdate(tx.id)}
+                              className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold transition-colors disabled:opacity-60">
+                              {editDonSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                              {editDonSaving ? "Saving…" : "Save"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                      <div key={tx.id} className="flex items-center gap-4 px-6 py-3.5 hover:bg-muted/20 transition-colors group">
                         <div className="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center bg-blue-100">
                           <Heart className="w-4 h-4 text-blue-600" />
                         </div>
@@ -1098,7 +1180,13 @@ export default function Expenses() {
                         <span className="text-sm font-semibold text-blue-700 whitespace-nowrap">
                           +{formatUGX(Number(tx.amount_ugx))}
                         </span>
+                        <button type="button" onClick={() => startEditDonation(tx)}
+                          className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
+                          title="Edit donation">
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
                       </div>
+                      )
                     ))}
                   </div>
                 )

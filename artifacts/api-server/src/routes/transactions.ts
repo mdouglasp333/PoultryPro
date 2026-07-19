@@ -247,6 +247,71 @@ router.post("/transactions", async (req, res): Promise<void> => {
   }
 });
 
+// ── PUT /api/transactions/:id ─────────────────────────────────────────────────
+router.put("/transactions/:id", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { date, category, amountUgx, notes } = req.body ?? {};
+  if (
+    typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    typeof category !== "string" || category.trim().length === 0 ||
+    typeof amountUgx !== "number" || amountUgx <= 0
+  ) {
+    res.status(400).json({ error: "Provide date, category, amountUgx (>0)." });
+    return;
+  }
+
+  const newAmount = Math.round(amountUgx);
+
+  try {
+    let updated: any;
+    await db.transaction(async (tx) => {
+      const fetchResult = await tx.execute(sql`
+        SELECT * FROM transactions WHERE id = ${id} AND farm_id = ${FARM_ID} FOR UPDATE
+      `);
+      const rows = getRows(fetchResult);
+      if (!rows.length) throw Object.assign(new Error("NOT_FOUND"), {});
+      const existing = rows[0];
+
+      if (existing.type !== "Donation") {
+        throw Object.assign(new Error("NOT_DONATION"), {});
+      }
+
+      const oldAmount = Number(existing.amount_ugx);
+      const delta = newAmount - oldAmount;
+
+      if (delta !== 0) {
+        await tx.execute(sql`
+          UPDATE balances
+          SET balance_ugx = balance_ugx + ${delta}, updated_at = NOW()
+          WHERE farm_id = ${FARM_ID} AND fund_source = ${existing.source_or_destination}
+        `);
+      }
+
+      const updateResult = await tx.execute(sql`
+        UPDATE transactions
+        SET date = ${date}, category = ${category.trim()},
+            amount_ugx = ${newAmount}, notes = ${notes?.trim() ?? null}
+        WHERE id = ${id} AND farm_id = ${FARM_ID}
+        RETURNING *
+      `);
+      updated = getRows(updateResult)[0];
+    });
+
+    res.json(updated ?? {});
+  } catch (err: any) {
+    if (err.message === "NOT_FOUND") {
+      res.status(404).json({ error: "Transaction not found" });
+    } else if (err.message === "NOT_DONATION") {
+      res.status(400).json({ error: "Only Donation transactions can be edited here." });
+    } else {
+      console.error("[transactions] PUT error:", err);
+      res.status(500).json({ error: "Failed to update transaction." });
+    }
+  }
+});
+
 // ── DELETE /api/transactions/:id ──────────────────────────────────────────────
 router.delete("/transactions/:id", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
