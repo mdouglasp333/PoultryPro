@@ -1424,7 +1424,7 @@ function FinancialTab({
           <p className={`font-display font-bold text-base ${(fundBalances?.donationFund ?? 0) < 0 ? "text-destructive" : "text-blue-700"}`}>
             {fmtUgx(fundBalances?.donationFund ?? 0)}
           </p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">Donor contributions</p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">Available for expenses</p>
         </div>
         <div className="bg-card border border-border rounded-xl px-4 py-3 shadow-sm">
           <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">Combined Balance</p>
