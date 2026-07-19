@@ -7,7 +7,7 @@ import * as z from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Save, Pencil, Trash2, X, CirclePlus, CheckCircle, Loader2, AlertCircle,
-  Package, ArrowDownCircle, BarChart3, Heart, Banknote, Wallet,
+  Package, ArrowDownCircle, BarChart3, Heart, Banknote, Wallet, ChevronDown,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
@@ -87,6 +87,7 @@ export default function Expenses() {
   const [donSaving, setDonSaving] = useState(false);
   const [donSaved, setDonSaved] = useState(false);
   const [donError, setDonError] = useState("");
+  const [donHistoryOpen, setDonHistoryOpen] = useState(true);
 
   const { data: donationTxs = [], refetch: refetchDonations } = useQuery({
     queryKey: ["/api/transactions", "Donation"],
@@ -1063,35 +1064,44 @@ export default function Expenses() {
           {/* ── History ── */}
           <div className="lg:col-span-3">
             <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
-              <div className="px-6 py-4 border-b border-border bg-muted/20">
-                <h2 className="font-display font-bold text-base">Donation History</h2>
-                <p className="text-xs text-muted-foreground mt-0.5">{donationTxs.length} total donations</p>
-              </div>
-              {donationTxs.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
-                  <Heart className="w-8 h-8 opacity-30" />
-                  <p className="text-sm">No donations recorded yet</p>
+              <button
+                type="button"
+                onClick={() => setDonHistoryOpen(o => !o)}
+                className="w-full px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between gap-4 hover:bg-muted/30 transition-colors"
+              >
+                <div className="text-left">
+                  <h2 className="font-display font-bold text-base">Donation History</h2>
+                  <p className="text-xs text-muted-foreground mt-0.5">{donationTxs.length} total donation{donationTxs.length !== 1 ? "s" : ""}</p>
                 </div>
-              ) : (
-                <div className="divide-y divide-border/50">
-                  {[...donationTxs].sort((a, b) => b.date.localeCompare(a.date)).map((tx: any) => (
-                    <div key={tx.id} className="flex items-center gap-4 px-6 py-3.5 hover:bg-muted/20 transition-colors">
-                      <div className="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center bg-blue-100">
-                        <Heart className="w-4 h-4 text-blue-600" />
+                <ChevronDown className={`w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform ${donHistoryOpen ? "" : "-rotate-90"}`} />
+              </button>
+              {donHistoryOpen && (
+                donationTxs.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-16 text-muted-foreground gap-2">
+                    <Heart className="w-8 h-8 opacity-30" />
+                    <p className="text-sm">No donations recorded yet</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-border/50">
+                    {[...donationTxs].sort((a: any, b: any) => b.date.localeCompare(a.date)).map((tx: any) => (
+                      <div key={tx.id} className="flex items-center gap-4 px-6 py-3.5 hover:bg-muted/20 transition-colors">
+                        <div className="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center bg-blue-100">
+                          <Heart className="w-4 h-4 text-blue-600" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{tx.category ?? tx.source_or_destination ?? "—"}</p>
+                          <p className="text-xs text-muted-foreground">{format(new Date(tx.date + "T00:00:00"), "d MMM yyyy")}</p>
+                        </div>
+                        {tx.notes && (
+                          <p className="text-xs text-muted-foreground truncate max-w-[120px] hidden sm:block">{tx.notes}</p>
+                        )}
+                        <span className="text-sm font-semibold text-blue-700 whitespace-nowrap">
+                          +{formatUGX(Number(tx.amount_ugx))}
+                        </span>
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{tx.category ?? tx.sourceOrDestination ?? "—"}</p>
-                        <p className="text-xs text-muted-foreground">{format(new Date(tx.date + "T00:00:00"), "d MMM yyyy")}</p>
-                      </div>
-                      {tx.notes && (
-                        <p className="text-xs text-muted-foreground truncate max-w-[120px] hidden sm:block">{tx.notes}</p>
-                      )}
-                      <span className="text-sm font-semibold text-blue-700 whitespace-nowrap">
-                        +{formatUGX(tx.amountUgx)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )
               )}
             </div>
           </div>
