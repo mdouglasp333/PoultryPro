@@ -7,7 +7,7 @@ import * as z from "zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Save, Pencil, Trash2, X, CirclePlus, CheckCircle, Loader2, AlertCircle,
-  Package, ArrowDownCircle, BarChart3, Heart, Banknote, Wallet, ChevronDown,
+  Package, ArrowDownCircle, ArrowUpCircle, BarChart3, Heart, Banknote, Wallet, ChevronDown,
 } from "lucide-react";
 import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
