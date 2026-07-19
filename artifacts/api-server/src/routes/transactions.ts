@@ -13,37 +13,51 @@ function getRows(result: unknown): any[] {
   return (result as any).rows ?? (Array.isArray(result) ? result : []);
 }
 
+type DrizzleTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
 /**
- * Atomically credit a fund balance and insert a transaction row.
- * Used by sale routes to auto-credit Cash at Hand when a sale is recorded.
+ * Credit a fund balance and insert a transaction row within an existing
+ * drizzle transaction context. Use this when the caller already opened a
+ * db.transaction() — e.g. inside a sale insert — so the credit is atomic
+ * with the parent operation.
  */
-export async function creditFund(opts: {
-  fund: "cash_at_hand" | "donation_fund";
-  amountUgx: number;
-  date: string;
-  category: string;
-  notes?: string;
-}): Promise<void> {
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`
-      UPDATE balances
-      SET balance_ugx = balance_ugx + ${Math.round(opts.amountUgx)},
-          updated_at = NOW()
-      WHERE farm_id = ${FARM_ID} AND fund_source = ${opts.fund}
-    `);
-    await tx.execute(sql`
-      INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes)
-      VALUES (
-        ${FARM_ID},
-        ${opts.date},
-        'Income',
-        ${opts.fund},
-        ${opts.category},
-        ${Math.round(opts.amountUgx)},
-        ${opts.notes ?? null}
-      )
-    `);
-  });
+export async function creditFundInTx(
+  tx: DrizzleTx,
+  opts: {
+    fund: "cash_at_hand" | "donation_fund";
+    amountUgx: number;
+    date: string;
+    category: string;
+    notes?: string;
+  }
+): Promise<void> {
+  const amount = Math.round(opts.amountUgx);
+  await tx.execute(sql`
+    UPDATE balances
+    SET balance_ugx = balance_ugx + ${amount},
+        updated_at = NOW()
+    WHERE farm_id = ${FARM_ID} AND fund_source = ${opts.fund}
+  `);
+  await tx.execute(sql`
+    INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes)
+    VALUES (
+      ${FARM_ID},
+      ${opts.date},
+      'Income',
+      ${opts.fund},
+      ${opts.category},
+      ${amount},
+      ${opts.notes ?? null}
+    )
+  `);
+}
+
+/**
+ * Convenience wrapper that opens its own db.transaction().
+ * Safe to call from contexts that don't already hold a transaction.
+ */
+export async function creditFund(opts: Parameters<typeof creditFundInTx>[1]): Promise<void> {
+  await db.transaction((tx) => creditFundInTx(tx, opts));
 }
 
 // ── GET /api/balances ─────────────────────────────────────────────────────────

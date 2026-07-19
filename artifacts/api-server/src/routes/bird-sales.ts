@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and, desc, count, inArray } from "drizzle-orm";
 import { db, birdSalesTable, flocksTable } from "@workspace/db";
 import { sql } from "drizzle-orm";
-import { creditFund } from "./transactions";
+import { creditFundInTx } from "./transactions";
 
 const router: IRouter = Router();
 
@@ -73,36 +73,43 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
 
   const resolvedCustomerId = typeof customerId === "number" && customerId > 0 ? customerId : null;
 
-  const [row] = await db
-    .insert(birdSalesTable)
-    .values({
-      flockId,
-      receiptNumber,
-      buyerName: buyerName.trim(),
-      customerId: resolvedCustomerId,
-      date,
-      birdsSold,
-      pricePerBirdUgx,
-      discountUgx: discount,
-      totalUgx,
-      paymentStatus: validStatus,
-      amountPaidUgx: resolvedAmountPaid,
-      notes: notes ?? null,
-    })
-    .returning();
+  let row: typeof birdSalesTable.$inferSelect;
+  try {
+    row = await db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(birdSalesTable)
+        .values({
+          flockId,
+          receiptNumber,
+          buyerName: buyerName.trim(),
+          customerId: resolvedCustomerId,
+          date,
+          birdsSold,
+          pricePerBirdUgx,
+          discountUgx: discount,
+          totalUgx,
+          paymentStatus: validStatus,
+          amountPaidUgx: resolvedAmountPaid,
+          notes: notes ?? null,
+        })
+        .returning();
 
-  if (resolvedAmountPaid > 0) {
-    try {
-      await creditFund({
-        fund: "cash_at_hand",
-        amountUgx: resolvedAmountPaid,
-        date,
-        category: "Bird sale revenue",
-        notes: `Receipt ${receiptNumber}`,
-      });
-    } catch (e) {
-      console.error("[transactions] Failed to credit bird sale", row.id, e);
-    }
+      if (resolvedAmountPaid > 0) {
+        await creditFundInTx(tx, {
+          fund: "cash_at_hand",
+          amountUgx: resolvedAmountPaid,
+          date,
+          category: "Bird sale revenue",
+          notes: `Receipt ${receiptNumber}`,
+        });
+      }
+
+      return inserted;
+    });
+  } catch (e) {
+    console.error("[bird-sales] Atomic sale+credit failed:", e);
+    res.status(500).json({ error: "Failed to record sale — transaction rolled back." });
+    return;
   }
 
   res.status(201).json(row);

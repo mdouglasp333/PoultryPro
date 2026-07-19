@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and, desc, count, inArray } from "drizzle-orm";
 import { db, eggSalesTable, flocksTable } from "@workspace/db";
 import { sql } from "drizzle-orm";
-import { creditFund } from "./transactions";
+import { creditFundInTx } from "./transactions";
 
 const router: IRouter = Router();
 
@@ -74,38 +74,45 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
 
   const resolvedCustomerId = typeof customerId === "number" && customerId > 0 ? customerId : null;
 
-  const [row] = await db
-    .insert(eggSalesTable)
-    .values({
-      flockId,
-      receiptNumber,
-      buyerName: buyerName.trim(),
-      customerId: resolvedCustomerId,
-      date,
-      traysSold: resolvedTrays,
-      eggsSold,
-      pricePerTrayUgx,
-      discountUgx: discount,
-      totalUgx,
-      paymentStatus: validStatus,
-      amountPaidUgx: resolvedAmountPaid,
-      notes: notes ?? null,
-      isBrokenEggsSale: isBrokenEggsSale === true,
-    })
-    .returning();
+  let row: typeof eggSalesTable.$inferSelect;
+  try {
+    row = await db.transaction(async (tx) => {
+      const [inserted] = await tx
+        .insert(eggSalesTable)
+        .values({
+          flockId,
+          receiptNumber,
+          buyerName: buyerName.trim(),
+          customerId: resolvedCustomerId,
+          date,
+          traysSold: resolvedTrays,
+          eggsSold,
+          pricePerTrayUgx,
+          discountUgx: discount,
+          totalUgx,
+          paymentStatus: validStatus,
+          amountPaidUgx: resolvedAmountPaid,
+          notes: notes ?? null,
+          isBrokenEggsSale: isBrokenEggsSale === true,
+        })
+        .returning();
 
-  if (resolvedAmountPaid > 0) {
-    try {
-      await creditFund({
-        fund: "cash_at_hand",
-        amountUgx: resolvedAmountPaid,
-        date,
-        category: "Egg sale revenue",
-        notes: `Receipt ${receiptNumber}`,
-      });
-    } catch (e) {
-      console.error("[transactions] Failed to credit egg sale", row.id, e);
-    }
+      if (resolvedAmountPaid > 0) {
+        await creditFundInTx(tx, {
+          fund: "cash_at_hand",
+          amountUgx: resolvedAmountPaid,
+          date,
+          category: "Egg sale revenue",
+          notes: `Receipt ${receiptNumber}`,
+        });
+      }
+
+      return inserted;
+    });
+  } catch (e) {
+    console.error("[egg-sales] Atomic sale+credit failed:", e);
+    res.status(500).json({ error: "Failed to record sale — transaction rolled back." });
+    return;
   }
 
   res.status(201).json(row);

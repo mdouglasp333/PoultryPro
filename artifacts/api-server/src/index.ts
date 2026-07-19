@@ -19,58 +19,63 @@ if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
 
-app.listen(port, (err) => {
-  if (err) {
-    logger.error({ err }, "Error listening on port");
+(async () => {
+  try {
+    await ensureTransactionTables();
+  } catch (e) {
+    logger.error({ err: e }, "Transaction table setup failed — aborting startup");
     process.exit(1);
   }
 
-  logger.info({ port }, "Server listening");
+  app.listen(port, (err) => {
+    if (err) {
+      logger.error({ err }, "Error listening on port");
+      process.exit(1);
+    }
 
-  ensureAdminExists().catch((e) =>
-    logger.warn({ err: e }, "Admin seed failed (non-fatal)")
-  );
+    logger.info({ port }, "Server listening");
 
-  runDataMigration().catch((e) =>
-    logger.warn({ err: e }, "Data migration failed (non-fatal)")
-  );
+    ensureAdminExists().catch((e) =>
+      logger.warn({ err: e }, "Admin seed failed (non-fatal)")
+    );
 
-  resetStaleVaccinationSchedule().catch((e) =>
-    logger.warn({ err: e }, "Vaccination schedule reset failed (non-fatal)")
-  );
+    runDataMigration().catch((e) =>
+      logger.warn({ err: e }, "Data migration failed (non-fatal)")
+    );
 
-  markConfirmedNcdIbDosesDone().catch((e) =>
-    logger.warn({ err: e }, "Newcastle + IB catch-up failed (non-fatal)")
-  );
+    resetStaleVaccinationSchedule().catch((e) =>
+      logger.warn({ err: e }, "Vaccination schedule reset failed (non-fatal)")
+    );
 
-  ensureDefaultFeedIngredients().catch((e) =>
-    logger.warn({ err: e }, "Feed ingredient seed failed (non-fatal)")
-  );
+    markConfirmedNcdIbDosesDone().catch((e) =>
+      logger.warn({ err: e }, "Newcastle + IB catch-up failed (non-fatal)")
+    );
 
-  backfillFeedCosts().catch((e) =>
-    logger.warn({ err: e }, "Feed cost backfill failed (non-fatal)")
-  );
-  backfillPriceSnapshots().catch((e) =>
-    logger.warn({ err: e }, "Price snapshot backfill failed (non-fatal)")
-  );
+    ensureDefaultFeedIngredients().catch((e) =>
+      logger.warn({ err: e }, "Feed ingredient seed failed (non-fatal)")
+    );
 
-  ensureEggSalesTable().catch((e) =>
-    logger.warn({ err: e }, "Egg sales table creation failed (non-fatal)")
-  );
+    backfillFeedCosts().catch((e) =>
+      logger.warn({ err: e }, "Feed cost backfill failed (non-fatal)")
+    );
+    backfillPriceSnapshots().catch((e) =>
+      logger.warn({ err: e }, "Price snapshot backfill failed (non-fatal)")
+    );
 
-  ensureBirdSalesTable().catch((e) =>
-    logger.warn({ err: e }, "Bird sales table creation failed (non-fatal)")
-  );
+    ensureEggSalesTable().catch((e) =>
+      logger.warn({ err: e }, "Egg sales table creation failed (non-fatal)")
+    );
 
-  ensureCustomersTable().catch((e) =>
-    logger.warn({ err: e }, "Customers table creation failed (non-fatal)")
-  );
+    ensureBirdSalesTable().catch((e) =>
+      logger.warn({ err: e }, "Bird sales table creation failed (non-fatal)")
+    );
 
-  clearDeletedReceiptCredits().catch((e) =>
-    logger.warn({ err: e }, "Receipt credits cleanup failed (non-fatal)")
-  );
+    ensureCustomersTable().catch((e) =>
+      logger.warn({ err: e }, "Customers table creation failed (non-fatal)")
+    );
 
-  ensureTransactionTables().catch((e) =>
-    logger.warn({ err: e }, "Transaction tables creation failed (non-fatal)")
-  );
-});
+    clearDeletedReceiptCredits().catch((e) =>
+      logger.warn({ err: e }, "Receipt credits cleanup failed (non-fatal)")
+    );
+  });
+})();
