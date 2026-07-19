@@ -29,6 +29,8 @@ export async function creditFundInTx(
     date: string;
     category: string;
     notes?: string;
+    referenceType?: string;
+    referenceId?: number;
   }
 ): Promise<void> {
   const amount = Math.round(opts.amountUgx);
@@ -39,7 +41,7 @@ export async function creditFundInTx(
     WHERE farm_id = ${FARM_ID} AND fund_source = ${opts.fund}
   `);
   await tx.execute(sql`
-    INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes)
+    INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
     VALUES (
       ${FARM_ID},
       ${opts.date},
@@ -47,7 +49,9 @@ export async function creditFundInTx(
       ${opts.fund},
       ${opts.category},
       ${amount},
-      ${opts.notes ?? null}
+      ${opts.notes ?? null},
+      ${opts.referenceType ?? null},
+      ${opts.referenceId ?? null}
     )
   `);
 }

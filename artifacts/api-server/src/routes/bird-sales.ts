@@ -101,6 +101,8 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
           date,
           category: "Bird sale revenue",
           notes: `Receipt ${receiptNumber}`,
+          referenceType: "bird_sale",
+          referenceId: inserted.id,
         });
       }
 
@@ -155,17 +157,42 @@ router.patch("/bird-sales/:id/payment", async (req, res): Promise<void> => {
 router.delete("/bird-sales/:id", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
-  const farmId = req.user?.farmId;
 
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const [deleted] = await db
-    .delete(birdSalesTable)
-    .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)))
-    .returning();
+  try {
+    await db.transaction(async (tx) => {
+      const [deleted] = await tx
+        .delete(birdSalesTable)
+        .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)))
+        .returning();
 
-  if (!deleted) { res.status(404).json({ error: "Sale not found" }); return; }
+      if (!deleted) throw Object.assign(new Error("NOT_FOUND"), {});
+
+      await tx.execute(sql`
+        UPDATE balances b
+        SET balance_ugx = balance_ugx - COALESCE(t.amount_ugx, 0),
+            updated_at = NOW()
+        FROM transactions t
+        WHERE t.reference_type = 'bird_sale'
+          AND t.reference_id = ${id}
+          AND b.fund_source = t.source_or_destination
+          AND b.farm_id = t.farm_id
+      `);
+
+      await tx.execute(sql`
+        DELETE FROM transactions
+        WHERE reference_type = 'bird_sale' AND reference_id = ${id}
+      `);
+    });
+  } catch (err: any) {
+    if (err.message === "NOT_FOUND") {
+      res.status(404).json({ error: "Sale not found" }); return;
+    }
+    console.error("[bird-sales] DELETE failed:", err);
+    res.status(500).json({ error: "Failed to delete sale." }); return;
+  }
 
   res.json({ ok: true });
 });

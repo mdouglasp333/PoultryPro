@@ -104,6 +104,8 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
           date,
           category: "Egg sale revenue",
           notes: `Receipt ${receiptNumber}`,
+          referenceType: "egg_sale",
+          referenceId: inserted.id,
         });
       }
 
@@ -157,17 +159,42 @@ router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
 router.delete("/egg-sales/:id", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
-  const farmId = req.user?.farmId;
 
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const [deleted] = await db
-    .delete(eggSalesTable)
-    .where(and(eq(eggSalesTable.id, id), eq(eggSalesTable.flockId, flockId)))
-    .returning();
+  try {
+    await db.transaction(async (tx) => {
+      const [deleted] = await tx
+        .delete(eggSalesTable)
+        .where(and(eq(eggSalesTable.id, id), eq(eggSalesTable.flockId, flockId)))
+        .returning();
 
-  if (!deleted) { res.status(404).json({ error: "Sale not found" }); return; }
+      if (!deleted) throw Object.assign(new Error("NOT_FOUND"), {});
+
+      await tx.execute(sql`
+        UPDATE balances b
+        SET balance_ugx = balance_ugx - COALESCE(t.amount_ugx, 0),
+            updated_at = NOW()
+        FROM transactions t
+        WHERE t.reference_type = 'egg_sale'
+          AND t.reference_id = ${id}
+          AND b.fund_source = t.source_or_destination
+          AND b.farm_id = t.farm_id
+      `);
+
+      await tx.execute(sql`
+        DELETE FROM transactions
+        WHERE reference_type = 'egg_sale' AND reference_id = ${id}
+      `);
+    });
+  } catch (err: any) {
+    if (err.message === "NOT_FOUND") {
+      res.status(404).json({ error: "Sale not found" }); return;
+    }
+    console.error("[egg-sales] DELETE failed:", err);
+    res.status(500).json({ error: "Failed to delete sale." }); return;
+  }
 
   res.json({ ok: true });
 });

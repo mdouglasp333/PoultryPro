@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, seedTransactionBalances } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -22,6 +22,7 @@ if (Number.isNaN(port) || port <= 0) {
 (async () => {
   try {
     await ensureTransactionTables();
+    await ensureTransactionReferenceColumns();
   } catch (e) {
     logger.error({ err: e }, "Transaction table setup failed — aborting startup");
     process.exit(1);

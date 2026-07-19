@@ -296,6 +296,23 @@ export async function ensureTransactionTables(): Promise<void> {
 }
 
 /**
+ * Adds reference_type and reference_id columns to the transactions table so
+ * that sale-generated credits can be matched and reversed on deletion.
+ * Safe to run on every startup — uses ADD COLUMN IF NOT EXISTS.
+ */
+export async function ensureTransactionReferenceColumns(): Promise<void> {
+  await db.execute(sql`
+    ALTER TABLE transactions
+      ADD COLUMN IF NOT EXISTS reference_type TEXT,
+      ADD COLUMN IF NOT EXISTS reference_id INTEGER
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS tx_reference_idx ON transactions (reference_type, reference_id)
+  `);
+  console.log("[transaction-tables] Reference columns ready.");
+}
+
+/**
  * Seeds balance rows for farm 1 (cash_at_hand + donation_fund).
  * Uses a SELECT from farms so the insert is a safe no-op when farm 1 does not
  * exist yet — no FK violation on a fresh database.
