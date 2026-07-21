@@ -76,6 +76,8 @@ router.post("/expenses", async (req, res): Promise<void> => {
         date: parsed.data.date,
         category: parsed.data.category,
         notes: parsed.data.notes ?? undefined,
+        referenceType: "expense",
+        referenceId: row!.id,
       });
 
       balanceBefore = result.balanceBefore;
