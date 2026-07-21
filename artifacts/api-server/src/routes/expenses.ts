@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, asc, inArray } from "drizzle-orm";
+import { and, eq, asc, inArray, sql } from "drizzle-orm";
 import { db, expensesTable, flocksTable } from "@workspace/db";
 import {
   GetExpensesResponse,
@@ -191,7 +191,38 @@ router.delete("/expenses/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  await db.delete(expensesTable).where(eq(expensesTable.id, params.data.id));
+  try {
+    await db.transaction(async (tx) => {
+      const txRows = await tx.execute(sql`
+        SELECT id, source_or_destination, amount_ugx
+        FROM transactions
+        WHERE reference_type = 'expense'
+          AND reference_id = ${params.data.id}
+        LIMIT 1
+      `);
+      const linked = ((txRows as any).rows ?? txRows as any[])[0];
+
+      if (linked) {
+        await tx.execute(sql`
+          UPDATE balances
+          SET balance_ugx = balance_ugx + ${Number(linked.amount_ugx)},
+              updated_at = NOW()
+          WHERE farm_id = 1
+            AND fund_source = ${linked.source_or_destination}
+        `);
+        await tx.execute(sql`
+          DELETE FROM transactions WHERE id = ${Number(linked.id)}
+        `);
+      }
+
+      await tx.delete(expensesTable).where(eq(expensesTable.id, params.data.id));
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to delete expense");
+    res.status(500).json({ error: "Failed to delete expense." });
+    return;
+  }
+
   res.sendStatus(204);
 });
 
