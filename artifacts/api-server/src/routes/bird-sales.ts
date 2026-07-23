@@ -129,22 +129,95 @@ router.patch("/bird-sales/:id/payment", async (req, res): Promise<void> => {
   const validStatus = ["paid", "partial", "credit", "overpaid"].includes(paymentStatus) ? paymentStatus as string : null;
   if (!validStatus) { res.status(400).json({ error: "paymentStatus must be paid|partial|credit|overpaid" }); return; }
 
-  const [existing] = await db
-    .select()
-    .from(birdSalesTable)
-    .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)));
+  try {
+    let updated: typeof birdSalesTable.$inferSelect | undefined;
 
-  if (!existing) { res.status(404).json({ error: "Sale not found" }); return; }
+    await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(birdSalesTable)
+        .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)));
 
-  const { amount } = resolvePayment(validStatus, amountPaidUgx ?? 0, existing.totalUgx);
+      if (!existing) throw Object.assign(new Error("NOT_FOUND"), {});
 
-  const [updated] = await db
-    .update(birdSalesTable)
-    .set({ paymentStatus: validStatus, amountPaidUgx: amount })
-    .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)))
-    .returning();
+      const { amount: newAmount } = resolvePayment(validStatus, amountPaidUgx ?? 0, existing.totalUgx);
+      const oldAmount = Math.round(existing.amountPaidUgx ?? 0);
+      const delta = Math.round(newAmount) - oldAmount;
 
-  res.json(updated);
+      // Update the sale record
+      const [row] = await tx
+        .update(birdSalesTable)
+        .set({ paymentStatus: validStatus, amountPaidUgx: newAmount })
+        .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)))
+        .returning();
+      updated = row;
+
+      if (delta === 0) return;
+
+      // Find existing linked transaction for this sale
+      const txResult = await tx.execute(sql`
+        SELECT id, amount_ugx FROM transactions
+        WHERE reference_type = 'bird_sale' AND reference_id = ${id}
+        LIMIT 1
+      `);
+      const txRows = (txResult as any).rows ?? (Array.isArray(txResult) ? txResult : []);
+      const linkedTx = txRows[0];
+
+      if (delta > 0) {
+        // Customer paid more — credit the fund
+        await tx.execute(sql`
+          UPDATE balances
+          SET balance_ugx = balance_ugx + ${delta}, updated_at = NOW()
+          WHERE farm_id = ${existing.flockId} AND fund_source = 'cash_at_hand'
+        `);
+        if (linkedTx) {
+          await tx.execute(sql`
+            UPDATE transactions
+            SET amount_ugx = amount_ugx + ${delta}
+            WHERE id = ${linkedTx.id}
+          `);
+        } else {
+          const saleDate = existing.date ?? new Date().toISOString().slice(0, 10);
+          await tx.execute(sql`
+            INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
+            VALUES (
+              1,
+              ${saleDate},
+              'Income',
+              'cash_at_hand',
+              'Bird Sale',
+              ${delta},
+              ${existing.buyerName ? `Payment from ${existing.buyerName}` : 'Bird sale payment'},
+              'bird_sale',
+              ${id}
+            )
+          `);
+        }
+      } else {
+        // Payment reduced — reverse the over-credited amount
+        const reversal = Math.abs(delta);
+        await tx.execute(sql`
+          UPDATE balances
+          SET balance_ugx = balance_ugx - ${reversal}, updated_at = NOW()
+          WHERE farm_id = ${existing.flockId} AND fund_source = 'cash_at_hand'
+        `);
+        if (linkedTx) {
+          const newTxAmount = Math.round(Number(linkedTx.amount_ugx)) - reversal;
+          if (newTxAmount <= 0) {
+            await tx.execute(sql`DELETE FROM transactions WHERE id = ${linkedTx.id}`);
+          } else {
+            await tx.execute(sql`UPDATE transactions SET amount_ugx = ${newTxAmount} WHERE id = ${linkedTx.id}`);
+          }
+        }
+      }
+    });
+
+    res.json(updated);
+  } catch (err: any) {
+    if (err.message === "NOT_FOUND") { res.status(404).json({ error: "Sale not found" }); return; }
+    console.error("[bird-sales] PATCH payment failed:", err);
+    res.status(500).json({ error: "Failed to update payment." });
+  }
 });
 
 // ── DELETE /bird-sales/:id ────────────────────────────────────────────────────
