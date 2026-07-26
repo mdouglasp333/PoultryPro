@@ -91,10 +91,14 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
           paymentStatus: validStatus,
           amountPaidUgx: resolvedAmountPaid,
           notes: notes ?? null,
+          creditApplied: creditApplied === true,
         })
         .returning();
 
-      if (resolvedAmountPaid > 0) {
+      // Only credit cash_at_hand if real new money came in.
+      // When creditApplied=true the payment is settled from a prior overpayment
+      // that already landed in cash_at_hand — no new cash arrives now.
+      if (resolvedAmountPaid > 0 && creditApplied !== true) {
         await creditFundInTx(tx, {
           fund: "cash_at_hand",
           amountUgx: resolvedAmountPaid,

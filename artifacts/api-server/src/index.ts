@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, backfillExpensesToDonationFund, backfillRevenueToCashAtHand } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, backfillExpensesToDonationFund, backfillRevenueToCashAtHand, ensureCreditAppliedColumn } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -36,12 +36,22 @@ if (Number.isNaN(port) || port <= 0) {
 
     logger.info({ port }, "Server listening");
 
-    ensureAdminExists()
+    // Critical ordering:
+    // 1. ensureCreditAppliedColumn — adds column + restores any incorrectly
+    //    flagged sales from a prior bad migration run
+    // 2. ensureEggSalesTable / ensureBirdSalesTable — safe backfill UPDATEs
+    //    that skip credit_applied=TRUE rows
+    // 3. backfillRevenueToCashAtHand — re-credits restored sales and any
+    //    other sales that have no linked transaction yet
+    ensureCreditAppliedColumn()
+      .then(() => ensureEggSalesTable())
+      .then(() => ensureBirdSalesTable())
+      .then(() => ensureAdminExists())
       .then(() => seedTransactionBalances())
       .then(() => backfillExpensesToDonationFund())
       .then(() => backfillRevenueToCashAtHand())
       .catch((e) =>
-        logger.warn({ err: e }, "Admin seed / balance seed / backfill failed (non-fatal)")
+        logger.warn({ err: e }, "Sales table / balance backfill failed (non-fatal)")
       );
 
     runDataMigration().catch((e) =>
@@ -65,14 +75,6 @@ if (Number.isNaN(port) || port <= 0) {
     );
     backfillPriceSnapshots().catch((e) =>
       logger.warn({ err: e }, "Price snapshot backfill failed (non-fatal)")
-    );
-
-    ensureEggSalesTable().catch((e) =>
-      logger.warn({ err: e }, "Egg sales table creation failed (non-fatal)")
-    );
-
-    ensureBirdSalesTable().catch((e) =>
-      logger.warn({ err: e }, "Bird sales table creation failed (non-fatal)")
     );
 
     ensureCustomersTable().catch((e) =>

@@ -177,7 +177,11 @@ export async function ensureBirdSalesTable(): Promise<void> {
       ADD COLUMN IF NOT EXISTS amount_paid_ugx REAL NOT NULL DEFAULT 0
   `);
   await db.execute(sql`
-    UPDATE bird_sales SET amount_paid_ugx = total_ugx WHERE payment_status = 'paid' AND amount_paid_ugx = 0
+    UPDATE bird_sales
+    SET amount_paid_ugx = total_ugx
+    WHERE payment_status = 'paid'
+      AND amount_paid_ugx = 0
+      AND (credit_applied IS NULL OR credit_applied = FALSE)
   `);
   console.log("[bird-sales] Table ready.");
 }
@@ -236,7 +240,11 @@ export async function ensureEggSalesTable(): Promise<void> {
       ADD COLUMN IF NOT EXISTS amount_paid_ugx REAL NOT NULL DEFAULT 0
   `);
   await db.execute(sql`
-    UPDATE egg_sales SET amount_paid_ugx = total_ugx WHERE payment_status = 'paid' AND amount_paid_ugx = 0
+    UPDATE egg_sales
+    SET amount_paid_ugx = total_ugx
+    WHERE payment_status = 'paid'
+      AND amount_paid_ugx = 0
+      AND (credit_applied IS NULL OR credit_applied = FALSE)
   `);
   console.log("[egg-sales] Table ready.");
 }
@@ -394,6 +402,7 @@ export async function backfillRevenueToCashAtHand(): Promise<void> {
         es.id
       FROM egg_sales es
       WHERE es.amount_paid_ugx > 0
+        AND (es.credit_applied IS NULL OR es.credit_applied = FALSE)
         AND NOT EXISTS (
           SELECT 1 FROM transactions t
           WHERE t.reference_type = 'egg_sale'
@@ -416,6 +425,7 @@ export async function backfillRevenueToCashAtHand(): Promise<void> {
         bs.id
       FROM bird_sales bs
       WHERE bs.amount_paid_ugx > 0
+        AND (bs.credit_applied IS NULL OR bs.credit_applied = FALSE)
         AND NOT EXISTS (
           SELECT 1 FROM transactions t
           WHERE t.reference_type = 'bird_sale'
@@ -432,6 +442,150 @@ export async function backfillRevenueToCashAtHand(): Promise<void> {
       AND fund_source = 'cash_at_hand'
   `);
   console.log("[backfill] Revenue credited to cash_at_hand:", JSON.stringify(result));
+}
+
+/**
+ * Adds credit_applied boolean column to egg_sales and bird_sales.
+ *
+ * Also restores any sales that were incorrectly flagged as credit_applied
+ * by a prior version of this migration (which used an over-broad heuristic).
+ * Those sales need their amount_paid_ugx restored to total_ugx so the
+ * startup backfill can re-create their transactions and correct the balance.
+ *
+ * Safe to run on every startup — all statements are idempotent.
+ */
+export async function ensureCreditAppliedColumn(): Promise<void> {
+  // 1. Add column to both tables (no-op if already present)
+  await db.execute(sql`
+    ALTER TABLE egg_sales
+      ADD COLUMN IF NOT EXISTS credit_applied BOOLEAN NOT NULL DEFAULT FALSE
+  `);
+  await db.execute(sql`
+    ALTER TABLE bird_sales
+      ADD COLUMN IF NOT EXISTS credit_applied BOOLEAN NOT NULL DEFAULT FALSE
+  `);
+
+  // 2. Recovery: if a previous migration run incorrectly set credit_applied=TRUE
+  //    for sales that were actually fully paid (amount_paid_ugx was set to 0
+  //    by that migration), restore them so the revenue backfill can re-credit
+  //    cash_at_hand correctly.
+  //
+  //    Detection: credit_applied=TRUE, amount_paid_ugx=0, payment_status='paid',
+  //    AND no linked transaction exists (they were deleted by the prior run).
+  //    These sales should have amount_paid_ugx = total_ugx.
+  // Restore 'paid' sales: amount_paid_ugx was wrongly set to 0; restore to total_ugx
+  // so the revenue backfill can re-credit cash_at_hand correctly.
+  const recoveredEggPaid = await db.execute(sql`
+    UPDATE egg_sales
+    SET amount_paid_ugx = total_ugx,
+        credit_applied   = FALSE
+    WHERE credit_applied = TRUE
+      AND amount_paid_ugx = 0
+      AND payment_status = 'paid'
+      AND NOT EXISTS (
+        SELECT 1 FROM transactions t
+        WHERE t.reference_type = 'egg_sale' AND t.reference_id = egg_sales.id
+      )
+    RETURNING id
+  `);
+  const restoredEggPaid = (recoveredEggPaid as any).rows ?? (Array.isArray(recoveredEggPaid) ? recoveredEggPaid : []);
+  if (restoredEggPaid.length > 0) {
+    console.log(`[credit-applied] Restored ${restoredEggPaid.length} paid egg_sale(s) — backfill will re-credit them.`);
+  }
+
+  // Restore 'credit' status sales: amount_paid_ugx was already 0 legitimately;
+  // just clear the wrong credit_applied flag so no action is blocked.
+  const recoveredEggCredit = await db.execute(sql`
+    UPDATE egg_sales
+    SET credit_applied = FALSE
+    WHERE credit_applied = TRUE
+      AND amount_paid_ugx = 0
+      AND payment_status = 'credit'
+    RETURNING id
+  `);
+  const restoredEggCredit = (recoveredEggCredit as any).rows ?? (Array.isArray(recoveredEggCredit) ? recoveredEggCredit : []);
+  if (restoredEggCredit.length > 0) {
+    console.log(`[credit-applied] Reset credit flag on ${restoredEggCredit.length} 'credit' status egg_sale(s).`);
+  }
+
+  // Partial/overpaid egg_sales that were incorrectly reversed: their original
+  // amount_paid_ugx was non-zero but we can't recover it — restore to total_ugx
+  // as the best approximation so cash_at_hand isn't zero for those sales.
+  const recoveredEggPartial = await db.execute(sql`
+    UPDATE egg_sales
+    SET amount_paid_ugx = total_ugx,
+        credit_applied   = FALSE
+    WHERE credit_applied = TRUE
+      AND amount_paid_ugx = 0
+      AND payment_status IN ('partial', 'overpaid')
+      AND NOT EXISTS (
+        SELECT 1 FROM transactions t
+        WHERE t.reference_type = 'egg_sale' AND t.reference_id = egg_sales.id
+      )
+    RETURNING id, total_ugx, payment_status
+  `);
+  const restoredEggPartial = (recoveredEggPartial as any).rows ?? (Array.isArray(recoveredEggPartial) ? recoveredEggPartial : []);
+  if (restoredEggPartial.length > 0) {
+    console.log(`[credit-applied] Approximated amount for ${restoredEggPartial.length} partial/overpaid egg_sale(s) — IDs: ${restoredEggPartial.map((r: any) => r.id).join(',')} — please verify these sales in the app.`);
+  }
+
+  // Same three passes for bird_sales
+  const recoveredBirdPaid = await db.execute(sql`
+    UPDATE bird_sales
+    SET amount_paid_ugx = total_ugx,
+        credit_applied   = FALSE
+    WHERE credit_applied = TRUE
+      AND amount_paid_ugx = 0
+      AND payment_status = 'paid'
+      AND NOT EXISTS (
+        SELECT 1 FROM transactions t
+        WHERE t.reference_type = 'bird_sale' AND t.reference_id = bird_sales.id
+      )
+    RETURNING id
+  `);
+  const restoredBirdPaid = (recoveredBirdPaid as any).rows ?? (Array.isArray(recoveredBirdPaid) ? recoveredBirdPaid : []);
+  if (restoredBirdPaid.length > 0) {
+    console.log(`[credit-applied] Restored ${restoredBirdPaid.length} paid bird_sale(s) — backfill will re-credit them.`);
+  }
+
+  const recoveredBirdCredit = await db.execute(sql`
+    UPDATE bird_sales
+    SET credit_applied = FALSE
+    WHERE credit_applied = TRUE
+      AND amount_paid_ugx = 0
+      AND payment_status = 'credit'
+    RETURNING id
+  `);
+  const restoredBirdCredit = (recoveredBirdCredit as any).rows ?? (Array.isArray(recoveredBirdCredit) ? recoveredBirdCredit : []);
+  if (restoredBirdCredit.length > 0) {
+    console.log(`[credit-applied] Reset credit flag on ${restoredBirdCredit.length} 'credit' status bird_sale(s).`);
+  }
+
+  const recoveredBirdPartial = await db.execute(sql`
+    UPDATE bird_sales
+    SET amount_paid_ugx = total_ugx,
+        credit_applied   = FALSE
+    WHERE credit_applied = TRUE
+      AND amount_paid_ugx = 0
+      AND payment_status IN ('partial', 'overpaid')
+      AND NOT EXISTS (
+        SELECT 1 FROM transactions t
+        WHERE t.reference_type = 'bird_sale' AND t.reference_id = bird_sales.id
+      )
+    RETURNING id, total_ugx, payment_status
+  `);
+  const restoredBirdPartial = (recoveredBirdPartial as any).rows ?? (Array.isArray(recoveredBirdPartial) ? recoveredBirdPartial : []);
+  if (restoredBirdPartial.length > 0) {
+    console.log(`[credit-applied] Approximated amount for ${restoredBirdPartial.length} partial/overpaid bird_sale(s) — IDs: ${restoredBirdPartial.map((r: any) => r.id).join(',')} — please verify these sales in the app.`);
+  }
+
+  const totalRestored = restoredEggPaid.length + restoredEggCredit.length + restoredEggPartial.length
+    + restoredBirdPaid.length + restoredBirdCredit.length + restoredBirdPartial.length;
+  if (totalRestored === 0) {
+    console.log("[credit-applied] Column ready — no recovery needed.");
+  } else {
+    console.log("[credit-applied] Column ready — recovery complete.");
+  }
 }
 
 /**

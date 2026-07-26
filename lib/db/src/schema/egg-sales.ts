@@ -18,6 +18,7 @@ export const eggSalesTable = pgTable("egg_sales", {
   amountPaidUgx: real("amount_paid_ugx").notNull().default(0),
   notes: text("notes"),
   isBrokenEggsSale: boolean("is_broken_eggs_sale").notNull().default(false),
+  creditApplied: boolean("credit_applied").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
