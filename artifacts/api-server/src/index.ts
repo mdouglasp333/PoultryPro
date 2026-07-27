@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, backfillExpensesToDonationFund, backfillRevenueToCashAtHand, ensureCreditAppliedColumn } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, backfillExpensesToDonationFund, backfillRevenueToCashAtHand, ensureCreditAppliedColumn, fixSale58CreditApplied } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -44,6 +44,7 @@ if (Number.isNaN(port) || port <= 0) {
     // 3. backfillRevenueToCashAtHand — re-credits restored sales and any
     //    other sales that have no linked transaction yet
     ensureCreditAppliedColumn()
+      .then(() => fixSale58CreditApplied())   // reverses spurious txn, marks credit_applied
       .then(() => ensureEggSalesTable())
       .then(() => ensureBirdSalesTable())
       .then(() => ensureAdminExists())

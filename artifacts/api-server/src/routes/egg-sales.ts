@@ -12,7 +12,10 @@ function generateReceiptNumber(date: string, seq: number): string {
 }
 
 function resolvePayment(paymentStatus: string, amountPaidUgx: number, totalUgx: number, creditApplied = false) {
-  if (paymentStatus === "paid") return { status: "paid", amount: creditApplied ? Math.max(0, amountPaidUgx) : totalUgx };
+  // When credit is applied, no cash changes hands — store amount_paid = 0 so
+  // the customer balance query correctly shows the total as "outstanding" and
+  // deducts it from the customer's overpayment credit.
+  if (paymentStatus === "paid") return { status: "paid", amount: creditApplied ? 0 : totalUgx };
   if (paymentStatus === "credit") return { status: "credit", amount: 0 };
   if (paymentStatus === "overpaid") return { status: "overpaid", amount: Math.max(totalUgx + 1, amountPaidUgx) };
   return { status: "partial", amount: Math.min(Math.max(0, amountPaidUgx), totalUgx) };
