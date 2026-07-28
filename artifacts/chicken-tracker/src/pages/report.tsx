@@ -1380,12 +1380,16 @@ function FinancialTab({
   const fmtUgx = (v: number) => new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
 
   const eggInvoiceTotal = eggSales.reduce((acc, r) => acc + (r.totalUgx ?? 0), 0);
-  const eggCollected    = eggSales.reduce((acc, r) => acc + (r.amountPaidUgx ?? 0), 0);
-  const eggOutstanding  = Math.max(0, eggInvoiceTotal - eggCollected);
+  const eggCollected    = eggSales.reduce((acc, r) => acc + (r.creditApplied ? (r.totalUgx ?? 0) : (r.amountPaidUgx ?? 0)), 0);
+  const eggOutstanding  = eggSales
+    .filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied)
+    .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
 
   const birdInvoiceTotal = birdSales.reduce((acc, r) => acc + (r.totalUgx ?? 0), 0);
-  const birdCollected    = birdSales.reduce((acc, r) => acc + (r.amountPaidUgx ?? 0), 0);
-  const birdOutstanding  = Math.max(0, birdInvoiceTotal - birdCollected);
+  const birdCollected    = birdSales.reduce((acc, r) => acc + (r.creditApplied ? (r.totalUgx ?? 0) : (r.amountPaidUgx ?? 0)), 0);
+  const birdOutstanding  = birdSales
+    .filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied)
+    .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
 
   const totalOutstanding = eggOutstanding + birdOutstanding;
   const totalCollected   = eggCollected + birdCollected;
@@ -1781,11 +1785,11 @@ function EggSalesTab({
   const totalRevenue     = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
   const totalCollected   = sales.reduce((s, r) => s + (r.amountPaidUgx ?? r.totalUgx ?? 0), 0);
   const totalOutstanding = sales
-    .filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit")
+    .filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied)
     .reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
   const totalEggs        = sales.reduce((s, r) => s + (r.eggsSold ?? 0), 0);
   const totalTrays       = sales.reduce((s, r) => s + (r.traysSold ?? 0), 0);
-  const debtors          = sales.filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit");
+  const debtors          = sales.filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied);
   const debtorCount      = debtors.length;
 
   const totalEggsCollected   = records.reduce((s, r) => s + (r.eggsCollected ?? 0), 0);
@@ -1798,6 +1802,7 @@ function EggSalesTab({
 
   function payBadge(sale: any) {
     const st = sale.paymentStatus ?? "paid";
+    if (sale.creditApplied) return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-100 text-teal-700">Paid via Credit</span>;
     if (st === "paid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">Paid</span>;
     if (st === "partial") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Partial</span>;
     if (st === "overpaid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">Credit on Acct</span>;
@@ -1922,8 +1927,8 @@ function EggSalesTab({
           const g = byCustomer[name];
           g.sales.push(s);
           g.total     += s.totalUgx ?? 0;
-          g.collected += s.amountPaidUgx ?? s.totalUgx ?? 0;
-          g.outstanding += Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? s.totalUgx ?? 0));
+          g.collected += s.creditApplied ? (s.totalUgx ?? 0) : (s.amountPaidUgx ?? s.totalUgx ?? 0);
+          g.outstanding += s.creditApplied ? 0 : Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? s.totalUgx ?? 0));
           g.eggs  += s.eggsSold  ?? 0;
           g.trays += s.traysSold ?? 0;
           if (s.date > g.latestDate) g.latestDate = s.date;
@@ -1986,9 +1991,9 @@ function EggSalesTab({
 
                         {/* ── Individual receipts ── */}
                         {isOpen && g.sales.map((sale: any) => {
-                          const bal = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
+                          const bal = sale.creditApplied ? 0 : Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
                           return (
-                            <tr key={sale.id} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
+                            <tr key={sale.id} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${sale.creditApplied ? "bg-teal-50/20" : sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
                               <td className="pl-9 pr-3 py-2.5 font-medium whitespace-nowrap text-sm">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
                               <td className="px-3 py-2.5 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
                               <td className="px-3 py-2.5">
@@ -2000,13 +2005,13 @@ function EggSalesTab({
                               <td className="px-3 py-2.5 tabular-nums text-right">{fmt(sale.traysSold)}</td>
                               <td className="px-3 py-2.5 tabular-nums text-right">{ugx(sale.pricePerTrayUgx)}</td>
                               <td className="px-3 py-2.5 tabular-nums text-right font-bold">{ugx(sale.totalUgx)}</td>
-                              <td className="px-3 py-2.5 tabular-nums text-right text-green-700 font-medium">{ugx(sale.amountPaidUgx ?? sale.totalUgx)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right text-green-700 font-medium">{ugx(sale.creditApplied ? sale.totalUgx : (sale.amountPaidUgx ?? sale.totalUgx))}</td>
                               <td className="px-3 py-2.5 tabular-nums text-right font-bold text-red-700">{bal > 0 ? ugx(bal) : "—"}</td>
                               <td className="px-3 py-2.5">{payBadge(sale)}</td>
                               {canAdmin && (
                                 <td className="px-3 py-2.5 text-right">
                                   <div className="flex items-center justify-end gap-1.5">
-                                    {(sale.paymentStatus === "credit" || sale.paymentStatus === "partial") && (
+                                    {(sale.paymentStatus === "credit" || sale.paymentStatus === "partial") && !sale.creditApplied && (
                                       <button
                                         onClick={() => setPayingSale(sale)}
                                         className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"
@@ -2091,14 +2096,15 @@ function BirdSalesTab({
   const totalRevenue     = sales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
   const totalCollected   = sales.reduce((s, r) => s + (r.amountPaidUgx ?? r.totalUgx ?? 0), 0);
   const totalOutstanding = sales
-    .filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit")
+    .filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied)
     .reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
   const totalBirds       = sales.reduce((s, r) => s + (r.birdsSold ?? 0), 0);
-  const debtors          = sales.filter(r => r.paymentStatus === "partial" || r.paymentStatus === "credit");
+  const debtors          = sales.filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied);
   const debtorCount      = debtors.length;
 
   function payBadge(sale: any) {
     const st = sale.paymentStatus ?? "paid";
+    if (sale.creditApplied) return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-100 text-teal-700">Paid via Credit</span>;
     if (st === "paid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-700">Paid</span>;
     if (st === "partial") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700">Partial</span>;
     if (st === "overpaid") return <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700">Credit on Acct</span>;
@@ -2180,8 +2186,8 @@ function BirdSalesTab({
           const g = byCustomer[name];
           g.sales.push(s);
           g.total       += s.totalUgx ?? 0;
-          g.collected   += s.amountPaidUgx ?? s.totalUgx ?? 0;
-          g.outstanding += Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? s.totalUgx ?? 0));
+          g.collected   += s.creditApplied ? (s.totalUgx ?? 0) : (s.amountPaidUgx ?? s.totalUgx ?? 0);
+          g.outstanding += s.creditApplied ? 0 : Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? s.totalUgx ?? 0));
           g.birds       += s.birdsSold ?? 0;
           if (s.date > g.latestDate) g.latestDate = s.date;
         }
@@ -2243,21 +2249,21 @@ function BirdSalesTab({
 
                         {/* ── Individual receipts ── */}
                         {isOpen && g.sales.map((sale: any) => {
-                          const bal = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
+                          const bal = sale.creditApplied ? 0 : Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
                           return (
-                            <tr key={sale.id} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
+                            <tr key={sale.id} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${sale.creditApplied ? "bg-teal-50/20" : sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
                               <td className="pl-9 pr-3 py-2.5 font-medium whitespace-nowrap text-sm">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
                               <td className="px-3 py-2.5 text-muted-foreground font-mono text-xs">{sale.receiptNumber}</td>
                               <td className="px-3 py-2.5 tabular-nums text-right">{fmt(sale.birdsSold)}</td>
                               <td className="px-3 py-2.5 tabular-nums text-right">{ugx(sale.pricePerBirdUgx)}</td>
                               <td className="px-3 py-2.5 tabular-nums text-right font-bold">{ugx(sale.totalUgx)}</td>
-                              <td className="px-3 py-2.5 tabular-nums text-right text-green-700 font-medium">{ugx(sale.amountPaidUgx ?? sale.totalUgx)}</td>
+                              <td className="px-3 py-2.5 tabular-nums text-right text-green-700 font-medium">{ugx(sale.creditApplied ? sale.totalUgx : (sale.amountPaidUgx ?? sale.totalUgx))}</td>
                               <td className="px-3 py-2.5 tabular-nums text-right font-bold text-red-700">{bal > 0 ? ugx(bal) : "—"}</td>
                               <td className="px-3 py-2.5">{payBadge(sale)}</td>
                               {canAdmin && (
                                 <td className="px-3 py-2.5 text-right">
                                   <div className="flex items-center justify-end gap-1.5">
-                                    {(sale.paymentStatus === "credit" || sale.paymentStatus === "partial") && (
+                                    {(sale.paymentStatus === "credit" || sale.paymentStatus === "partial") && !sale.creditApplied && (
                                       <button
                                         onClick={() => setPayingSale(sale)}
                                         className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary/10 text-primary text-xs font-semibold hover:bg-primary/20 transition-colors"

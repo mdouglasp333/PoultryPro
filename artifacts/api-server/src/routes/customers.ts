@@ -83,7 +83,6 @@ router.get("/customers/balances", async (req, res): Promise<void> => {
       COALESCE(SUM(CASE WHEN s.credit_applied = TRUE THEN s.total_ugx ELSE 0 END), 0) AS credit_used,
       COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0)
         + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id), 0)
-        - COALESCE(SUM(CASE WHEN s.credit_applied = TRUE THEN s.total_ugx ELSE 0 END), 0)
         AS net_balance
     FROM customers c
     JOIN (
@@ -96,7 +95,6 @@ router.get("/customers/balances", async (req, res): Promise<void> => {
     HAVING (
       COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0)
         + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id), 0)
-        - COALESCE(SUM(CASE WHEN s.credit_applied = TRUE THEN s.total_ugx ELSE 0 END), 0)
     ) != 0
     ORDER BY net_balance DESC
   `);
