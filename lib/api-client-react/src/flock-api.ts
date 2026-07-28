@@ -121,6 +121,7 @@ export interface CustomerBalance {
   name: string;
   phone: string | null;
   credit: number;
+  creditUsed: number;
   outstanding: number;
   netBalance: number;
 }
@@ -166,6 +167,7 @@ export interface CustomerNetBalance {
   customerId: number;
   name: string;
   credit: number;
+  creditUsed: number;
   outstanding: number;
   netBalance: number;
 }

@@ -72,7 +72,7 @@ export default function CustomerProfile() {
     );
   }
 
-  const netBalance = balance ? balance.credit - balance.outstanding : null;
+  const netBalance = balance ? balance.netBalance : null;
 
   return (
     <Layout>
@@ -159,15 +159,22 @@ export default function CustomerProfile() {
             <h2 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Account Balance</h2>
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-xl bg-muted/50 p-3 text-center">
-                <div className="text-xs text-muted-foreground mb-1">Credit</div>
+                <div className="text-xs text-muted-foreground mb-1">Advance Paid</div>
                 <div className="text-sm font-bold text-green-700">{UGX(balance.credit)}</div>
               </div>
-              <div className="rounded-xl bg-muted/50 p-3 text-center">
-                <div className="text-xs text-muted-foreground mb-1">Outstanding</div>
-                <div className="text-sm font-bold text-red-700">{UGX(balance.outstanding)}</div>
-              </div>
+              {(balance.creditUsed ?? 0) > 0 && (balance.outstanding ?? 0) === 0 ? (
+                <div className="rounded-xl bg-teal-50 p-3 text-center">
+                  <div className="text-xs text-muted-foreground mb-1">Credit Used</div>
+                  <div className="text-sm font-bold text-teal-700">{UGX(balance.creditUsed ?? 0)}</div>
+                </div>
+              ) : (
+                <div className="rounded-xl bg-muted/50 p-3 text-center">
+                  <div className="text-xs text-muted-foreground mb-1">Outstanding</div>
+                  <div className="text-sm font-bold text-red-700">{UGX(balance.outstanding)}</div>
+                </div>
+              )}
               <div className={`rounded-xl p-3 text-center ${netBalance !== null && netBalance >= 0 ? "bg-green-50" : "bg-red-50"}`}>
-                <div className="text-xs text-muted-foreground mb-1">Net</div>
+                <div className="text-xs text-muted-foreground mb-1">Available</div>
                 <div className={`text-sm font-bold flex items-center justify-center gap-1 ${netBalance !== null && netBalance >= 0 ? "text-green-700" : "text-red-700"}`}>
                   {netBalance !== null && netBalance >= 0
                     ? <TrendingUp className="w-3 h-3" />
@@ -176,6 +183,12 @@ export default function CustomerProfile() {
                 </div>
               </div>
             </div>
+            {(balance.creditUsed ?? 0) > 0 && (balance.outstanding ?? 0) > 0 && (
+              <div className="rounded-xl bg-teal-50 px-3 py-2 flex items-center justify-between text-xs">
+                <span className="text-teal-700 font-medium">Credit applied to purchases</span>
+                <span className="text-teal-800 font-bold">{UGX(balance.creditUsed ?? 0)}</span>
+              </div>
+            )}
           </div>
         )}
 

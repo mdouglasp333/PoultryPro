@@ -69,6 +69,13 @@ function PaymentBadge({ sale }: { sale: EggSale }) {
   const balance = getBalance(sale);
   const credit = getCredit(sale);
 
+  if (sale.creditApplied) {
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-700 border border-teal-200">
+        <Wallet className="w-3 h-3" /> Paid via Credit
+      </span>
+    );
+  }
   if (status === "overpaid") {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">
@@ -101,7 +108,10 @@ function PaymentBadge({ sale }: { sale: EggSale }) {
 function printReceipt(sale: EggSale) {
   const balance = getBalance(sale);
   const credit = getCredit(sale);
-  const statusLine = sale.paymentStatus === "overpaid"
+  const statusLine = sale.creditApplied
+    ? `<div class="row" style="color:#0d9488;font-weight:bold"><span>Payment Status:</span><span>PAID VIA CREDIT BALANCE</span></div>
+       <div class="row" style="color:#0d9488;font-size:10px"><span></span><span>Settled from advance payment</span></div>`
+    : sale.paymentStatus === "overpaid"
     ? `<div class="row" style="color:#16a34a;font-weight:bold"><span>Amount Paid:</span><span>${UGX(sale.amountPaidUgx ?? 0)}</span></div>
        <div class="row" style="color:#1d4ed8;font-weight:bold"><span>CREDIT ON ACCOUNT:</span><span>${UGX(credit)}</span></div>
        <div class="row" style="color:#1d4ed8;font-size:10px"><span colspan="2">Balance held for next purchase</span></div>`
@@ -403,9 +413,11 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
   const custNet = customerBalance?.netBalance ?? 0;
 
   function applyCredit() {
-    const netCash = Math.max(0, total - custCredit);
+    // Use custNet (available balance after prior credit_applied deductions) not custCredit (gross)
+    const availableCredit = custNet;
+    const netCash = Math.max(0, total - availableCredit);
     setCreditApplied(true);
-    if (custCredit >= total) {
+    if (availableCredit >= total) {
       set("paymentStatus", "paid");
       set("amountPaidUgx", 0);
     } else {
@@ -903,9 +915,11 @@ function SaleCard({ sale, canDelete, canManage }: SaleCardProps) {
   const [showPayment, setShowPayment] = useState(false);
   const balance = getBalance(sale);
   const credit  = getCredit(sale);
-  const isUnpaid = !["paid", "overpaid"].includes(sale.paymentStatus ?? "paid");
+  const isUnpaid = !["paid", "overpaid"].includes(sale.paymentStatus ?? "paid") && !sale.creditApplied;
 
-  const cardBg = sale.paymentStatus === "credit"
+  const cardBg = sale.creditApplied
+    ? "border-teal-200 bg-teal-50/20"
+    : sale.paymentStatus === "credit"
     ? "border-red-200 bg-red-50/30"
     : sale.paymentStatus === "partial"
     ? "border-amber-200 bg-amber-50/20"
@@ -1010,7 +1024,7 @@ function SaleCard({ sale, canDelete, canManage }: SaleCardProps) {
 // ── Debtors Board ─────────────────────────────────────────────────────────────
 function DebtorsPanel({ sales, canManage }: { sales: EggSale[]; canManage: boolean }) {
   const [expanded, setExpanded] = useState(true);
-  const debtors = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit");
+  const debtors = sales.filter(s => (s.paymentStatus === "partial" || s.paymentStatus === "credit") && !s.creditApplied);
   const totalOutstanding = debtors.reduce((sum, s) => sum + getBalance(s), 0);
   const [payingId, setPayingId] = useState<number | null>(null);
 
@@ -1118,10 +1132,10 @@ export default function EggSalesPage() {
 
   const totalRevenue    = sales.reduce((sum, s) => sum + s.totalUgx, 0);
   const totalCollected  = sales.reduce((sum, s) => sum + (s.amountPaidUgx ?? s.totalUgx), 0);
-  const totalOutstanding = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit")
+  const totalOutstanding = sales.filter(s => (s.paymentStatus === "partial" || s.paymentStatus === "credit") && !s.creditApplied)
                                 .reduce((sum, s) => sum + getBalance(s), 0);
   const totalTrays  = sales.reduce((sum, s) => sum + s.eggsSold / 30, 0);
-  const debtorCount = sales.filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit").length;
+  const debtorCount = sales.filter(s => (s.paymentStatus === "partial" || s.paymentStatus === "credit") && !s.creditApplied).length;
 
   const { data: eggStock } = useGetEggStock();
   const availableForSale = eggStock?.regularAvailable ?? 0;
@@ -1293,7 +1307,7 @@ export default function EggSalesPage() {
                 const isCollapsed = !expandedCustomers.has(name);
                 const groupTotal = group.reduce((sum, s) => sum + s.totalUgx, 0);
                 const groupOutstanding = group
-                  .filter(s => s.paymentStatus === "partial" || s.paymentStatus === "credit")
+                  .filter(s => (s.paymentStatus === "partial" || s.paymentStatus === "credit") && !s.creditApplied)
                   .reduce((sum, s) => sum + getBalance(s), 0);
                 const groupCustomerId = group[0]?.customerId;
                 return (
