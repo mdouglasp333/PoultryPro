@@ -1392,7 +1392,7 @@ function FinancialTab({
     .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
 
   const totalOutstanding = eggOutstanding + birdOutstanding;
-  const totalCollected   = eggCollected + birdCollected;
+  const totalCollected   = eggCollected + birdCollected - (summary?.totalRefunds ?? 0);
 
   const kpis = [
     { label: "Total Revenue",     value: formatUGX(s.totalRevenue),  color: "text-green-600" },
