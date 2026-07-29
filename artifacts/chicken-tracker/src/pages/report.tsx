@@ -1380,13 +1380,13 @@ function FinancialTab({
   const fmtUgx = (v: number) => new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
 
   const eggInvoiceTotal = eggSales.reduce((acc, r) => acc + (r.totalUgx ?? 0), 0);
-  const eggCollected    = eggSales.reduce((acc, r) => acc + (r.totalUgx ?? 0), 0);
+  const eggCollected    = eggSales.reduce((acc, r) => acc + (r.amountPaidUgx ?? 0), 0);
   const eggOutstanding  = eggSales
     .filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied)
     .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
 
   const birdInvoiceTotal = birdSales.reduce((acc, r) => acc + (r.totalUgx ?? 0), 0);
-  const birdCollected    = birdSales.reduce((acc, r) => acc + (r.totalUgx ?? 0), 0);
+  const birdCollected    = birdSales.reduce((acc, r) => acc + (r.amountPaidUgx ?? 0), 0);
   const birdOutstanding  = birdSales
     .filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied)
     .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
