@@ -445,6 +445,33 @@ export async function backfillRevenueToCashAtHand(): Promise<void> {
 }
 
 /**
+ * Cleans up orphaned negative customer_credits rows — those created by a refund
+ * whose transaction row was later deleted (before the referenceType link existed).
+ * Without this, the customer's credit balance remains reduced even though cash_at_hand
+ * was already restored when the transaction was deleted.
+ *
+ * Safe to run on every startup: only removes rows with no linked transaction, and
+ * once cleaned there are none left to find.
+ */
+export async function deleteOrphanedRefundCredits(): Promise<void> {
+  const result = await db.execute(sql`
+    DELETE FROM customer_credits cc
+    WHERE cc.amount_ugx < 0
+      AND NOT EXISTS (
+        SELECT 1 FROM transactions t
+        WHERE t.reference_type = 'customer_refund'
+          AND t.reference_id = cc.id
+      )
+  `);
+  const count = (result as any)?.rowCount ?? 0;
+  if (count > 0) {
+    console.log(`[refund-cleanup] Removed ${count} orphaned negative customer_credit(s) — customer balance(s) restored.`);
+  } else {
+    console.log("[refund-cleanup] No orphaned refund credits found — skipping.");
+  }
+}
+
+/**
  * One-time dedup: removes old-style cash_at_hand income transactions for egg/bird
  * sales that were created before reference_type tracking was added.  Those entries
  * have no reference_type and are exact duplicates of the newer entries created by

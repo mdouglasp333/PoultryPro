@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ilike, sql } from "drizzle-orm";
 import { db, customersTable, customerCreditsTable, eggSalesTable, birdSalesTable } from "@workspace/db";
-import { debitFund } from "./transactions";
+import { debitFundInTx } from "./transactions";
 
 const router: IRouter = Router();
 
@@ -228,21 +228,25 @@ router.post("/customers/:id/refund", async (req, res): Promise<void> => {
 
   const today = new Date().toISOString().slice(0, 10);
 
-  // Insert negative credit row (reduces advance balance)
-  await db.insert(customerCreditsTable).values({
-    customerId,
-    farmId,
-    amountUgx: -Math.round(amount),
-    note,
-  });
+  // Wrap both writes in a single transaction so they stay in sync.
+  // We capture the customer_credits row ID and store it on the transaction
+  // as reference_type='customer_refund' so that deleting the transaction
+  // row can also reverse the credit entry.
+  await db.transaction(async (tx) => {
+    const [creditRow] = await tx
+      .insert(customerCreditsTable)
+      .values({ customerId, farmId, amountUgx: -Math.round(amount), note })
+      .returning({ id: customerCreditsTable.id });
 
-  // Debit cash_at_hand (farm pays out cash)
-  await debitFund({
-    fund: "cash_at_hand",
-    amountUgx: amount,
-    date: today,
-    category: "Customer refund",
-    notes: `Change to ${customer.name} — ${note}`,
+    await debitFundInTx(tx, {
+      fund: "cash_at_hand",
+      amountUgx: amount,
+      date: today,
+      category: "Customer refund",
+      notes: `Change to ${customer.name} — ${note}`,
+      referenceType: "customer_refund",
+      referenceId: creditRow.id,
+    });
   });
 
   res.json({ ok: true, refunded: Math.round(amount), remaining: Math.round(netBalance - amount) });

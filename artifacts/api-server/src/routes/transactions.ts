@@ -340,6 +340,14 @@ router.delete("/transactions/:id", async (req, res): Promise<void> => {
         WHERE farm_id = ${FARM_ID} AND fund_source = ${tx_row.source_or_destination}
       `);
 
+      // If this transaction is linked to a customer refund credit entry,
+      // delete that credit row too so the customer balance is restored.
+      if (tx_row.reference_type === "customer_refund" && tx_row.reference_id) {
+        await tx.execute(sql`
+          DELETE FROM customer_credits WHERE id = ${tx_row.reference_id}
+        `);
+      }
+
       await tx.execute(sql`
         DELETE FROM transactions WHERE id = ${id} AND farm_id = ${FARM_ID}
       `);
