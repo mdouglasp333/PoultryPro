@@ -7,6 +7,6 @@ export const balancesTable = pgTable("balances", {
   fundSource: text("fund_source").notNull(),
   balanceUgx: real("balance_ugx").notNull().default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [unique().on(t.farmId, t.fundSource)]);
+}, (t) => [unique("balances_farm_id_fund_source_key").on(t.farmId, t.fundSource)]);
 
 export type Balance = typeof balancesTable.$inferSelect;

@@ -15,7 +15,7 @@ export const broilerDailyRecordsTable = pgTable(
     notes: text("notes"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [unique().on(t.flockId, t.date)],
+  (t) => [unique("broiler_daily_records_flock_id_date_key").on(t.flockId, t.date)],
 );
 
 export type BroilerDailyRecord = typeof broilerDailyRecordsTable.$inferSelect;

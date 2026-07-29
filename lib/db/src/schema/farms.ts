@@ -5,7 +5,7 @@ import { z } from "zod/v4";
 export const farmsTable = pgTable("farms", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
-  slug: text("slug").notNull().unique(),
+  slug: text("slug").notNull().unique("farms_slug_key"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -11,6 +11,7 @@ import {
   useUpdateCustomer,
   useGetCustomerBalance,
   useQueryClient,
+  useGetSummary,
   type BirdSale,
   type CreateBirdSaleInput,
   type Customer,
@@ -1051,8 +1052,9 @@ export default function BirdSalesPage() {
     return matchSearch && matchStatus;
   });
 
+  const { data: summaryData } = useGetSummary();
   const totalRevenue    = sales.reduce((sum, s) => sum + s.totalUgx, 0);
-  const totalCollected  = sales.reduce((sum, s) => sum + (s.amountPaidUgx ?? s.totalUgx), 0);
+  const totalCollected  = sales.reduce((sum, s) => sum + (s.creditApplied ? (s.totalUgx ?? 0) : (s.amountPaidUgx ?? s.totalUgx)), 0) - (summaryData?.totalRefunds ?? 0);
   const totalOutstanding = sales.filter(s => (s.paymentStatus === "partial" || s.paymentStatus === "credit") && !s.creditApplied)
                                 .reduce((sum, s) => sum + getBalance(s), 0);
   const totalCreditOnAcct = sales.filter(s => s.paymentStatus === "overpaid")

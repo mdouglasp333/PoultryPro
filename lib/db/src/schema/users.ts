@@ -7,7 +7,7 @@ export const userRoleEnum = pgEnum("user_role", ["superadmin", "admin", "manager
 
 export const usersTable = pgTable("users", {
   id: serial("id").primaryKey(),
-  username: text("username").notNull().unique(),
+  username: text("username").notNull().unique("users_username_key"),
   passwordHash: text("password_hash").notNull(),
   role: userRoleEnum("role").notNull().default("user"),
   farmId: integer("farm_id").references(() => farmsTable.id),

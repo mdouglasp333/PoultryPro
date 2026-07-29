@@ -401,6 +401,7 @@ export const GetSummaryResponse = zod.object({
   totalCullRevenue: zod.number(),
   totalPooRevenue: zod.number(),
   totalRevenue: zod.number(),
+  totalRefunds: zod.number().optional().default(0),
   netProfit: zod.number(),
   costPerEgg: zod.number().optional(),
   suggestedPricePerEgg: zod.number().optional(),

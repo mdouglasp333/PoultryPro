@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
-import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable, eggProductionTable, eggSalesTable, birdSalesTable, vaccinationsTable } from "@workspace/db";
+import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable, eggProductionTable, eggSalesTable, birdSalesTable, vaccinationsTable, customerCreditsTable } from "@workspace/db";
 import { GetSummaryResponse } from "@workspace/api-zod";
-import { and, asc, eq, sum } from "drizzle-orm";
+import { and, asc, eq, lt, sum, sql } from "drizzle-orm";
 import { TtlCache } from "../lib/cache";
 
 const router: IRouter = Router();
@@ -213,7 +213,15 @@ router.get("/summary", async (req, res): Promise<void> => {
   const totalBirdSalesRevenue = birdSalesRows.reduce((s, r) => s + (r.amountPaidUgx ?? 0), 0);
   const totalCullRevenue = dailyRows.reduce((sum, r) => sum + (r.cullRevenueUgx ?? 0), 0);
   const totalPooRevenue = dailyRows.reduce((sum, r) => sum + (r.pooRevenueUgx ?? 0), 0);
-  const totalRevenue = totalEggRevenue + totalEggSalesRevenue + totalBirdSalesRevenue + totalCullRevenue + totalPooRevenue;
+
+  // Total cash refunded back to customers (negative customer_credits entries).
+  const [refundRow] = await db
+    .select({ total: sql<number>`coalesce(sum(abs(${customerCreditsTable.amountUgx})), 0)` })
+    .from(customerCreditsTable)
+    .where(lt(customerCreditsTable.amountUgx, 0));
+  const totalRefunds = Number(refundRow?.total ?? 0);
+
+  const totalRevenue = totalEggRevenue + totalEggSalesRevenue + totalBirdSalesRevenue + totalCullRevenue + totalPooRevenue - totalRefunds;
   // Ingredient purchases are already captured in Other Expenses, so totalExpenses
   // uses only the recorded expenses to avoid double-counting feed ingredients
   const totalExpenses = totalOtherExpenses;
@@ -347,6 +355,7 @@ router.get("/summary", async (req, res): Promise<void> => {
     totalCullRevenue,
     totalPooRevenue,
     totalRevenue,
+    totalRefunds,
     netProfit,
     costPerEgg,
     suggestedPricePerEgg,

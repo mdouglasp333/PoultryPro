@@ -164,6 +164,7 @@ export interface Summary {
   totalCullRevenue: number;
   totalPooRevenue: number;
   totalRevenue: number;
+  totalRefunds?: number;
   netProfit: number;
   costPerEgg?: number;
   suggestedPricePerEgg?: number;

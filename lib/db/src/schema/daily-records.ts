@@ -24,7 +24,7 @@ export const dailyRecordsTable = pgTable("daily_records", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (table) => [
-  unique("daily_records_date_flock_unique").on(table.date, table.flockId),
+  unique("daily_records_date_flock_id_key").on(table.flockId, table.date),
 ]);
 
 export const insertDailyRecordSchema = createInsertSchema(dailyRecordsTable).omit({ id: true, createdAt: true, updatedAt: true, flockId: true });

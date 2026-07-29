@@ -1,4 +1,4 @@
-import { pgTable, serial, text, real, timestamp, integer, unique } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, real, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { flocksTable } from "./flock";
@@ -17,9 +17,7 @@ export const feedIngredientsTable = pgTable("feed_ingredients", {
   layer1: real("layer1").default(0),
   layer2: real("layer2").default(0),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
-}, (table) => [
-  unique("feed_ingredients_name_flock_unique").on(table.name, table.flockId),
-]);
+});
 
 export const insertFeedIngredientSchema = createInsertSchema(feedIngredientsTable).omit({ id: true, updatedAt: true, flockId: true });
 export type InsertFeedIngredient = z.infer<typeof insertFeedIngredientSchema>;

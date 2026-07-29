@@ -5,7 +5,7 @@ import { customersTable } from "./customers";
 export const eggSalesTable = pgTable("egg_sales", {
   id: serial("id").primaryKey(),
   flockId: integer("flock_id").notNull().references(() => flocksTable.id, { onDelete: "cascade" }),
-  receiptNumber: text("receipt_number").notNull().unique(),
+  receiptNumber: text("receipt_number").notNull().unique("egg_sales_receipt_number_key"),
   buyerName: text("buyer_name").notNull(),
   customerId: integer("customer_id").references(() => customersTable.id, { onDelete: "set null" }),
   date: date("date").notNull(),
