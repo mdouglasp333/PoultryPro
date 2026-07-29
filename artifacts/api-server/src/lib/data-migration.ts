@@ -347,6 +347,35 @@ export async function seedTransactionBalances(): Promise<void> {
  * reference_id=expense.id).  Adjusts the donation_fund balance by the total
  * amount inserted.
  */
+/**
+ * Resets the donation_fund to zero by removing all transactions that were
+ * attributed to it (both the expense backfill entries and any donation income
+ * entries), then setting the balance row to 0.
+ *
+ * Idempotent — if no donation_fund transactions exist, only the balance UPDATE
+ * runs (which is a no-op if it is already 0).
+ */
+export async function resetDonationFundToZero(): Promise<void> {
+  const result = await db.execute(sql`
+    WITH deleted AS (
+      DELETE FROM transactions
+      WHERE source_or_destination = 'donation_fund'
+      RETURNING id
+    )
+    UPDATE balances
+    SET balance_ugx = 0,
+        updated_at  = NOW()
+    WHERE fund_source = 'donation_fund'
+  `);
+  const deletedCount = (result as any)?.rowCount ?? 0;
+  if (deletedCount > 0) {
+    console.log(`[donation-reset] Removed ${deletedCount} donation_fund transaction(s) and set balance to 0.`);
+  } else {
+    console.log("[donation-reset] donation_fund already clean — balance set to 0.");
+  }
+}
+
+/** @deprecated — expenses are no longer attributed to donation_fund. */
 export async function backfillExpensesToDonationFund(): Promise<void> {
   const result = await db.execute(sql`
     WITH inserted AS (
