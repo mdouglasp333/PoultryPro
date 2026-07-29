@@ -255,6 +255,17 @@ export interface CreateEggSaleInput {
   isBrokenEggsSale?: boolean;
 }
 
+export interface FlockStockBreakdown {
+  flockId: number;
+  flockName: string;
+  collected: number;
+  broken: number;
+  regularSold: number;
+  brokenSold: number;
+  regularAvailable: number;
+  brokenAvailable: number;
+}
+
 export interface EggStockData {
   totalEggsCollected: number;
   totalEggsBroken: number;
@@ -262,6 +273,7 @@ export interface EggStockData {
   totalBrokenEggsSold: number;
   regularAvailable: number;
   brokenAvailable: number;
+  perFlock: FlockStockBreakdown[];
 }
 
 export interface UpdatePaymentInput {

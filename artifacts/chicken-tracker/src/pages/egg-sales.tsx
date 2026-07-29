@@ -1144,6 +1144,8 @@ export default function EggSalesPage() {
   const totalEggsBroken    = eggStock?.totalEggsBroken    ?? 0;
   const totalRegularSold   = eggStock?.totalRegularEggsSold ?? 0;
   const totalBrokenSold    = eggStock?.totalBrokenEggsSold ?? 0;
+  const perFlockStock      = eggStock?.perFlock ?? [];
+  const multipleFlocks     = perFlockStock.length > 1;
 
   return (
     <Layout>
@@ -1170,43 +1172,73 @@ export default function EggSalesPage() {
 
         {/* Available for Sale KPI */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${availableForSale === 0 ? "bg-amber-50 border-amber-300" : "bg-green-50 border-green-300"}`}>
-            <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${availableForSale === 0 ? "bg-amber-100" : "bg-green-100"}`}>
-              <Package className={`w-5 h-5 ${availableForSale === 0 ? "text-amber-600" : "text-green-700"}`} />
+          <div className={`rounded-2xl border px-5 py-4 shadow-sm ${availableForSale === 0 ? "bg-amber-50 border-amber-300" : "bg-green-50 border-green-300"}`}>
+            <div className="flex items-center gap-4">
+              <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${availableForSale === 0 ? "bg-amber-100" : "bg-green-100"}`}>
+                <Package className={`w-5 h-5 ${availableForSale === 0 ? "text-amber-600" : "text-green-700"}`} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${availableForSale === 0 ? "text-amber-700" : "text-green-700"}`}>
+                  Regular Eggs Available
+                </div>
+                <div className={`text-2xl font-bold ${availableForSale === 0 ? "text-amber-700" : "text-green-800"}`}>
+                  {availableForSale.toLocaleString()} eggs
+                  <span className={`text-sm font-medium ml-2 ${availableForSale === 0 ? "text-amber-600" : "text-green-600"}`}>
+                    ({parseFloat((availableForSale / 30).toFixed(1))} trays)
+                  </span>
+                </div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {multipleFlocks ? "All flocks combined" : `${totalEggsCollected.toLocaleString()} collected − ${totalEggsBroken.toLocaleString()} broken − ${totalRegularSold.toLocaleString()} sold`}
+                </div>
+              </div>
             </div>
-            <div className="flex-1 min-w-0">
-              <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${availableForSale === 0 ? "text-amber-700" : "text-green-700"}`}>
-                Regular Eggs Available
+            {multipleFlocks && (
+              <div className="mt-3 pt-3 border-t border-green-200 space-y-1.5">
+                {perFlockStock.map(f => (
+                  <div key={f.flockId} className="flex items-center justify-between text-xs">
+                    <span className="text-green-800 font-medium">{f.flockName}</span>
+                    <span className="tabular-nums text-green-700 font-semibold">
+                      {f.regularAvailable.toLocaleString()} eggs
+                      <span className="text-green-500 font-normal ml-1">({parseFloat((f.regularAvailable / 30).toFixed(1))} trays)</span>
+                    </span>
+                  </div>
+                ))}
               </div>
-              <div className={`text-2xl font-bold ${availableForSale === 0 ? "text-amber-700" : "text-green-800"}`}>
-                {availableForSale.toLocaleString()} eggs
-                <span className={`text-sm font-medium ml-2 ${availableForSale === 0 ? "text-amber-600" : "text-green-600"}`}>
-                  ({parseFloat((availableForSale / 30).toFixed(1))} trays)
-                </span>
-              </div>
-              <div className="text-xs text-muted-foreground mt-0.5">
-                All flocks · {totalEggsCollected.toLocaleString()} collected − {totalEggsBroken.toLocaleString()} broken − {totalRegularSold.toLocaleString()} sold
-              </div>
-            </div>
+            )}
           </div>
-          <div className={`flex items-center gap-4 rounded-2xl border px-5 py-4 shadow-sm ${brokenAvailable === 0 ? "bg-muted/40 border-border" : "bg-amber-50 border-amber-300"}`}>
-            <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${brokenAvailable === 0 ? "bg-muted" : "bg-amber-100"}`}>
-              <Package className={`w-5 h-5 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-600"}`} />
+          <div className={`rounded-2xl border px-5 py-4 shadow-sm ${brokenAvailable === 0 ? "bg-muted/40 border-border" : "bg-amber-50 border-amber-300"}`}>
+            <div className="flex items-center gap-4">
+              <div className={`flex items-center justify-center w-11 h-11 rounded-xl flex-shrink-0 ${brokenAvailable === 0 ? "bg-muted" : "bg-amber-100"}`}>
+                <Package className={`w-5 h-5 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-600"}`} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-700"}`}>
+                  Broken Eggs Available
+                </div>
+                <div className={`text-2xl font-bold ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-700"}`}>
+                  {brokenAvailable.toLocaleString()} eggs
+                  <span className={`text-sm font-medium ml-2 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-600"}`}>
+                    ({parseFloat((brokenAvailable / 30).toFixed(1))} trays)
+                  </span>
+                </div>
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {multipleFlocks ? "All flocks combined" : `${totalEggsBroken.toLocaleString()} broken − ${totalBrokenSold.toLocaleString()} sold`}
+                </div>
+              </div>
             </div>
-            <div className="flex-1 min-w-0">
-              <div className={`text-xs font-semibold uppercase tracking-wider mb-0.5 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-700"}`}>
-                Broken Eggs Available
+            {multipleFlocks && (
+              <div className="mt-3 pt-3 border-t border-amber-200 space-y-1.5">
+                {perFlockStock.map(f => (
+                  <div key={f.flockId} className="flex items-center justify-between text-xs">
+                    <span className="text-amber-800 font-medium">{f.flockName}</span>
+                    <span className="tabular-nums text-amber-700 font-semibold">
+                      {f.brokenAvailable.toLocaleString()} eggs
+                      <span className="text-amber-500 font-normal ml-1">({parseFloat((f.brokenAvailable / 30).toFixed(1))} trays)</span>
+                    </span>
+                  </div>
+                ))}
               </div>
-              <div className={`text-2xl font-bold ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-700"}`}>
-                {brokenAvailable.toLocaleString()} eggs
-                <span className={`text-sm font-medium ml-2 ${brokenAvailable === 0 ? "text-muted-foreground" : "text-amber-600"}`}>
-                  ({parseFloat((brokenAvailable / 30).toFixed(1))} trays)
-                </span>
-              </div>
-              <div className="text-xs text-muted-foreground mt-0.5">
-                All flocks · {totalEggsBroken.toLocaleString()} broken − {totalBrokenSold.toLocaleString()} sold
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
