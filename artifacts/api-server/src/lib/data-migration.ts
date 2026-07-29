@@ -752,6 +752,68 @@ export async function fixSale58CreditApplied(): Promise<void> {
 }
 
 /**
+ * Corrects egg_sale 59 (Aunt Dduka, 66,500 UGX) which was incorrectly
+ * recorded as a cash payment.  In reality she paid from her advance credit
+ * balance, so the sale should be credit_applied=TRUE with amount_paid=0.
+ *
+ * Side-effects (reversed atomically):
+ *   • Deletes the spurious cash_at_hand income transaction (reference_id=59).
+ *   • Subtracts the reversed amount from the cash_at_hand balance.
+ *   • Sets credit_applied=TRUE, amount_paid_ugx=0, payment_status='paid' on sale 59.
+ *
+ * Idempotent — skips immediately if sale 59 is already credit_applied.
+ */
+export async function fixSale59CreditApplied(): Promise<void> {
+  const check = await db.execute<{ credit_applied: boolean }>(sql`
+    SELECT credit_applied FROM egg_sales WHERE id = 59
+  `);
+  const row = (check as any).rows?.[0];
+
+  if (!row) {
+    console.log("[fix-sale-59] Sale 59 not found — skipping.");
+    return;
+  }
+  if (row.credit_applied === true) {
+    console.log("[fix-sale-59] Already marked credit_applied — skipping.");
+    return;
+  }
+
+  await db.transaction(async (tx) => {
+    // Find the spurious transaction so we know the exact amount to reverse.
+    const txResult = await tx.execute<{ id: number; amount_ugx: number }>(sql`
+      SELECT id, amount_ugx FROM transactions
+      WHERE reference_type = 'egg_sale' AND reference_id = 59
+    `);
+    const txRow = ((txResult as any).rows ?? [])[0];
+
+    if (txRow) {
+      await tx.execute(sql`
+        UPDATE balances
+        SET balance_ugx = balance_ugx - ${Number(txRow.amount_ugx)},
+            updated_at  = NOW()
+        WHERE farm_id = 1 AND fund_source = 'cash_at_hand'
+      `);
+      await tx.execute(sql`
+        DELETE FROM transactions WHERE id = ${Number(txRow.id)}
+      `);
+      console.log(`[fix-sale-59] Deleted txn id=${txRow.id}, reversed ${txRow.amount_ugx} from cash_at_hand.`);
+    } else {
+      console.log("[fix-sale-59] No linked transaction found — nothing to reverse.");
+    }
+
+    await tx.execute(sql`
+      UPDATE egg_sales
+      SET amount_paid_ugx = 0,
+          credit_applied   = TRUE,
+          payment_status   = 'paid'
+      WHERE id = 59
+    `);
+  });
+
+  console.log("[fix-sale-59] Done — sale 59 is now credit_applied with amount_paid=0.");
+}
+
+/**
  * Marks the Week 20 / Week 24 / Week 29 Newcastle + IB doses for flock 1 as
  * done — these were confirmed as actually administered but had not been
  * checked off in the app, which caused the dashboard's "next due" reminder
