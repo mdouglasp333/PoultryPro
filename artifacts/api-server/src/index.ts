@@ -50,7 +50,6 @@ if (Number.isNaN(port) || port <= 0) {
       .then(() => ensureBirdSalesTable())
       .then(() => ensureAdminExists())
       .then(() => seedTransactionBalances())
-      .then(() => resetDonationFundToZero())
       .then(() => backfillRevenueToCashAtHand())
       .then(() => deduplicateCashAtHandTransactions())
       .then(() => deleteOrphanedRefundCredits())
