@@ -5,6 +5,7 @@ import {
   useGetCustomer,
   useUpdateCustomer,
   useGetCustomerBalance,
+  useRefundCustomer,
 } from "@workspace/api-client-react";
 import {
   ArrowLeft,
@@ -15,21 +16,141 @@ import {
   TrendingDown,
   TrendingUp,
   Loader2,
+  ArrowDownLeft,
+  X,
 } from "lucide-react";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
 
+// ── Give Change modal ─────────────────────────────────────────────────────────
+function RefundModal({
+  customerName,
+  maxAmount,
+  isPending,
+  onClose,
+  onSubmit,
+}: {
+  customerName: string;
+  maxAmount: number;
+  isPending: boolean;
+  onClose: () => void;
+  onSubmit: (amount: number, note: string) => void;
+}) {
+  const [amount, setAmount]   = useState("");
+  const [note, setNote]       = useState("");
+  const [error, setError]     = useState("");
+
+  const handleSubmit = () => {
+    setError("");
+    const parsed = Number(amount);
+    if (!parsed || parsed <= 0)            { setError("Enter a valid amount."); return; }
+    if (parsed > maxAmount)                { setError(`Maximum you can return is ${UGX(maxAmount)}.`); return; }
+    onSubmit(parsed, note.trim() || "Change returned to customer");
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+      <div className="bg-background rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-5">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-base">Give Change</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Return cash to {customerName} from their advance balance
+            </p>
+          </div>
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-muted transition-colors">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Available balance */}
+        <div className="rounded-xl bg-green-50 border border-green-200 px-4 py-3 flex items-center justify-between">
+          <span className="text-sm text-green-700 font-medium">Available to return</span>
+          <span className="text-sm font-bold text-green-800">{UGX(maxAmount)}</span>
+        </div>
+
+        {/* Amount */}
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium">Amount to return (UGX)</label>
+          <input
+            type="number"
+            min={1}
+            max={maxAmount}
+            value={amount}
+            onChange={e => { setAmount(e.target.value); setError(""); }}
+            placeholder="e.g. 5000"
+            className="w-full px-3 py-2.5 rounded-xl border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            autoFocus
+          />
+        </div>
+
+        {/* Optional note */}
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-muted-foreground">Note (optional)</label>
+          <input
+            type="text"
+            value={note}
+            onChange={e => setNote(e.target.value)}
+            placeholder="e.g. Change from 100k advance"
+            className="w-full px-3 py-2.5 rounded-xl border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+          />
+        </div>
+
+        {error && <p className="text-sm text-destructive">{error}</p>}
+
+        {/* Preview */}
+        {Number(amount) > 0 && Number(amount) <= maxAmount && (
+          <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs space-y-1">
+            <div className="flex justify-between text-amber-800">
+              <span>Cash going out of farm</span>
+              <span className="font-bold">{UGX(Number(amount))}</span>
+            </div>
+            <div className="flex justify-between text-amber-700">
+              <span>Remaining balance for {customerName}</span>
+              <span className="font-semibold">{UGX(maxAmount - Number(amount))}</span>
+            </div>
+          </div>
+        )}
+
+        <div className="flex gap-3 pt-1">
+          <button
+            onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={isPending}
+            className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-amber-500 text-white text-sm font-semibold hover:bg-amber-600 disabled:opacity-60 transition-colors"
+          >
+            {isPending ? (
+              <><Loader2 className="w-4 h-4 animate-spin" /> Processing…</>
+            ) : (
+              <><ArrowDownLeft className="w-4 h-4" /> Return Cash</>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Main page ─────────────────────────────────────────────────────────────────
 export default function CustomerProfile() {
   const { id } = useParams<{ id: string }>();
   const customerId = Number(id);
 
   const { data: customer, isLoading } = useGetCustomer(customerId);
-  const { data: balance } = useGetCustomerBalance(customerId);
+  const { data: balance, refetch: refetchBalance } = useGetCustomerBalance(customerId);
 
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState("");
+  const [name, setName]           = useState("");
+  const [phone, setPhone]         = useState("");
+  const [saved, setSaved]         = useState(false);
+  const [editError, setEditError] = useState("");
+  const [showRefund, setShowRefund] = useState(false);
+  const [refundDone, setRefundDone] = useState<number | null>(null);
 
   useEffect(() => {
     if (customer) {
@@ -45,9 +166,18 @@ export default function CustomerProfile() {
     },
   });
 
+  const { mutate: refundCustomer, isPending: isRefunding } = useRefundCustomer({
+    onSuccess: (data) => {
+      setShowRefund(false);
+      setRefundDone(data.refunded);
+      refetchBalance();
+      setTimeout(() => setRefundDone(null), 4000);
+    },
+  });
+
   const handleSave = () => {
-    setError("");
-    if (!name.trim()) { setError("Name is required."); return; }
+    setEditError("");
+    if (!name.trim()) { setEditError("Name is required."); return; }
     updateCustomer({ id: customerId, name: name.trim(), phone: phone.trim() || undefined });
   };
 
@@ -90,6 +220,14 @@ export default function CustomerProfile() {
           </div>
         </div>
 
+        {/* Refund success banner */}
+        {refundDone !== null && (
+          <div className="rounded-xl bg-green-50 border border-green-200 px-4 py-3 flex items-center gap-2 text-sm text-green-700 font-medium">
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+            {UGX(refundDone)} returned to {customer.name} — balance updated.
+          </div>
+        )}
+
         <div className="rounded-2xl border border-border bg-card shadow-sm p-6 space-y-5">
           <div className="flex items-center gap-3 mb-1">
             <div className="w-11 h-11 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
@@ -128,8 +266,8 @@ export default function CustomerProfile() {
               />
             </div>
 
-            {error && (
-              <p className="text-sm text-destructive">{error}</p>
+            {editError && (
+              <p className="text-sm text-destructive">{editError}</p>
             )}
 
             <button
@@ -189,6 +327,16 @@ export default function CustomerProfile() {
                 <span className="text-teal-800 font-bold">{UGX(balance.creditUsed ?? 0)}</span>
               </div>
             )}
+            {/* Give Change button — only shown when there's a positive available balance */}
+            {netBalance !== null && netBalance > 0 && (
+              <button
+                onClick={() => setShowRefund(true)}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-700 text-sm font-semibold hover:bg-amber-100 transition-colors"
+              >
+                <ArrowDownLeft className="w-4 h-4" />
+                Give Change Back to {customer.name}
+              </button>
+            )}
           </div>
         )}
 
@@ -208,6 +356,16 @@ export default function CustomerProfile() {
         </div>
 
       </div>
+
+      {showRefund && netBalance !== null && netBalance > 0 && (
+        <RefundModal
+          customerName={customer.name}
+          maxAmount={netBalance}
+          isPending={isRefunding}
+          onClose={() => setShowRefund(false)}
+          onSubmit={(amount, note) => refundCustomer({ id: customerId, amount, note })}
+        />
+      )}
     </Layout>
   );
 }

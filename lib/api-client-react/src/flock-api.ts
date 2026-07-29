@@ -182,6 +182,27 @@ export function useGetCustomerBalances() {
   });
 }
 
+export const refundCustomer = (id: number, data: { amount: number; note?: string }) =>
+  customFetch<{ ok: boolean; refunded: number; remaining: number }>(`/api/customers/${id}/refund`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+
+export function useRefundCustomer(options?: UseMutationOptions<{ ok: boolean; refunded: number; remaining: number }, Error, { id: number; amount: number; note?: string }>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }) => refundCustomer(id, data),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
 export const createCustomer = (data: { name: string; phone?: string }) =>
   customFetch<Customer>("/api/customers", {
     method: "POST",

@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and, ilike, sql } from "drizzle-orm";
-import { db, customersTable, eggSalesTable, birdSalesTable } from "@workspace/db";
+import { db, customersTable, customerCreditsTable, eggSalesTable, birdSalesTable } from "@workspace/db";
+import { debitFund } from "./transactions";
 
 const router: IRouter = Router();
 
@@ -180,6 +181,71 @@ router.patch("/customers/:id", async (req, res): Promise<void> => {
   ]);
 
   res.json(updated);
+});
+
+// ── POST /customers/:id/refund ────────────────────────────────────────────────
+// Give change back to a customer — reduces their advance balance and debits cash.
+router.post("/customers/:id/refund", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  if (!farmId) { res.status(400).json({ error: "No farm" }); return; }
+
+  const customerId = Number(req.params.id);
+  if (!Number.isFinite(customerId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const amount = Number(req.body?.amount);
+  const note   = String(req.body?.note ?? "").trim() || "Change returned to customer";
+  if (!Number.isFinite(amount) || amount <= 0) {
+    res.status(400).json({ error: "amount must be a positive number" }); return;
+  }
+
+  // Confirm customer belongs to this farm
+  const [customer] = await db
+    .select()
+    .from(customersTable)
+    .where(and(eq(customersTable.id, customerId), eq(customersTable.farmId, farmId)));
+  if (!customer) { res.status(404).json({ error: "Customer not found" }); return; }
+
+  // Compute current net balance to cap the refund
+  const balResult = await db.execute<{ credit: number; outstanding: number; credit_used: number }>(sql`
+    SELECT
+      COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${customerId}), 0)
+        AS credit,
+      COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
+        THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
+      COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN total_ugx ELSE 0 END), 0) AS credit_used
+    FROM (
+      SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${customerId}
+      UNION ALL
+      SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${customerId}
+    ) sales
+  `);
+  const bal = balResult.rows[0];
+  const netBalance = Number(bal?.credit ?? 0) - Number(bal?.credit_used ?? 0) - Number(bal?.outstanding ?? 0);
+  if (amount > netBalance) {
+    res.status(400).json({ error: `Cannot refund ${amount} — available balance is only ${netBalance}` }); return;
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+
+  // Insert negative credit row (reduces advance balance)
+  await db.insert(customerCreditsTable).values({
+    customerId,
+    farmId,
+    amountUgx: -Math.round(amount),
+    note,
+  });
+
+  // Debit cash_at_hand (farm pays out cash)
+  await debitFund({
+    fund: "cash_at_hand",
+    amountUgx: amount,
+    date: today,
+    category: "Customer refund",
+    notes: `Change to ${customer.name} — ${note}`,
+  });
+
+  res.json({ ok: true, refunded: Math.round(amount), remaining: Math.round(netBalance - amount) });
 });
 
 // ── POST /customers ────────────────────────────────────────────────────────────
