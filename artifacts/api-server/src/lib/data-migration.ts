@@ -445,6 +445,42 @@ export async function backfillRevenueToCashAtHand(): Promise<void> {
 }
 
 /**
+ * One-time dedup: removes old-style cash_at_hand income transactions for egg/bird
+ * sales that were created before reference_type tracking was added.  Those entries
+ * have no reference_type and are exact duplicates of the newer entries created by
+ * backfillRevenueToCashAtHand (which do carry reference_type = 'egg_sale' /
+ * 'bird_sale').  Having both sets caused cash_at_hand to be double-counted.
+ *
+ * Safe to run on every startup — the CTE only deletes rows that still exist, and
+ * the balance UPDATE is proportional to what was deleted (so a second run is a
+ * no-op if nothing is deleted).
+ */
+export async function deduplicateCashAtHandTransactions(): Promise<void> {
+  const result = await db.execute(sql`
+    WITH deleted AS (
+      DELETE FROM transactions
+      WHERE source_or_destination = 'cash_at_hand'
+        AND type = 'Income'
+        AND category IN ('Egg sale revenue', 'Bird sale revenue', 'Egg Sale', 'Bird Sale')
+        AND reference_type IS NULL
+      RETURNING amount_ugx
+    )
+    UPDATE balances
+    SET balance_ugx = balance_ugx
+          - (SELECT COALESCE(SUM(amount_ugx), 0) FROM deleted),
+        updated_at = NOW()
+    WHERE fund_source = 'cash_at_hand'
+      AND (SELECT COUNT(*) FROM deleted) > 0
+  `);
+  const deletedCount = (result as any)?.rowCount ?? 0;
+  if (deletedCount > 0) {
+    console.log(`[dedup] Removed ${deletedCount} duplicate cash_at_hand transaction(s) and adjusted balance.`);
+  } else {
+    console.log("[dedup] No duplicate cash_at_hand transactions found — skipping.");
+  }
+}
+
+/**
  * Adds credit_applied boolean column to egg_sales and bird_sales.
  *
  * Also restores any sales that were incorrectly flagged as credit_applied
