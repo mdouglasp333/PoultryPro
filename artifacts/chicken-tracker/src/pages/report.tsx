@@ -1522,6 +1522,15 @@ function FinancialTab({
                 </tr>
               )}
             </>)}
+            {(summary?.totalRefunds ?? 0) > 0 && (
+              <tr className="hover:bg-muted/20 bg-red-50/30">
+                <td className="px-5 py-3 text-muted-foreground pl-9">
+                  <span className="font-medium text-red-600">↳ Less: Refunds issued</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">Cash returned to customers — deducted from collected</span>
+                </td>
+                <td className="px-5 py-3 text-right font-semibold text-red-600">−{formatUGX(summary.totalRefunds)}</td>
+              </tr>
+            )}
             {s.totalCullRevenue > 0 && (
               <tr className="hover:bg-muted/20 bg-amber-50/30">
                 <td className="px-5 py-3 text-muted-foreground">
