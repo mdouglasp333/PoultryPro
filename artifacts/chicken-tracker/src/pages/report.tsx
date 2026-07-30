@@ -1463,7 +1463,7 @@ function FinancialTab({
               </td>
               <td className="px-5 py-3 text-right font-semibold text-amber-600">{formatUGX(s.totalFeedCost)}</td>
             </tr>
-            {eggSales.length > 0 && (<>
+            {eggSales.length > 0 && (
               <tr className="hover:bg-muted/20">
                 <td className="px-5 py-3 font-medium flex items-center gap-1.5">
                   <ShoppingCart className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
@@ -1471,23 +1471,16 @@ function FinancialTab({
                 </td>
                 <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(eggInvoiceTotal)}</td>
               </tr>
-              <tr className="hover:bg-muted/20 bg-green-50/30">
+            )}
+            {eggOutstanding > 0 && (
+              <tr className="hover:bg-muted/20 bg-red-50/30">
                 <td className="px-5 py-3 text-muted-foreground pl-9">
-                  <span className="font-medium text-green-700">↳ Cash Collected</span>
-                  <span className="block text-xs text-muted-foreground mt-0.5">Counted in Total Revenue</span>
+                  <span className="font-medium text-red-600">↳ Outstanding (not collected)</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">Amounts owed by buyers — not yet received</span>
                 </td>
-                <td className="px-5 py-3 text-right font-semibold text-green-700">{formatUGX(eggCollected)}</td>
+                <td className="px-5 py-3 text-right font-semibold text-red-600">{formatUGX(eggOutstanding)}</td>
               </tr>
-              {eggOutstanding > 0 && (
-                <tr className="hover:bg-muted/20 bg-red-50/30">
-                  <td className="px-5 py-3 text-muted-foreground pl-9">
-                    <span className="font-medium text-red-600">↳ Outstanding (not in revenue)</span>
-                    <span className="block text-xs text-muted-foreground mt-0.5">Amounts owed by buyers — not yet collected</span>
-                  </td>
-                  <td className="px-5 py-3 text-right font-semibold text-red-600">{formatUGX(eggOutstanding)}</td>
-                </tr>
-              )}
-            </>)}
+            )}
             {s.totalEggRevenue > 0 && (
               <tr className="hover:bg-muted/20 bg-amber-50/30">
                 <td className="px-5 py-3 text-muted-foreground">
@@ -1497,7 +1490,7 @@ function FinancialTab({
                 <td className="px-5 py-3 text-right font-semibold text-amber-600">{formatUGX(s.totalEggRevenue)}</td>
               </tr>
             )}
-            {birdSales.length > 0 && (<>
+            {birdSales.length > 0 && (
               <tr className="hover:bg-muted/20">
                 <td className="px-5 py-3 font-medium flex items-center gap-1.5">
                   <Drumstick className="w-3.5 h-3.5 text-green-600 flex-shrink-0" />
@@ -1505,30 +1498,25 @@ function FinancialTab({
                 </td>
                 <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(birdInvoiceTotal)}</td>
               </tr>
-              <tr className="hover:bg-muted/20 bg-green-50/30">
-                <td className="px-5 py-3 text-muted-foreground pl-9">
-                  <span className="font-medium text-green-700">↳ Cash Collected</span>
-                  <span className="block text-xs text-muted-foreground mt-0.5">Counted in Total Revenue</span>
-                </td>
-                <td className="px-5 py-3 text-right font-semibold text-green-700">{formatUGX(birdCollected)}</td>
-              </tr>
-              {birdOutstanding > 0 && (
-                <tr className="hover:bg-muted/20 bg-red-50/30">
-                  <td className="px-5 py-3 text-muted-foreground pl-9">
-                    <span className="font-medium text-red-600">↳ Outstanding (not in revenue)</span>
-                    <span className="block text-xs text-muted-foreground mt-0.5">Amounts owed by buyers — not yet collected</span>
-                  </td>
-                  <td className="px-5 py-3 text-right font-semibold text-red-600">{formatUGX(birdOutstanding)}</td>
-                </tr>
-              )}
-            </>)}
-            {(summary?.totalRefunds ?? 0) > 0 && (
+            )}
+            {birdOutstanding > 0 && (
               <tr className="hover:bg-muted/20 bg-red-50/30">
                 <td className="px-5 py-3 text-muted-foreground pl-9">
-                  <span className="font-medium text-red-600">↳ Less: Refunds issued</span>
-                  <span className="block text-xs text-muted-foreground mt-0.5">Cash returned to customers — deducted from collected</span>
+                  <span className="font-medium text-red-600">↳ Outstanding (not collected)</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">Amounts owed by buyers — not yet received</span>
                 </td>
-                <td className="px-5 py-3 text-right font-semibold text-red-600">−{formatUGX(summary.totalRefunds)}</td>
+                <td className="px-5 py-3 text-right font-semibold text-red-600">{formatUGX(birdOutstanding)}</td>
+              </tr>
+            )}
+            {(eggSales.length > 0 || birdSales.length > 0) && (
+              <tr className="hover:bg-muted/20 bg-green-50/30">
+                <td className="px-5 py-3 text-muted-foreground pl-9">
+                  <span className="font-medium text-green-700">↳ Net Cash Collected</span>
+                  <span className="block text-xs text-muted-foreground mt-0.5">
+                    Cash actually received{(summary?.totalRefunds ?? 0) > 0 ? `, after ${formatUGX(summary.totalRefunds)} refunded` : ""}
+                  </span>
+                </td>
+                <td className="px-5 py-3 text-right font-semibold text-green-700">{formatUGX(totalCollected)}</td>
               </tr>
             )}
             {s.totalCullRevenue > 0 && (
