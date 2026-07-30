@@ -1548,6 +1548,9 @@ function FinancialTab({
       {/* Customer Account Balances */}
       <CustomerBalancesSection formatUGX={formatUGX} />
 
+      {/* Overdue Receivables — Ageing Summary */}
+      <AgeingSummarySection eggSales={eggSales} birdSales={birdSales} formatUGX={formatUGX} />
+
       {/* Profit trend chart — collapsible */}
       {(summary as any)?.dailyFinancials?.length > 0 && (
         <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
@@ -1644,6 +1647,123 @@ function CustomerBalancesSection({ formatUGX }: { formatUGX: (v: number) => stri
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+// ── OVERDUE RECEIVABLES — AGEING SUMMARY ─────────────────────────────────────
+
+function AgeingSummarySection({
+  eggSales,
+  birdSales,
+  formatUGX,
+}: {
+  eggSales: any[];
+  birdSales: any[];
+  formatUGX: (v: number) => string;
+}) {
+  const todayMs = new Date().setHours(0, 0, 0, 0);
+
+  // Collect all outstanding sale lines (partial / credit, not paid via credit balance)
+  const overdue: { buyer: string; owed: number; date: string; kind: "egg" | "bird" }[] = [];
+  for (const s of [...eggSales, ...birdSales]) {
+    if (s.creditApplied) continue;
+    const owed = Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0));
+    if (owed <= 0) continue;
+    overdue.push({
+      buyer: s.buyerName ?? "Unknown",
+      owed,
+      date: s.date,
+      kind: eggSales.includes(s) ? "egg" : "bird",
+    });
+  }
+
+  if (overdue.length === 0) return null;
+
+  // Group by buyer and bucket by age
+  type BuyerRow = { buyer: string; bucket0_7: number; bucket8_30: number; bucket31plus: number; total: number; oldest: string };
+  const byBuyer: Record<string, BuyerRow> = {};
+  for (const line of overdue) {
+    const saleMs   = new Date(line.date + "T00:00:00").setHours(0, 0, 0, 0);
+    const days     = Math.floor((todayMs - saleMs) / 86_400_000);
+    if (!byBuyer[line.buyer]) {
+      byBuyer[line.buyer] = { buyer: line.buyer, bucket0_7: 0, bucket8_30: 0, bucket31plus: 0, total: 0, oldest: line.date };
+    }
+    const row = byBuyer[line.buyer];
+    if (days <= 7)       row.bucket0_7   += line.owed;
+    else if (days <= 30) row.bucket8_30  += line.owed;
+    else                 row.bucket31plus += line.owed;
+    row.total += line.owed;
+    if (line.date < row.oldest) row.oldest = line.date;
+  }
+
+  const rows = Object.values(byBuyer).sort((a, b) => b.total - a.total);
+  const grandTotal = rows.reduce((s, r) => s + r.total, 0);
+
+  return (
+    <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+      <div className="p-5 border-b border-border flex flex-wrap items-center gap-2">
+        <span className="text-base">⏱</span>
+        <h3 className="font-display font-bold text-base">Overdue Receivables — Ageing</h3>
+        <span className="ml-auto text-sm text-red-600 font-semibold">
+          Total outstanding: {formatUGX(grandTotal)}
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-muted/30 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <th className="px-5 py-2.5 text-left">Customer</th>
+              <th className="px-5 py-2.5 text-right">≤ 7 days</th>
+              <th className="px-5 py-2.5 text-right">8 – 30 days</th>
+              <th className="px-5 py-2.5 text-right">31 + days</th>
+              <th className="px-5 py-2.5 text-right">Total Owed</th>
+              <th className="px-5 py-2.5 text-right">Oldest Invoice</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {rows.map((r) => {
+              const oldestDays = Math.floor((todayMs - new Date(r.oldest + "T00:00:00").setHours(0, 0, 0, 0)) / 86_400_000);
+              const urgency    = oldestDays > 30 ? "text-red-600" : oldestDays > 7 ? "text-orange-600" : "text-amber-600";
+              return (
+                <tr key={r.buyer} className="hover:bg-muted/20">
+                  <td className="px-5 py-3 font-semibold">{r.buyer}</td>
+                  <td className="px-5 py-3 text-right text-amber-600">
+                    {r.bucket0_7   > 0 ? formatUGX(r.bucket0_7)   : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-5 py-3 text-right text-orange-600">
+                    {r.bucket8_30  > 0 ? formatUGX(r.bucket8_30)  : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-5 py-3 text-right text-red-600">
+                    {r.bucket31plus > 0 ? formatUGX(r.bucket31plus) : <span className="text-muted-foreground">—</span>}
+                  </td>
+                  <td className="px-5 py-3 text-right font-bold text-red-700">{formatUGX(r.total)}</td>
+                  <td className={`px-5 py-3 text-right text-xs font-medium ${urgency}`}>
+                    {format(parseISO(r.oldest), "dd MMM yyyy")}
+                    <span className="ml-1 text-muted-foreground font-normal">({oldestDays}d ago)</span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="bg-muted/30 font-bold border-t border-border">
+              <td className="px-5 py-3">Total</td>
+              <td className="px-5 py-3 text-right text-amber-600">
+                {rows.reduce((s, r) => s + r.bucket0_7,    0) > 0 ? formatUGX(rows.reduce((s, r) => s + r.bucket0_7,    0)) : "—"}
+              </td>
+              <td className="px-5 py-3 text-right text-orange-600">
+                {rows.reduce((s, r) => s + r.bucket8_30,   0) > 0 ? formatUGX(rows.reduce((s, r) => s + r.bucket8_30,   0)) : "—"}
+              </td>
+              <td className="px-5 py-3 text-right text-red-600">
+                {rows.reduce((s, r) => s + r.bucket31plus, 0) > 0 ? formatUGX(rows.reduce((s, r) => s + r.bucket31plus, 0)) : "—"}
+              </td>
+              <td className="px-5 py-3 text-right text-red-700">{formatUGX(grandTotal)}</td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </div>
   );
 }

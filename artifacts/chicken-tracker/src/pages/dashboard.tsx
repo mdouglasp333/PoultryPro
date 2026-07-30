@@ -307,7 +307,7 @@ export default function Dashboard() {
               title="Total Revenue"
               value={formatUGX(data.totalRevenue)}
               icon={CircleDollarSign}
-              subtitle="Cash collected (excl. outstanding)"
+              subtitle="All invoiced sales incl. outstanding"
             />
             <MetricCard
               title="Total Expenses"
