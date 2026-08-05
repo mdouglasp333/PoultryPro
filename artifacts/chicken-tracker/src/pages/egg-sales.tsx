@@ -649,21 +649,23 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
                   </div>
                 </div>
                 {custCredit > 0 && <div className="text-xs">Total advance paid: {UGX(custCredit)}</div>}
+                {custNet > 0 && custNet < custCredit && <div className="text-xs text-blue-700 font-medium">Available credit: {UGX(custNet)}</div>}
+                {custCredit > 0 && custNet <= 0 && <div className="text-xs text-muted-foreground">Credit fully used — no balance remaining</div>}
                 {custOutstanding > 0 && <div className="text-xs">Outstanding from prev. sales: {UGX(custOutstanding)}</div>}
-                {custCredit > 0 && total > 0 && !creditApplied && (
+                {custNet > 0 && total > 0 && !creditApplied && (
                   <button
                     type="button"
                     onClick={applyCredit}
                     className="mt-2 w-full py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 transition-colors flex items-center justify-center gap-1"
                   >
                     <Wallet className="w-3 h-3" />
-                    Apply Credit — Net cash to collect: {UGX(Math.max(0, total - custCredit))}
+                    Apply Credit — Net cash to collect: {UGX(Math.max(0, total - custNet))}
                   </button>
                 )}
                 {creditApplied && (
                   <div className="mt-1.5 text-xs font-semibold flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" />
-                    Credit applied — {custCredit >= total ? "no cash needed" : `collect ${UGX(Math.max(0, total - custCredit))} in cash`}
+                    Credit applied — {custNet >= total ? "no cash needed" : `collect ${UGX(Math.max(0, total - custNet))} in cash`}
                     <button type="button" onClick={() => { setCreditApplied(false); set("amountPaidUgx", 0); set("paymentStatus", "paid"); }} className="ml-auto underline text-xs">undo</button>
                   </div>
                 )}
