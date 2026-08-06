@@ -65,7 +65,34 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
 
   const rawStatus = typeof paymentStatus === "string" ? paymentStatus : "paid";
   const validStatus = ["paid", "partial", "credit", "overpaid"].includes(rawStatus) ? rawStatus : "paid";
-  const { amount: resolvedAmountPaid } = resolvePayment(validStatus, amountPaidUgx ?? 0, totalUgx, creditApplied === true);
+
+  // Guard: if the customer has a net credit balance covering the full invoice,
+  // auto-apply credit so no spurious cash transaction is created.
+  let effectiveCreditApplied = creditApplied === true;
+  if (!effectiveCreditApplied && resolvedCustomerId && (validStatus === "paid" || validStatus === "credit")) {
+    const balResult = await db.execute<{ credit: number; outstanding: number; credit_used: number }>(sql`
+      SELECT
+        COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${resolvedCustomerId}), 0)
+        AS credit,
+        COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
+          THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
+        COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN total_ugx ELSE 0 END), 0) AS credit_used
+      FROM (
+        SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${resolvedCustomerId}
+        UNION ALL
+        SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${resolvedCustomerId}
+      ) s
+    `);
+    const bal = balResult.rows[0];
+    const netBalance = Number(bal?.credit ?? 0) - Number(bal?.credit_used ?? 0) - Number(bal?.outstanding ?? 0);
+    if (netBalance >= totalUgx) {
+      effectiveCreditApplied = true;
+      console.log(`[bird-sales] Auto-applying credit for customer ${resolvedCustomerId} (netBalance=${netBalance}, total=${totalUgx})`);
+    }
+  }
+
+  const { amount: resolvedAmountPaid } = resolvePayment(validStatus, amountPaidUgx ?? 0, totalUgx, effectiveCreditApplied);
 
   const [{ seqVal }] = await db
     .select({ seqVal: count() })
@@ -94,14 +121,14 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
           paymentStatus: validStatus,
           amountPaidUgx: resolvedAmountPaid,
           notes: notes ?? null,
-          creditApplied: creditApplied === true,
+          creditApplied: effectiveCreditApplied,
         })
         .returning();
 
       // Only credit cash_at_hand if real new money came in.
-      // When creditApplied=true the payment is settled from a prior overpayment
-      // that already landed in cash_at_hand — no new cash arrives now.
-      if (resolvedAmountPaid > 0 && creditApplied !== true) {
+      // When effectiveCreditApplied=true the payment is settled from a prior
+      // overpayment that already landed in cash_at_hand — no new cash arrives now.
+      if (resolvedAmountPaid > 0 && !effectiveCreditApplied) {
         await creditFundInTx(tx, {
           fund: "cash_at_hand",
           amountUgx: resolvedAmountPaid,
