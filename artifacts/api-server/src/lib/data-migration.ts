@@ -887,6 +887,54 @@ export async function fixSale75CreditApplied(): Promise<void> {
 }
 
 /**
+ * Reconciles the cash_at_hand stored balance against the transaction ledger.
+ *
+ * The stored balance can drift from the transaction history when balance
+ * adjustments (subtracts/adds) are applied directly without a corresponding
+ * transaction — e.g. when a spurious income transaction is deleted and the
+ * balance is manually decremented, but rounding or prior drift already existed.
+ *
+ * This function recomputes the correct balance as:
+ *   SUM(Income transactions) − SUM(Expense transactions) for cash_at_hand
+ * and overwrites the stored balance with that value.
+ *
+ * Safe to run on every startup — if the stored balance already matches the
+ * computed value it logs a no-op message and returns without writing.
+ */
+export async function reconcileCashAtHandBalance(): Promise<void> {
+  const result = await db.execute<{ correct_balance: string }>(sql`
+    SELECT
+      COALESCE(SUM(CASE WHEN type = 'Income' THEN amount_ugx ELSE 0 END), 0)
+      - COALESCE(SUM(CASE WHEN type = 'Expense' THEN amount_ugx ELSE 0 END), 0)
+      AS correct_balance
+    FROM transactions
+    WHERE source_or_destination = 'cash_at_hand'
+  `);
+
+  const computed = Number(((result as any).rows ?? [])[0]?.correct_balance ?? 0);
+
+  const current = await db.execute<{ balance_ugx: string }>(sql`
+    SELECT balance_ugx FROM balances
+    WHERE farm_id = 1 AND fund_source = 'cash_at_hand'
+  `);
+  const stored = Number(((current as any).rows ?? [])[0]?.balance_ugx ?? 0);
+
+  if (stored === computed) {
+    console.log(`[reconcile-cash] Balance already correct at ${stored.toLocaleString()} UGX — skipping.`);
+    return;
+  }
+
+  await db.execute(sql`
+    UPDATE balances
+    SET balance_ugx = ${computed},
+        updated_at  = NOW()
+    WHERE farm_id = 1 AND fund_source = 'cash_at_hand'
+  `);
+
+  console.log(`[reconcile-cash] Corrected cash_at_hand: ${stored.toLocaleString()} → ${computed.toLocaleString()} UGX (delta ${(computed - stored).toLocaleString()}).`);
+}
+
+/**
  * Marks the Week 20 / Week 24 / Week 29 Newcastle + IB doses for flock 1 as
  * done — these were confirmed as actually administered but had not been
  * checked off in the app, which caused the dashboard's "next due" reminder
