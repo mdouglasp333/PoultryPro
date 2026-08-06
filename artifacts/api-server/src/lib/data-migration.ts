@@ -873,17 +873,12 @@ export async function fixSale75CreditApplied(): Promise<void> {
       WHERE id = 75
     `);
 
-    // Mark the overpayment credit from sale 74 as fully used.
-    await tx.execute(sql`
-      UPDATE customer_credits
-      SET used_ugx = amount_ugx,
-          updated_at = NOW()
-      WHERE source_sale_id = 74
-        AND used_ugx < amount_ugx
-    `);
+    // No customer_credits row update needed — the customer balance formula
+    // derives credit_used from egg_sales/bird_sales with credit_applied=TRUE,
+    // so marking the sale above is sufficient to zero the net balance.
   });
 
-  console.log("[fix-sale-75] Done — sale 75 is now credit_applied with amount_paid=0; sale 74 credit marked used.");
+  console.log("[fix-sale-75] Done — sale 75 is now credit_applied with amount_paid=0.");
 }
 
 /**
@@ -991,17 +986,12 @@ export async function fixSale76CreditApplied(): Promise<void> {
       WHERE id = 76
     `);
 
-    // Mark the overpayment credit from sale 74 as fully used.
-    await tx.execute(sql`
-      UPDATE customer_credits
-      SET used_ugx   = amount_ugx,
-          updated_at = NOW()
-      WHERE source_sale_id = 74
-        AND used_ugx < amount_ugx
-    `);
+    // No customer_credits row update needed — the customer balance formula
+    // derives credit_used from egg_sales/bird_sales with credit_applied=TRUE,
+    // so marking the sale above is sufficient to zero the net balance.
   });
 
-  console.log("[fix-sale-76] Done — sale 76 is credit_applied, spurious txn deleted, credit 74 marked used.");
+  console.log("[fix-sale-76] Done — sale 76 is credit_applied, spurious txn 290 deleted.");
 }
 
 /**
