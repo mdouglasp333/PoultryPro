@@ -67,6 +67,8 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
   const rawStatus = typeof paymentStatus === "string" ? paymentStatus : "paid";
   const validStatus = ["paid", "partial", "credit", "overpaid"].includes(rawStatus) ? rawStatus : "paid";
 
+  const resolvedCustomerId = typeof customerId === "number" && customerId > 0 ? customerId : null;
+
   // Guard: if the customer has a net credit balance covering the full invoice,
   // auto-apply credit so no spurious cash transaction is created.
   let effectiveCreditApplied = creditApplied === true;
@@ -101,8 +103,6 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
     .where(eq(eggSalesTable.flockId, flockId));
 
   const receiptNumber = generateReceiptNumber(date, Number(seqVal) + 1);
-
-  const resolvedCustomerId = typeof customerId === "number" && customerId > 0 ? customerId : null;
 
   let row: typeof eggSalesTable.$inferSelect;
   try {
