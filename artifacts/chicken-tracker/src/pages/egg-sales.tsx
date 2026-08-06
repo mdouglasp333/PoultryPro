@@ -432,7 +432,7 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
     setError("");
     if (!form.buyerName.trim()) { setError("Buyer name is required."); return; }
     if (!form.eggsSold || form.eggsSold <= 0) { setError("Enter number of eggs sold."); return; }
-    if (form.eggsSold > stockLimit) {
+    if (form.date >= today() && form.eggsSold > stockLimit) {
       const kind = isBrokenEggsSale ? "broken eggs" : "eggs";
       setError(`Only ${stockLimit.toLocaleString()} ${kind} (${parseFloat((stockLimit / 30).toFixed(1))} trays) are available. Record more in Daily Records first.`);
       return;
@@ -706,28 +706,33 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
             <div>
               <label className="block text-sm font-semibold mb-1.5">
                 {isBrokenEggsSale ? "Broken Eggs Sold *" : "Eggs Sold *"}
-                {stockLimit > 0 && (
+                {form.date >= today() && stockLimit > 0 && (
                   <span className="ml-2 text-xs font-normal text-green-700 bg-green-100 px-2 py-0.5 rounded-full">
                     max {stockLimit.toLocaleString()}
                   </span>
                 )}
-                {stockLimit === 0 && (
+                {form.date >= today() && stockLimit === 0 && (
                   <span className="ml-2 text-xs font-normal text-amber-700 bg-amber-100 px-2 py-0.5 rounded-full">
                     none available
+                  </span>
+                )}
+                {form.date < today() && (
+                  <span className="ml-2 text-xs font-normal text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                    past date
                   </span>
                 )}
               </label>
               <input
                 type="number"
                 min={1}
-                max={stockLimit || undefined}
+                max={form.date >= today() ? (stockLimit || undefined) : undefined}
                 value={form.eggsSold || ""}
                 onChange={e => set("eggsSold", Number(e.target.value))}
                 placeholder="e.g. 900"
-                className={`w-full border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 ${form.eggsSold > stockLimit && stockLimit > 0 ? "border-red-400 focus:ring-red-200" : "border-border"}`}
+                className={`w-full border rounded-xl px-3 py-2.5 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-primary/30 ${form.date >= today() && form.eggsSold > stockLimit && stockLimit > 0 ? "border-red-400 focus:ring-red-200" : "border-border"}`}
                 required
               />
-              {form.eggsSold > stockLimit && stockLimit > 0 && (
+              {form.date >= today() && form.eggsSold > stockLimit && stockLimit > 0 && (
                 <p className="text-xs text-red-600 mt-1 font-medium">
                   Exceeds available stock by {(form.eggsSold - stockLimit).toLocaleString()} eggs
                 </p>
