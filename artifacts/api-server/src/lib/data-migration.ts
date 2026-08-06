@@ -935,6 +935,76 @@ export async function reconcileCashAtHandBalance(): Promise<void> {
 }
 
 /**
+ * Corrects egg_sale 76 (JaneDoe - JohnDoe, 17,233 UGX) which was re-entered
+ * as a plain cash sale after the original sale 75 was removed.  In reality
+ * it is settled from the credit balance created by the overpayment on sale 74
+ * (22,000 paid for a 4,767 invoice → 17,233 overpayment credit).
+ *
+ * Side-effects (applied atomically):
+ *   • Deletes the spurious cash_at_hand income transaction (reference_id=76).
+ *   • Sets credit_applied=TRUE, amount_paid_ugx=0 on sale 76.
+ *   • Marks the customer_credits row for sale 74's overpayment as fully used.
+ *   • Does NOT touch cash_at_hand balance directly — reconcileCashAtHandBalance
+ *     (which runs after this) will recompute the correct balance from the ledger.
+ *
+ * Idempotent — skips immediately if sale 76 is already credit_applied.
+ */
+export async function fixSale76CreditApplied(): Promise<void> {
+  const check = await db.execute<{ credit_applied: boolean }>(sql`
+    SELECT credit_applied FROM egg_sales WHERE id = 76
+  `);
+  const row = (check as any).rows?.[0];
+
+  if (!row) {
+    console.log("[fix-sale-76] Sale 76 not found — skipping.");
+    return;
+  }
+  if (row.credit_applied === true) {
+    console.log("[fix-sale-76] Already marked credit_applied — skipping.");
+    return;
+  }
+
+  await db.transaction(async (tx) => {
+    // Delete the spurious cash income transaction for sale 76.
+    const txResult = await tx.execute<{ id: number; amount_ugx: number }>(sql`
+      SELECT id, amount_ugx FROM transactions
+      WHERE reference_type = 'egg_sale' AND reference_id = 76
+        AND type = 'Income' AND source_or_destination = 'cash_at_hand'
+    `);
+    const txRow = ((txResult as any).rows ?? [])[0];
+
+    if (txRow) {
+      await tx.execute(sql`
+        DELETE FROM transactions WHERE id = ${Number(txRow.id)}
+      `);
+      console.log(`[fix-sale-76] Deleted spurious txn id=${txRow.id} (${txRow.amount_ugx} UGX).`);
+    } else {
+      console.log("[fix-sale-76] No linked cash transaction found — nothing to delete.");
+    }
+
+    // Mark sale 76 as credit-applied.
+    await tx.execute(sql`
+      UPDATE egg_sales
+      SET amount_paid_ugx = 0,
+          credit_applied   = TRUE,
+          payment_status   = 'paid'
+      WHERE id = 76
+    `);
+
+    // Mark the overpayment credit from sale 74 as fully used.
+    await tx.execute(sql`
+      UPDATE customer_credits
+      SET used_ugx   = amount_ugx,
+          updated_at = NOW()
+      WHERE source_sale_id = 74
+        AND used_ugx < amount_ugx
+    `);
+  });
+
+  console.log("[fix-sale-76] Done — sale 76 is credit_applied, spurious txn deleted, credit 74 marked used.");
+}
+
+/**
  * Marks the Week 20 / Week 24 / Week 29 Newcastle + IB doses for flock 1 as
  * done — these were confirmed as actually administered but had not been
  * checked off in the app, which caused the dashboard's "next due" reminder

@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, resetDonationFundToZero, backfillRevenueToCashAtHand, ensureCreditAppliedColumn, fixSale58CreditApplied, fixSale59CreditApplied, fixSale75CreditApplied, reconcileCashAtHandBalance, deduplicateCashAtHandTransactions, deleteOrphanedRefundCredits } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, resetDonationFundToZero, backfillRevenueToCashAtHand, ensureCreditAppliedColumn, fixSale58CreditApplied, fixSale59CreditApplied, fixSale75CreditApplied, fixSale76CreditApplied, reconcileCashAtHandBalance, deduplicateCashAtHandTransactions, deleteOrphanedRefundCredits } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -44,10 +44,10 @@ if (Number.isNaN(port) || port <= 0) {
     // 3. backfillRevenueToCashAtHand — re-credits restored sales and any
     //    other sales that have no linked transaction yet
     ensureCreditAppliedColumn()
-      .then(() => fixSale58CreditApplied())   // reverses spurious txn, marks credit_applied
-      .then(() => fixSale59CreditApplied())   // sale 59 was advance credit, not cash
-      .then(() => fixSale75CreditApplied())   // sale 75 (JaneDoe) was credit draw, not new cash
-      .then(() => reconcileCashAtHandBalance()) // recomputes balance from transaction ledger
+      .then(() => fixSale58CreditApplied())     // reverses spurious txn, marks credit_applied
+      .then(() => fixSale59CreditApplied())     // sale 59 was advance credit, not cash
+      .then(() => fixSale75CreditApplied())     // sale 75 (JaneDoe) was credit draw, not new cash
+      .then(() => fixSale76CreditApplied())     // sale 76 re-entered as cash; should be credit draw
       .then(() => ensureEggSalesTable())
       .then(() => ensureBirdSalesTable())
       .then(() => ensureAdminExists())
@@ -55,6 +55,7 @@ if (Number.isNaN(port) || port <= 0) {
       .then(() => backfillRevenueToCashAtHand())
       .then(() => deduplicateCashAtHandTransactions())
       .then(() => deleteOrphanedRefundCredits())
+      .then(() => reconcileCashAtHandBalance()) // LAST: recompute balance from final ledger state
       .catch((e) =>
         logger.warn({ err: e }, "Sales table / balance backfill failed (non-fatal)")
       );
