@@ -89,7 +89,7 @@ function LoanForm({ onClose }: { onClose: () => void }) {
             <div>
               <label className="block text-sm font-medium text-muted-foreground mb-1">Principal (UGX)</label>
               <input
-                type="number" min="1" step="1000"
+                type="number" min="1" step="1"
                 className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
                 placeholder="2,000,000"
                 value={form.principalUgx}
