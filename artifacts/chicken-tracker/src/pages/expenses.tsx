@@ -75,112 +75,10 @@ export default function Expenses() {
   const isUser = user?.role === "user";
   const { isOnline, queueMutation } = useOffline();
 
-  const [activeTab, setActiveTab] = useState<"expenses" | "inventory" | "donations">("expenses");
+  const [activeTab, setActiveTab] = useState<"expenses" | "inventory">("expenses");
   const [fundSource, setFundSource] = useState<"cash_at_hand" | "donation_fund">("cash_at_hand");
 
-  // ── Donation form state ───────────────────────────────────────────────────────
   const today = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0];
-  const [donDate, setDonDate] = useState(today);
-  const [donDonor, setDonDonor] = useState("");
-  const [donAmount, setDonAmount] = useState("");
-  const [donNotes, setDonNotes] = useState("");
-  const [donSaving, setDonSaving] = useState(false);
-  const [donSaved, setDonSaved] = useState(false);
-  const [donError, setDonError] = useState("");
-  const [donHistoryOpen, setDonHistoryOpen] = useState(false);
-
-  // ── Donation edit state ───────────────────────────────────────────────────────
-  const [editingDonId, setEditingDonId] = useState<number | null>(null);
-  const [editDonDate, setEditDonDate] = useState("");
-  const [editDonDonor, setEditDonDonor] = useState("");
-  const [editDonAmount, setEditDonAmount] = useState("");
-  const [editDonNotes, setEditDonNotes] = useState("");
-  const [editDonSaving, setEditDonSaving] = useState(false);
-  const [editDonError, setEditDonError] = useState("");
-  const [deletingDonId, setDeletingDonId] = useState<number | null>(null);
-
-  function startEditDonation(tx: any) {
-    setEditingDonId(tx.id);
-    setEditDonDate(tx.date);
-    setEditDonDonor(tx.category ?? "");
-    setEditDonAmount(String(Number(tx.amount_ugx)));
-    setEditDonNotes(tx.notes ?? "");
-    setEditDonError("");
-  }
-
-  async function handleDonationDelete(id: number) {
-    if (!confirm("Delete this donation? The balance will be reversed.")) return;
-    setDeletingDonId(id);
-    try {
-      await customFetch(`/api/transactions/${id}`, { method: "DELETE" });
-      refetchDonations();
-      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
-    } catch {
-    } finally {
-      setDeletingDonId(null);
-    }
-  }
-
-  async function handleDonationUpdate(id: number) {
-    setEditDonError("");
-    const amount = parseFloat(editDonAmount);
-    if (isNaN(amount) || amount <= 0) { setEditDonError("Enter a valid amount."); return; }
-    if (!editDonDonor.trim()) { setEditDonError("Donor / source is required."); return; }
-    setEditDonSaving(true);
-    try {
-      await customFetch(`/api/transactions/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: editDonDate, category: editDonDonor.trim(), amountUgx: amount, notes: editDonNotes.trim() || null }),
-      });
-      setEditingDonId(null);
-      refetchDonations();
-      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
-    } catch {
-      setEditDonError("Failed to save changes. Please try again.");
-    } finally {
-      setEditDonSaving(false);
-    }
-  }
-
-  const { data: donationTxs = [], refetch: refetchDonations } = useQuery({
-    queryKey: ["/api/transactions", "Donation"],
-    queryFn: () => customFetch<any[]>("/api/transactions").then(all => all.filter((t: any) => t.type === "Donation")),
-    staleTime: 15_000,
-    enabled: activeTab === "donations",
-  });
-
-  async function handleDonationSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setDonError("");
-    const amount = parseFloat(donAmount);
-    if (isNaN(amount) || amount <= 0) { setDonError("Enter a valid amount."); return; }
-    if (!donDonor.trim()) { setDonError("Donor / source name is required."); return; }
-    setDonSaving(true);
-    try {
-      await customFetch("/api/transactions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date: donDate,
-          type: "Donation",
-          sourceOrDestination: "donation_fund",
-          category: donDonor.trim(),
-          amountUgx: amount,
-          notes: donNotes.trim() || null,
-        }),
-      });
-      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
-      refetchDonations();
-      setDonDonor(""); setDonAmount(""); setDonNotes("");
-      setDonSaved(true);
-      setTimeout(() => setDonSaved(false), 3000);
-    } catch {
-      setDonError("Failed to save donation. Please try again.");
-    }
-    setDonSaving(false);
-  }
 
   // ── Expenses state ───────────────────────────────────────────────────────────
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -479,18 +377,6 @@ export default function Expenses() {
             <span className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0" title="Some items are out of stock" />
           )}
         </button>
-        {!isUser && (
-          <button
-            onClick={() => setActiveTab("donations")}
-            className={`flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium transition-all ${
-              activeTab === "donations"
-                ? "bg-white shadow-sm text-foreground border border-border"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            <Heart className="w-4 h-4" /> Donations
-          </button>
-        )}
       </div>
 
       {/* ════════════════════════ EXPENSES TAB ════════════════════════ */}
@@ -1033,12 +919,11 @@ export default function Expenses() {
         </div>
       )}
 
-      {/* ════════════════════════ DONATIONS TAB ════════════════════════ */}
-      {activeTab === "donations" && !isUser && (
+      {/* donations tab removed — see /donations page */}
+      {false && (
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 items-start">
-          {/* ── Form ── */}
           <div className="lg:col-span-2">
-            <form onSubmit={handleDonationSubmit} className="space-y-5">
+            <form className="space-y-5">
               {donSaved && (
                 <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 text-blue-700 rounded-xl px-4 py-2.5 text-sm font-medium">
                   <Heart className="w-4 h-4 flex-shrink-0" /> Donation recorded successfully!

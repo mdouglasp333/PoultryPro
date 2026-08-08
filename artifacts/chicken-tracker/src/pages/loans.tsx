@@ -161,10 +161,17 @@ function LoanForm({ onClose }: { onClose: () => void }) {
 function RepaymentForm({ loan, onClose }: { loan: Loan; onClose: () => void }) {
   const qc = useQueryClient();
   const outstanding = loan.principal_ugx - loan.total_repaid_principal;
+
+  function calcInterest(principalStr: string) {
+    const p = parseFloat(principalStr) || 0;
+    return String(Math.round(p * (loan.interest_rate_pct / 100)));
+  }
+
+  const defaultPrincipal = String(Math.max(0, Math.round(outstanding)));
   const [form, setForm] = useState({
     date: today(),
-    principalUgx: String(Math.max(0, Math.round(outstanding))),
-    interestUgx: "0",
+    principalUgx: defaultPrincipal,
+    interestUgx: calcInterest(defaultPrincipal),
     notes: "",
   });
   const [error, setError] = useState("");
@@ -219,30 +226,40 @@ function RepaymentForm({ loan, onClose }: { loan: Loan; onClose: () => void }) {
               required
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-muted-foreground mb-1">Principal (UGX)</label>
-              <input
-                type="number" min="0" step="1000"
-                className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
-                value={form.principalUgx}
-                onChange={e => setForm(f => ({ ...f, principalUgx: e.target.value }))}
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-muted-foreground mb-1">Interest (UGX)</label>
-              <input
-                type="number" min="0" step="1000"
-                className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
-                value={form.interestUgx}
-                onChange={e => setForm(f => ({ ...f, interestUgx: e.target.value }))}
-              />
-            </div>
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Principal (UGX)</label>
+            <input
+              type="number" min="0" step="1"
+              className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
+              value={form.principalUgx}
+              onChange={e => setForm(f => ({ ...f, principalUgx: e.target.value, interestUgx: calcInterest(e.target.value) }))}
+            />
+            <p className="text-xs text-muted-foreground mt-1">Outstanding: UGX {fmt(Math.max(0, outstanding))}</p>
           </div>
-          <div className="bg-amber-50 dark:bg-amber-950/30 rounded-xl px-3 py-2 text-sm">
-            <span className="text-muted-foreground">Outstanding principal: </span>
-            <span className="font-semibold text-amber-700 dark:text-amber-400">UGX {fmt(Math.max(0, outstanding))}</span>
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">
+              Interest (UGX)
+              {loan.interest_rate_pct > 0 && (
+                <span className="ml-2 text-xs font-normal text-primary/70">auto-calculated at {loan.interest_rate_pct}%</span>
+              )}
+            </label>
+            <input
+              type="number" min="0" step="1"
+              className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
+              value={form.interestUgx}
+              onChange={e => setForm(f => ({ ...f, interestUgx: e.target.value }))}
+            />
           </div>
+          {(() => {
+            const p = parseFloat(form.principalUgx) || 0;
+            const i = parseFloat(form.interestUgx) || 0;
+            return (p + i) > 0 ? (
+              <div className="bg-primary/5 rounded-xl px-3 py-2 text-sm flex justify-between">
+                <span className="text-muted-foreground">Total payment</span>
+                <span className="font-semibold text-primary">UGX {fmt(p + i)}</span>
+              </div>
+            ) : null;
+          })()}
           <div>
             <label className="block text-sm font-medium text-muted-foreground mb-1">Notes <span className="text-xs">(optional)</span></label>
             <input
@@ -274,6 +291,7 @@ function RepaymentForm({ loan, onClose }: { loan: Loan; onClose: () => void }) {
 // ── LoanCard ──────────────────────────────────────────────────────────────────
 function LoanCard({ loan }: { loan: Loan }) {
   const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [showRepayForm, setShowRepayForm] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -327,30 +345,36 @@ function LoanCard({ loan }: { loan: Loan }) {
       {showRepayForm && <RepaymentForm loan={loan} onClose={() => setShowRepayForm(false)} />}
 
       <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-border shadow-sm overflow-hidden">
-        {/* Header */}
-        <div className="p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
-                <Landmark size={18} className="text-primary" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-semibold text-foreground truncate">{loan.lender_name}</p>
-                <p className="text-xs text-muted-foreground">
-                  Received {format(parseISO(loan.disbursed_date), "dd MMM yyyy")}
-                  {loan.due_date && ` · Due ${format(parseISO(loan.due_date), "dd MMM yyyy")}`}
-                </p>
-              </div>
+        {/* Header — always visible, click to expand/collapse */}
+        <button
+          type="button"
+          onClick={() => setOpen(v => !v)}
+          className="w-full p-5 text-left"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <Landmark size={18} className="text-primary" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-foreground truncate">{loan.lender_name}</p>
+              <p className="text-xs text-muted-foreground">
+                Received {format(parseISO(loan.disbursed_date), "dd MMM yyyy")}
+                {loan.due_date && ` · Due ${format(parseISO(loan.due_date), "dd MMM yyyy")}`}
+              </p>
             </div>
             <span className={`text-xs font-medium px-2 py-1 rounded-full flex-shrink-0 ${statusColors[loan.status] ?? statusColors.active}`}>
               {loan.status === "active" && isOverdue && <AlertCircle size={11} className="inline mr-1 -mt-0.5" />}
               {loan.status === "repaid" && <CheckCircle2 size={11} className="inline mr-1 -mt-0.5" />}
               {statusLabel[loan.status]}
             </span>
+            {open ? <ChevronUp size={16} className="text-muted-foreground flex-shrink-0" /> : <ChevronDown size={16} className="text-muted-foreground flex-shrink-0" />}
           </div>
+        </button>
 
+        {/* Collapsible body */}
+        {open && <div className="px-5 pb-5 border-t border-border pt-4">
           {/* Amounts */}
-          <div className="mt-4 grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-3">
             <div className="bg-muted/40 rounded-xl p-3">
               <p className="text-xs text-muted-foreground">Principal</p>
               <p className="text-sm font-semibold text-foreground mt-0.5">UGX {fmt(loan.principal_ugx)}</p>
@@ -420,40 +444,40 @@ function LoanCard({ loan }: { loan: Loan }) {
               )}
             </div>
           </div>
-        </div>
 
-        {/* Repayment history */}
-        {expanded && (
-          <div className="border-t border-border bg-muted/20">
-            {repayments.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">No repayments recorded yet.</p>
-            ) : (
-              <div className="divide-y divide-border">
-                {repayments.map(r => (
-                  <div key={r.id} className="flex items-center justify-between px-5 py-3 gap-3">
-                    <div>
-                      <p className="text-xs font-medium text-foreground">
-                        {format(parseISO(r.date), "dd MMM yyyy")}
-                      </p>
-                      {r.notes && <p className="text-xs text-muted-foreground">{r.notes}</p>}
+          {/* Repayment history */}
+          {expanded && (
+            <div className="mt-4 border-t border-border -mx-5 bg-muted/20">
+              {repayments.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-4">No repayments recorded yet.</p>
+              ) : (
+                <div className="divide-y divide-border">
+                  {repayments.map(r => (
+                    <div key={r.id} className="flex items-center justify-between px-5 py-3 gap-3">
+                      <div>
+                        <p className="text-xs font-medium text-foreground">
+                          {format(parseISO(r.date), "dd MMM yyyy")}
+                        </p>
+                        {r.notes && <p className="text-xs text-muted-foreground">{r.notes}</p>}
+                      </div>
+                      <div className="text-right text-xs">
+                        {r.principal_ugx > 0 && <p>Principal: <span className="font-medium">UGX {fmt(r.principal_ugx)}</span></p>}
+                        {r.interest_ugx > 0 && <p>Interest: <span className="font-medium">UGX {fmt(r.interest_ugx)}</span></p>}
+                      </div>
+                      <button
+                        onClick={() => deleteRepayment.mutate(r.id)}
+                        className="text-muted-foreground hover:text-red-500 transition p-1 flex-shrink-0"
+                        disabled={deleteRepayment.isPending}
+                      >
+                        <Trash2 size={13} />
+                      </button>
                     </div>
-                    <div className="text-right text-xs">
-                      {r.principal_ugx > 0 && <p>Principal: <span className="font-medium">UGX {fmt(r.principal_ugx)}</span></p>}
-                      {r.interest_ugx > 0 && <p>Interest: <span className="font-medium">UGX {fmt(r.interest_ugx)}</span></p>}
-                    </div>
-                    <button
-                      onClick={() => deleteRepayment.mutate(r.id)}
-                      className="text-muted-foreground hover:text-red-500 transition p-1 flex-shrink-0"
-                      disabled={deleteRepayment.isPending}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>}
       </div>
     </>
   );

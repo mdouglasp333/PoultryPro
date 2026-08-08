@@ -32,6 +32,7 @@ import {
   Moon,
   Sun,
   Landmark,
+  Heart,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -51,6 +52,7 @@ const layerNavItems = [
   { href: "/records", label: "Daily Records", icon: BookOpenCheck },
   { href: "/expenses", label: "Expenses", icon: Receipt },
   { href: "/loans", label: "Loans", icon: Landmark },
+  { href: "/donations", label: "Donations", icon: Heart },
   { href: "/feed", label: "Feed Formula", icon: TestTube },
   { href: "/production", label: "Egg Production", icon: Egg },
   { href: "/egg-sales", label: "Egg Sales", icon: ShoppingCart },
@@ -64,6 +66,7 @@ const broilerNavItems = [
   { href: "/broiler", label: "Broiler Records", icon: Drumstick },
   { href: "/expenses", label: "Expenses", icon: Receipt },
   { href: "/loans", label: "Loans", icon: Landmark },
+  { href: "/donations", label: "Donations", icon: Heart },
   { href: "/feed", label: "Feed Formula", icon: TestTube },
   { href: "/bird-sales", label: "Bird Sales", icon: ShoppingCart },
   { href: "/report", label: "Reports", icon: FileBarChart2 },

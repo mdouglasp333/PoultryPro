@@ -177,12 +177,12 @@ router.post("/loans/:id/repayments", async (req, res): Promise<void> => {
 
   try {
     const repayment = await db.transaction(async (tx) => {
-      const [row] = await tx.execute<{ id: number }>(sql`
+      const result = await tx.execute<{ id: number }>(sql`
         INSERT INTO loan_repayments (loan_id, farm_id, date, principal_ugx, interest_ugx, notes)
         VALUES (${loanId}, ${FARM_ID}, ${date}, ${principal}, ${interest}, ${notes ?? null})
         RETURNING id
       `);
-      const repaymentId = ((row as any).rows ?? [row])[0]?.id ?? (row as any).id;
+      const repaymentId = ((result as any).rows ?? [])[0]?.id;
 
       await debitFundInTx(tx, {
         fund: "cash_at_hand",
