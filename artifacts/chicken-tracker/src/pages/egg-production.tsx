@@ -5,7 +5,8 @@ import {
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useQueryClient } from "@tanstack/react-query";
-import { Egg, TrendingUp, TrendingDown } from "lucide-react";
+import { useState } from "react";
+import { Egg, TrendingUp, TrendingDown, ChevronDown } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useFlock } from "@/lib/flock-context";
 import { Redirect } from "wouter";
@@ -22,6 +23,7 @@ export default function EggProductionPage() {
   const { user } = useAuth();
   const { activeFlock } = useFlock();
   const isUser = user?.role === "user";
+  const [logOpen, setLogOpen] = useState(false);
 
   if (isUser) return <Redirect to="/" />;
   if (activeFlock?.birdType === "broiler") return <Redirect to="/" />;
@@ -221,11 +223,18 @@ export default function EggProductionPage() {
 
       {/* Data table */}
       <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-border bg-muted/20">
-          <h2 className="font-display font-bold text-base">Weekly Log</h2>
-          <p className="text-xs text-muted-foreground mt-0.5">Enter actual egg counts as you collect them each week. Pre-laying weeks show actual lay rate when eggs are recorded.</p>
-        </div>
-        {isLoading ? (
+        <button
+          type="button"
+          onClick={() => setLogOpen(o => !o)}
+          className="w-full px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between gap-4 hover:bg-muted/30 transition-colors"
+        >
+          <div className="text-left">
+            <h2 className="font-display font-bold text-base">Weekly Log</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">Enter actual egg counts as you collect them each week. Pre-laying weeks show actual lay rate when eggs are recorded.</p>
+          </div>
+          <ChevronDown className={`w-4 h-4 text-muted-foreground flex-shrink-0 transition-transform ${logOpen ? "" : "-rotate-90"}`} />
+        </button>
+        {logOpen && (isLoading ? (
           <div className="p-8 text-center text-muted-foreground">Loading production data...</div>
         ) : (
           <div className="overflow-x-auto">
@@ -330,7 +339,7 @@ export default function EggProductionPage() {
               </tbody>
             </table>
           </div>
-        )}
+        ))}
       </div>
     </Layout>
   );

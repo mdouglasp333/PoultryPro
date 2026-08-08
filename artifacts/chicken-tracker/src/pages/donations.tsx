@@ -28,7 +28,7 @@ export default function DonationsPage() {
   const [donSaving, setDonSaving] = useState(false);
   const [donSaved, setDonSaved] = useState(false);
   const [donError, setDonError] = useState("");
-  const [donHistoryOpen, setDonHistoryOpen] = useState(true);
+  const [donHistoryOpen, setDonHistoryOpen] = useState(false);
 
   // ── Edit state ────────────────────────────────────────────────────────────────
   const [editingDonId, setEditingDonId] = useState<number | null>(null);
