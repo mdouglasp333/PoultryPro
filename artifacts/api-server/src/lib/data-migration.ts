@@ -1020,3 +1020,37 @@ export async function markConfirmedNcdIbDosesDone(): Promise<void> {
     console.log("[ncd-ib-catchup] No pending confirmed doses to mark — skipping.");
   }
 }
+
+/**
+ * Creates the loans and loan_repayments tables if they don't exist.
+ * Safe to run on every startup — all statements use IF NOT EXISTS.
+ */
+export async function ensureLoansTable(): Promise<void> {
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS loans (
+      id               SERIAL PRIMARY KEY,
+      farm_id          INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      lender_name      TEXT NOT NULL,
+      principal_ugx    REAL NOT NULL,
+      interest_rate_pct REAL NOT NULL DEFAULT 0,
+      disbursed_date   DATE NOT NULL,
+      due_date         DATE,
+      notes            TEXT,
+      status           TEXT NOT NULL DEFAULT 'active',
+      created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS loan_repayments (
+      id            SERIAL PRIMARY KEY,
+      loan_id       INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
+      farm_id       INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      date          DATE NOT NULL,
+      principal_ugx REAL NOT NULL DEFAULT 0,
+      interest_ugx  REAL NOT NULL DEFAULT 0,
+      notes         TEXT,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  console.log("[loans] Tables ready.");
+}

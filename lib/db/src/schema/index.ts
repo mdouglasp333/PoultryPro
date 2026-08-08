@@ -15,3 +15,4 @@ export * from "./customers";
 export * from "./customer-credits";
 export * from "./transactions";
 export * from "./balances";
+export * from "./loans";

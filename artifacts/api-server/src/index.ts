@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, resetDonationFundToZero, backfillRevenueToCashAtHand, ensureCreditAppliedColumn, fixSale58CreditApplied, fixSale59CreditApplied, fixSale75CreditApplied, fixSale76CreditApplied, reconcileCashAtHandBalance, deduplicateCashAtHandTransactions, deleteOrphanedRefundCredits } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, resetDonationFundToZero, backfillRevenueToCashAtHand, ensureCreditAppliedColumn, fixSale58CreditApplied, fixSale59CreditApplied, fixSale75CreditApplied, fixSale76CreditApplied, reconcileCashAtHandBalance, deduplicateCashAtHandTransactions, deleteOrphanedRefundCredits, ensureLoansTable } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -85,6 +85,10 @@ if (Number.isNaN(port) || port <= 0) {
 
     ensureCustomersTable().catch((e) =>
       logger.warn({ err: e }, "Customers table creation failed (non-fatal)")
+    );
+
+    ensureLoansTable().catch((e) =>
+      logger.warn({ err: e }, "Loans table creation failed (non-fatal)")
     );
 
     clearDeletedReceiptCredits().catch((e) =>
