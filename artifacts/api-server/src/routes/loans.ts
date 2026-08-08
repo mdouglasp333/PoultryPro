@@ -77,6 +77,79 @@ router.post("/loans", async (req, res): Promise<void> => {
   }
 });
 
+// ── PUT /loans/:id ───────────────────────────────────────────────────────────
+router.put("/loans/:id", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const { lenderName, principalUgx, interestRatePct, disbursedDate, dueDate, notes, status } = req.body ?? {};
+
+  if (
+    typeof lenderName !== "string" || lenderName.trim().length === 0 ||
+    typeof principalUgx !== "number" || principalUgx <= 0 ||
+    typeof disbursedDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(disbursedDate)
+  ) {
+    res.status(400).json({ error: "lenderName, principalUgx (>0), and disbursedDate are required." });
+    return;
+  }
+
+  const rate = typeof interestRatePct === "number" && interestRatePct >= 0 ? interestRatePct : 0;
+  const due = typeof dueDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dueDate) ? dueDate : null;
+  const newPrincipal = Math.round(principalUgx);
+  const newStatus = typeof status === "string" && ["active", "repaid", "written_off"].includes(status) ? status : undefined;
+
+  try {
+    await db.transaction(async (tx) => {
+      // Fetch current loan to compute principal delta
+      const cur = await tx.execute<{ principal_ugx: number }>(sql`
+        SELECT principal_ugx FROM loans WHERE id = ${id} AND farm_id = ${FARM_ID}
+      `);
+      const current = ((cur as any).rows ?? [])[0];
+      if (!current) throw Object.assign(new Error("Not found"), { status: 404 });
+
+      const delta = newPrincipal - Number(current.principal_ugx);
+
+      // Update the loan row
+      await tx.execute(sql`
+        UPDATE loans SET
+          lender_name       = ${lenderName.trim()},
+          principal_ugx     = ${newPrincipal},
+          interest_rate_pct = ${rate},
+          disbursed_date    = ${disbursedDate},
+          due_date          = ${due},
+          notes             = ${notes ?? null}
+          ${newStatus ? sql`, status = ${newStatus}` : sql``}
+        WHERE id = ${id} AND farm_id = ${FARM_ID}
+      `);
+
+      // Adjust the linked income transaction and balance if principal changed
+      if (delta !== 0) {
+        const txRow = await tx.execute<{ id: number; amount_ugx: number }>(sql`
+          SELECT id, amount_ugx FROM transactions
+          WHERE reference_type = 'loan' AND reference_id = ${id} AND farm_id = ${FARM_ID}
+          LIMIT 1
+        `);
+        const t = ((txRow as any).rows ?? [])[0];
+        if (t) {
+          await tx.execute(sql`
+            UPDATE transactions SET amount_ugx = ${Number(t.amount_ugx) + delta} WHERE id = ${t.id}
+          `);
+          await tx.execute(sql`
+            UPDATE balances SET balance_ugx = balance_ugx + ${delta}, updated_at = NOW()
+            WHERE farm_id = ${FARM_ID} AND fund_source = 'cash_at_hand'
+          `);
+        }
+      }
+    });
+
+    res.json({ ok: true });
+  } catch (e: any) {
+    if (e?.status === 404) { res.status(404).json({ error: "Loan not found." }); return; }
+    console.error("[loans] PUT failed:", e);
+    res.status(500).json({ error: "Failed to update loan." });
+  }
+});
+
 // ── DELETE /loans/:id ─────────────────────────────────────────────────────────
 router.delete("/loans/:id", async (req, res): Promise<void> => {
   const id = Number(req.params.id);

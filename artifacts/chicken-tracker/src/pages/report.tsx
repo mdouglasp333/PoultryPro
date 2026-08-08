@@ -1377,6 +1377,15 @@ function FinancialTab({
     queryFn: () => customFetch<{ cashAtHand: number; donationFund: number; combined: number }>("/api/balances"),
     staleTime: 30_000,
   });
+  const { data: loansData = [] } = useQuery<any[]>({
+    queryKey: ["/api/loans"],
+    queryFn: () => customFetch("/api/loans"),
+    staleTime: 30_000,
+  });
+  const activeLoans = loansData.filter((l: any) => l.status === "active");
+  const activeLoanBalance = activeLoans.reduce(
+    (sum: number, l: any) => sum + Math.max(0, l.principal_ugx - l.total_repaid_principal), 0
+  );
   const fmtUgx = (v: number) => new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
 
   const eggInvoiceTotal = eggSales.reduce((acc, r) => acc + (r.totalUgx ?? 0), 0);
@@ -1436,6 +1445,15 @@ function FinancialTab({
             {fmtUgx(fundBalances?.combined ?? 0)}
           </p>
           <p className="text-[10px] text-muted-foreground mt-0.5">Total across all funds</p>
+        </div>
+        <div className="bg-card border border-amber-200 rounded-xl px-4 py-3 shadow-sm">
+          <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">Active Loan Balance</p>
+          <p className={`font-display font-bold text-base ${activeLoanBalance > 0 ? "text-amber-700" : "text-green-600"}`}>
+            {activeLoanBalance > 0 ? fmtUgx(activeLoanBalance) : "None"}
+          </p>
+          <p className="text-[10px] text-muted-foreground mt-0.5">
+            {activeLoans.length > 0 ? `${activeLoans.length} active loan${activeLoans.length !== 1 ? "s" : ""}` : "No outstanding loans"}
+          </p>
         </div>
         {kpis.slice(2).map((k) => (
           <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-3 shadow-sm">

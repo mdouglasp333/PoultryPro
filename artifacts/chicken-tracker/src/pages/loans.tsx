@@ -5,7 +5,7 @@ import { customFetch } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
 import {
   Landmark, Plus, ChevronDown, ChevronUp, Trash2,
-  TrendingDown, AlertCircle, CheckCircle2, X,
+  TrendingDown, AlertCircle, CheckCircle2, X, Pencil,
 } from "lucide-react";
 import { format, parseISO, isAfter } from "date-fns";
 
@@ -157,6 +157,150 @@ function LoanForm({ onClose }: { onClose: () => void }) {
   );
 }
 
+// ── EditLoanForm ──────────────────────────────────────────────────────────────
+function EditLoanForm({ loan, onClose }: { loan: Loan; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState({
+    lenderName: loan.lender_name,
+    principalUgx: String(loan.principal_ugx),
+    interestRatePct: String(loan.interest_rate_pct),
+    disbursedDate: loan.disbursed_date,
+    dueDate: loan.due_date ?? "",
+    notes: loan.notes ?? "",
+    status: loan.status,
+  });
+  const [error, setError] = useState("");
+
+  const mutation = useMutation({
+    mutationFn: (body: object) =>
+      customFetch(`/api/loans/${loan.id}`, { method: "PUT", body: JSON.stringify(body) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["/api/loans"] });
+      qc.invalidateQueries({ queryKey: ["/api/balances"] });
+      qc.invalidateQueries({ queryKey: ["/api/transactions"] });
+      qc.invalidateQueries({ queryKey: ["/api/summary"] });
+      onClose();
+    },
+    onError: (e: any) => setError(e?.message ?? "Failed to update loan."),
+  });
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    const principal = parseFloat(form.principalUgx);
+    if (!form.lenderName.trim()) { setError("Lender name is required."); return; }
+    if (isNaN(principal) || principal <= 0) { setError("Principal amount must be positive."); return; }
+    mutation.mutate({
+      lenderName: form.lenderName.trim(),
+      principalUgx: principal,
+      interestRatePct: parseFloat(form.interestRatePct) || 0,
+      disbursedDate: form.disbursedDate,
+      dueDate: form.dueDate || undefined,
+      notes: form.notes || undefined,
+      status: form.status,
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-md p-6">
+        <div className="flex items-center justify-between mb-5">
+          <h2 className="text-lg font-semibold text-foreground">Edit Loan</h2>
+          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X size={20} /></button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Lender Name</label>
+            <input
+              className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
+              value={form.lenderName}
+              onChange={e => setForm(f => ({ ...f, lenderName: e.target.value }))}
+              required
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-muted-foreground mb-1">Principal (UGX)</label>
+              <input
+                type="number" min="1" step="1"
+                className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
+                value={form.principalUgx}
+                onChange={e => setForm(f => ({ ...f, principalUgx: e.target.value }))}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-muted-foreground mb-1">Interest Rate (%)</label>
+              <input
+                type="number" min="0" step="0.1"
+                className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
+                value={form.interestRatePct}
+                onChange={e => setForm(f => ({ ...f, interestRatePct: e.target.value }))}
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-muted-foreground mb-1">Date Received</label>
+              <input
+                type="date"
+                className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
+                value={form.disbursedDate}
+                onChange={e => setForm(f => ({ ...f, disbursedDate: e.target.value }))}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-muted-foreground mb-1">Due Date <span className="text-xs">(optional)</span></label>
+              <input
+                type="date"
+                className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
+                value={form.dueDate}
+                onChange={e => setForm(f => ({ ...f, dueDate: e.target.value }))}
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Status</label>
+            <select
+              className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
+              value={form.status}
+              onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
+            >
+              <option value="active">Active</option>
+              <option value="repaid">Repaid</option>
+              <option value="written_off">Written off</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-muted-foreground mb-1">Notes <span className="text-xs">(optional)</span></label>
+            <input
+              className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
+              placeholder="Purpose or terms"
+              value={form.notes}
+              onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
+            />
+          </div>
+
+          {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+
+          <div className="flex gap-3 pt-1">
+            <button type="button" onClick={onClose}
+              className="flex-1 border rounded-xl py-2 text-sm font-medium text-muted-foreground hover:bg-muted/50 transition">
+              Cancel
+            </button>
+            <button type="submit" disabled={mutation.isPending}
+              className="flex-1 bg-primary text-primary-foreground rounded-xl py-2 text-sm font-semibold hover:bg-primary/90 transition disabled:opacity-50">
+              {mutation.isPending ? "Saving…" : "Save Changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ── RepaymentForm ─────────────────────────────────────────────────────────────
 function RepaymentForm({ loan, onClose }: { loan: Loan; onClose: () => void }) {
   const qc = useQueryClient();
@@ -294,6 +438,7 @@ function LoanCard({ loan }: { loan: Loan }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [showRepayForm, setShowRepayForm] = useState(false);
+  const [showEditForm, setShowEditForm] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   const outstanding = Math.max(0, loan.principal_ugx - loan.total_repaid_principal);
@@ -343,6 +488,7 @@ function LoanCard({ loan }: { loan: Loan }) {
   return (
     <>
       {showRepayForm && <RepaymentForm loan={loan} onClose={() => setShowRepayForm(false)} />}
+      {showEditForm && <EditLoanForm loan={loan} onClose={() => setShowEditForm(false)} />}
 
       <div className="bg-white dark:bg-zinc-900 rounded-2xl border border-border shadow-sm overflow-hidden">
         {/* Header — always visible, click to expand/collapse */}
@@ -425,6 +571,12 @@ function LoanCard({ loan }: { loan: Loan }) {
             >
               {expanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               {expanded ? "Hide" : "View"} History
+            </button>
+            <button
+              onClick={() => setShowEditForm(true)}
+              className="flex items-center gap-1 px-3 py-1.5 text-xs text-muted-foreground border rounded-xl hover:bg-muted/50 transition"
+            >
+              <Pencil size={13} /> Edit
             </button>
             <div className="ml-auto">
               {confirmDelete ? (
