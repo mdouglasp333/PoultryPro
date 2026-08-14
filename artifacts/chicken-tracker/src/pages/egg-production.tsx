@@ -65,6 +65,22 @@ export default function EggProductionPage() {
       actual: (row.actualEggs && row.actualEggs > 0) ? Math.round(row.actualEggs) : null,
     }));
 
+  // Daily performance — derived from current week's logged data + summary projection
+  const projectedPerDay = summary?.projectedEggsPerDay ?? 0;
+  const currentLiveBirds = summary?.currentLiveBirds ?? (activeFlock?.numberOfBirds ?? 0);
+  const currentWeekRow = (production ?? []).find(r => r.week === currentWeek);
+  const currentWeekActual = currentWeekRow?.actualEggs ?? 0;
+  // Days elapsed in the current week (1–7); use 7 if full week data logged
+  const dayOfWeek = Math.round(((summary?.flockAgeWeeks ?? 0) * 7) % 7) || 7;
+  const dailyAvgActual = currentWeekActual > 0 ? currentWeekActual / 7 : null;
+  const targetLayRate = currentLiveBirds > 0 ? (projectedPerDay / currentLiveBirds) * 100 : null;
+  const actualLayRate = dailyAvgActual != null && effectiveBirds > 0
+    ? (dailyAvgActual / effectiveBirds) * 100
+    : null;
+  const dailyPerf = dailyAvgActual != null && projectedPerDay > 0
+    ? (dailyAvgActual / projectedPerDay) * 100
+    : null;
+
   // Summary stats — include all actual eggs regardless of week
   const allWithActual = (production ?? []).filter(r => (r.actualEggs ?? 0) > 0);
   const totalActual = allWithActual.reduce((s, r) => s + (r.actualEggs || 0), 0);
@@ -130,6 +146,110 @@ export default function EggProductionPage() {
           <p className="text-xs text-muted-foreground mt-0.5">Actual vs projected</p>
         </div>
       </div>
+
+      {/* Daily Performance */}
+      {projectedPerDay > 0 && (
+        <div className="bg-card rounded-2xl border border-border shadow-sm p-5 mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="font-display font-bold text-base">Daily Performance</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Week {currentWeek} — based on {currentWeekActual > 0 ? "this week's logged total" : "projection only; log eggs to see actuals"}
+              </p>
+            </div>
+            {dailyPerf != null && (
+              <span className={`text-sm font-bold px-3 py-1 rounded-full ${
+                dailyPerf >= 100 ? "bg-green-100 text-green-700" :
+                dailyPerf >= 85  ? "bg-amber-100 text-amber-700" :
+                                   "bg-red-100 text-red-600"
+              }`}>
+                {dailyPerf >= 100 ? "▲" : "▼"} {dailyPerf.toFixed(1)}% of target
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {/* Projected today */}
+            <div className="bg-primary/5 border border-primary/20 rounded-xl px-4 py-3">
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">Projected / Day</p>
+              <p className="text-xl font-display font-bold text-primary">
+                {Math.round(projectedPerDay).toLocaleString()}
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">eggs</p>
+            </div>
+
+            {/* Daily avg this week */}
+            <div className={`border rounded-xl px-4 py-3 ${
+              dailyAvgActual == null
+                ? "bg-muted/20 border-border"
+                : dailyAvgActual >= projectedPerDay
+                  ? "bg-green-50 border-green-200"
+                  : "bg-red-50 border-red-200"
+            }`}>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">Actual Avg / Day</p>
+              <p className={`text-xl font-display font-bold ${
+                dailyAvgActual == null ? "text-muted-foreground" :
+                dailyAvgActual >= projectedPerDay ? "text-green-700" : "text-red-600"
+              }`}>
+                {dailyAvgActual != null ? Math.round(dailyAvgActual).toLocaleString() : "—"}
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {dailyAvgActual != null ? "eggs (week ÷ 7)" : "log week's eggs above"}
+              </p>
+            </div>
+
+            {/* Target lay rate */}
+            <div className="bg-muted/20 border border-border rounded-xl px-4 py-3">
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">Target Lay Rate</p>
+              <p className="text-xl font-display font-bold text-foreground">
+                {targetLayRate != null ? `${targetLayRate.toFixed(1)}%` : "—"}
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">{currentLiveBirds.toLocaleString()} live birds</p>
+            </div>
+
+            {/* Actual lay rate */}
+            <div className={`border rounded-xl px-4 py-3 ${
+              actualLayRate == null
+                ? "bg-muted/20 border-border"
+                : actualLayRate >= (targetLayRate ?? 0)
+                  ? "bg-green-50 border-green-200"
+                  : "bg-amber-50 border-amber-200"
+            }`}>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">Actual Lay Rate</p>
+              <p className={`text-xl font-display font-bold ${
+                actualLayRate == null ? "text-muted-foreground" :
+                actualLayRate >= (targetLayRate ?? 0) ? "text-green-700" : "text-amber-700"
+              }`}>
+                {actualLayRate != null ? `${actualLayRate.toFixed(1)}%` : "—"}
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {actualLayRate != null
+                  ? actualLayRate >= (targetLayRate ?? 0) ? "On or above target" : "Below target"
+                  : "log week's eggs above"}
+              </p>
+            </div>
+          </div>
+
+          {/* Progress bar */}
+          {dailyPerf != null && (
+            <div className="mt-4">
+              <div className="flex justify-between text-[10px] text-muted-foreground mb-1">
+                <span>0</span>
+                <span>Target ({Math.round(projectedPerDay).toLocaleString()} eggs/day)</span>
+              </div>
+              <div className="h-2 bg-muted rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    dailyPerf >= 100 ? "bg-green-500" :
+                    dailyPerf >= 85  ? "bg-amber-400" : "bg-red-500"
+                  }`}
+                  style={{ width: `${Math.min(dailyPerf, 100)}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Chart */}
       <div className="bg-card rounded-2xl border border-border shadow-sm p-6 mb-8">
