@@ -79,9 +79,10 @@ export default function EggProductionPage() {
   const projectedPerDay  = summary?.projectedEggsPerDay ?? 0;
   const currentLiveBirds = summary?.currentLiveBirds ?? (activeFlock?.numberOfBirds ?? 0);
   const todayActual      = refRecord?.eggsCollected ?? null;
+  const todayOnlyActual  = todayRecord?.eggsCollected ?? null;
   const targetLayRate    = currentLiveBirds > 0 ? (projectedPerDay / currentLiveBirds) * 100 : null;
-  const actualLayRate    = todayActual != null && effectiveBirds > 0
-    ? (todayActual / effectiveBirds) * 100 : null;
+  const actualLayRate    = todayOnlyActual != null && effectiveBirds > 0
+    ? (todayOnlyActual / effectiveBirds) * 100 : null;
   const dailyPerf        = todayActual != null && projectedPerDay > 0
     ? (todayActual / projectedPerDay) * 100 : null;
 
