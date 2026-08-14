@@ -101,10 +101,15 @@ export default function EggProductionPage() {
     ? (production ?? []).find(r => r.week === viewWeekIndex) ?? null
     : null;
 
-  // projectedEggs in the row is for a full 7-day week; divide by 7 for per-day.
-  const projectedPerDay  = viewWeekRow
-    ? (viewWeekRow.projectedEggs / 7)
-    : (summary?.projectedEggsPerDay ?? 0);
+  // For the current (partial) week the API stores projectedEggs as
+  // productionPct × birds × daysElapsed, so dividing by 7 undershoots.
+  // Use summary.projectedEggsPerDay (= productionPct × currentLiveBirds) for that week.
+  // For completed past weeks projectedEggs = productionPct × birds × 7, so ÷7 is correct.
+  const projectedPerDay = (() => {
+    if (!viewWeekRow) return summary?.projectedEggsPerDay ?? 0;
+    if (viewWeekIndex === currentWeek) return summary?.projectedEggsPerDay ?? 0;
+    return viewWeekRow.projectedEggs / 7;
+  })();
   // productionPct is already the lay rate fraction for that week.
   const targetLayRate    = viewWeekRow
     ? viewWeekRow.productionPct * 100
@@ -291,6 +296,15 @@ export default function EggProductionPage() {
           {/* Day navigation — bottom right */}
           {sortedDailyRecords.length > 1 && (
             <div className="flex justify-end items-center gap-1 mt-3">
+              {clampedIndex !== 0 && (
+                <button
+                  onClick={() => setSelectedDayIndex(0)}
+                  className="px-2.5 py-1 text-[10px] font-medium rounded-lg border border-border hover:bg-muted transition-colors text-muted-foreground"
+                  title="Jump to today"
+                >
+                  Today
+                </button>
+              )}
               <button
                 onClick={() => setSelectedDayIndex(i => Math.max(0, i - 1))}
                 disabled={clampedIndex === 0}
