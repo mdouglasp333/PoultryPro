@@ -86,13 +86,34 @@ export default function EggProductionPage() {
   };
   const viewLabel = viewRecord ? formatViewLabel(viewRecord.date) : null;
 
-  const projectedPerDay  = summary?.projectedEggsPerDay ?? 0;
   const currentLiveBirds = summary?.currentLiveBirds ?? (activeFlock?.numberOfBirds ?? 0);
-  const viewActual       = viewRecord?.eggsCollected ?? null;
-  const targetLayRate    = currentLiveBirds > 0 ? (projectedPerDay / currentLiveBirds) * 100 : null;
-  const actualLayRate    = viewActual != null && currentLiveBirds > 0
+
+  // Derive the production week for the viewed date so projected/day and target lay rate
+  // reflect the flock's actual curve on that specific day.
+  const flockStartDate = summary?.flockStartDate ?? null;
+  const viewWeekIndex = (() => {
+    if (!viewRecord || !flockStartDate) return null;
+    const start = new Date(flockStartDate + "T00:00:00+03:00").getTime();
+    const view  = new Date(viewRecord.date + "T00:00:00+03:00").getTime();
+    return Math.max(0, Math.floor((view - start) / (7 * 86400000)));
+  })();
+  const viewWeekRow = viewWeekIndex != null
+    ? (production ?? []).find(r => r.week === viewWeekIndex) ?? null
+    : null;
+
+  // projectedEggs in the row is for a full 7-day week; divide by 7 for per-day.
+  const projectedPerDay  = viewWeekRow
+    ? (viewWeekRow.projectedEggs / 7)
+    : (summary?.projectedEggsPerDay ?? 0);
+  // productionPct is already the lay rate fraction for that week.
+  const targetLayRate    = viewWeekRow
+    ? viewWeekRow.productionPct * 100
+    : (currentLiveBirds > 0 ? (projectedPerDay / currentLiveBirds) * 100 : null);
+
+  const viewActual    = viewRecord?.eggsCollected ?? null;
+  const actualLayRate = viewActual != null && currentLiveBirds > 0
     ? (viewActual / currentLiveBirds) * 100 : null;
-  const dailyPerf        = viewActual != null && projectedPerDay > 0
+  const dailyPerf     = viewActual != null && projectedPerDay > 0
     ? (viewActual / projectedPerDay) * 100 : null;
 
   // Summary stats — include all actual eggs regardless of week
@@ -169,45 +190,19 @@ export default function EggProductionPage() {
               <h2 className="font-display font-bold text-base">Daily Performance</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {viewLabel
-                  ? `${viewLabel} — Week ${currentWeek}`
+                  ? `${viewLabel} — Week ${viewWeekIndex ?? currentWeek}`
                   : `Week ${currentWeek} — no daily records logged yet`}
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              {dailyPerf != null && (
-                <span className={`text-sm font-bold px-3 py-1 rounded-full ${
-                  dailyPerf >= 100 ? "bg-green-100 text-green-700" :
-                  dailyPerf >= 85  ? "bg-amber-100 text-amber-700" :
-                                     "bg-red-100 text-red-600"
-                }`}>
-                  {dailyPerf >= 100 ? "▲" : "▼"} {dailyPerf.toFixed(1)}% of target
-                </span>
-              )}
-              {/* Day navigation */}
-              {sortedDailyRecords.length > 1 && (
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => setSelectedDayIndex(i => Math.max(0, i - 1))}
-                    disabled={clampedIndex === 0}
-                    className="p-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                    title="Newer day"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <span className="text-[10px] text-muted-foreground tabular-nums w-14 text-center">
-                    {clampedIndex + 1} / {sortedDailyRecords.length}
-                  </span>
-                  <button
-                    onClick={() => setSelectedDayIndex(i => Math.min(sortedDailyRecords.length - 1, i + 1))}
-                    disabled={clampedIndex === sortedDailyRecords.length - 1}
-                    className="p-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                    title="Older day"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-            </div>
+            {dailyPerf != null && (
+              <span className={`text-sm font-bold px-3 py-1 rounded-full ${
+                dailyPerf >= 100 ? "bg-green-100 text-green-700" :
+                dailyPerf >= 85  ? "bg-amber-100 text-amber-700" :
+                                   "bg-red-100 text-red-600"
+              }`}>
+                {dailyPerf >= 100 ? "▲" : "▼"} {dailyPerf.toFixed(1)}% of target
+              </span>
+            )}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -290,6 +285,31 @@ export default function EggProductionPage() {
                   style={{ width: `${Math.min(dailyPerf, 100)}%` }}
                 />
               </div>
+            </div>
+          )}
+
+          {/* Day navigation — bottom right */}
+          {sortedDailyRecords.length > 1 && (
+            <div className="flex justify-end items-center gap-1 mt-3">
+              <button
+                onClick={() => setSelectedDayIndex(i => Math.max(0, i - 1))}
+                disabled={clampedIndex === 0}
+                className="p-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                title="Newer day"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="text-[10px] text-muted-foreground tabular-nums w-14 text-center">
+                {clampedIndex + 1} / {sortedDailyRecords.length}
+              </span>
+              <button
+                onClick={() => setSelectedDayIndex(i => Math.min(sortedDailyRecords.length - 1, i + 1))}
+                disabled={clampedIndex === sortedDailyRecords.length - 1}
+                className="p-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                title="Older day"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
           )}
         </div>
