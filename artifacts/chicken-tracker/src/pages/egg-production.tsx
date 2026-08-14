@@ -7,7 +7,7 @@ import {
 import { Layout } from "@/components/layout";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Egg, TrendingUp, TrendingDown, ChevronDown } from "lucide-react";
+import { Egg, TrendingUp, TrendingDown, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useFlock } from "@/lib/flock-context";
 import { Redirect } from "wouter";
@@ -25,6 +25,7 @@ export default function EggProductionPage() {
   const { activeFlock } = useFlock();
   const isUser = user?.role === "user";
   const [logOpen, setLogOpen] = useState(false);
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
 
   if (isUser) return <Redirect to="/" />;
   if (activeFlock?.birdType === "broiler") return <Redirect to="/" />;
@@ -66,25 +67,33 @@ export default function EggProductionPage() {
       actual: (row.actualEggs && row.actualEggs > 0) ? Math.round(row.actualEggs) : null,
     }));
 
-  // Daily performance — today's actual from daily records
+  // Daily performance — navigable daily records
   const { data: dailyRecords = [] } = useGetDailyRecords();
   const todayEAT = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0];
-  const yesterdayEAT = new Date(Date.now() + 3 * 60 * 60 * 1000 - 86400000).toISOString().split("T")[0];
-  const todayRecord = (dailyRecords as any[]).find(r => r.date === todayEAT);
-  const yestRecord  = (dailyRecords as any[]).find(r => r.date === yesterdayEAT);
-  // Use today's record if it has eggs logged, otherwise fall back to yesterday
-  const refRecord = (todayRecord?.eggsCollected ?? 0) > 0 ? todayRecord : yestRecord;
-  const refLabel  = refRecord?.date === todayEAT ? "Today" : refRecord?.date === yesterdayEAT ? "Yesterday" : null;
+
+  // Sort all records newest-first; index 0 = most recent logged day
+  const sortedDailyRecords = [...(dailyRecords as any[])]
+    .filter(r => (r.eggsCollected ?? 0) > 0)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  const clampedIndex = Math.min(selectedDayIndex, Math.max(sortedDailyRecords.length - 1, 0));
+  const viewRecord   = sortedDailyRecords[clampedIndex] ?? null;
+
+  const formatViewLabel = (date: string) => {
+    if (date === todayEAT) return "Today";
+    const d = new Date(date + "T00:00:00+03:00");
+    return d.toLocaleDateString("en-UG", { weekday: "short", day: "numeric", month: "short" });
+  };
+  const viewLabel = viewRecord ? formatViewLabel(viewRecord.date) : null;
 
   const projectedPerDay  = summary?.projectedEggsPerDay ?? 0;
   const currentLiveBirds = summary?.currentLiveBirds ?? (activeFlock?.numberOfBirds ?? 0);
-  const todayActual      = refRecord?.eggsCollected ?? null;
-  const todayOnlyActual  = todayRecord?.eggsCollected ?? null;
+  const viewActual       = viewRecord?.eggsCollected ?? null;
   const targetLayRate    = currentLiveBirds > 0 ? (projectedPerDay / currentLiveBirds) * 100 : null;
-  const actualLayRate    = todayOnlyActual != null && currentLiveBirds > 0
-    ? (todayOnlyActual / currentLiveBirds) * 100 : null;
-  const dailyPerf        = todayActual != null && projectedPerDay > 0
-    ? (todayActual / projectedPerDay) * 100 : null;
+  const actualLayRate    = viewActual != null && currentLiveBirds > 0
+    ? (viewActual / currentLiveBirds) * 100 : null;
+  const dailyPerf        = viewActual != null && projectedPerDay > 0
+    ? (viewActual / projectedPerDay) * 100 : null;
 
   // Summary stats — include all actual eggs regardless of week
   const allWithActual = (production ?? []).filter(r => (r.actualEggs ?? 0) > 0);
@@ -159,20 +168,46 @@ export default function EggProductionPage() {
             <div>
               <h2 className="font-display font-bold text-base">Daily Performance</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {refLabel
-                  ? `${refLabel}'s actual — Week ${currentWeek}`
-                  : `Week ${currentWeek} — no daily record yet for today or yesterday`}
+                {viewLabel
+                  ? `${viewLabel} — Week ${currentWeek}`
+                  : `Week ${currentWeek} — no daily records logged yet`}
               </p>
             </div>
-            {dailyPerf != null && (
-              <span className={`text-sm font-bold px-3 py-1 rounded-full ${
-                dailyPerf >= 100 ? "bg-green-100 text-green-700" :
-                dailyPerf >= 85  ? "bg-amber-100 text-amber-700" :
-                                   "bg-red-100 text-red-600"
-              }`}>
-                {dailyPerf >= 100 ? "▲" : "▼"} {dailyPerf.toFixed(1)}% of target
-              </span>
-            )}
+            <div className="flex items-center gap-2">
+              {dailyPerf != null && (
+                <span className={`text-sm font-bold px-3 py-1 rounded-full ${
+                  dailyPerf >= 100 ? "bg-green-100 text-green-700" :
+                  dailyPerf >= 85  ? "bg-amber-100 text-amber-700" :
+                                     "bg-red-100 text-red-600"
+                }`}>
+                  {dailyPerf >= 100 ? "▲" : "▼"} {dailyPerf.toFixed(1)}% of target
+                </span>
+              )}
+              {/* Day navigation */}
+              {sortedDailyRecords.length > 1 && (
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => setSelectedDayIndex(i => Math.max(0, i - 1))}
+                    disabled={clampedIndex === 0}
+                    className="p-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    title="Newer day"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <span className="text-[10px] text-muted-foreground tabular-nums w-14 text-center">
+                    {clampedIndex + 1} / {sortedDailyRecords.length}
+                  </span>
+                  <button
+                    onClick={() => setSelectedDayIndex(i => Math.min(sortedDailyRecords.length - 1, i + 1))}
+                    disabled={clampedIndex === sortedDailyRecords.length - 1}
+                    className="p-1.5 rounded-lg border border-border hover:bg-muted disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    title="Older day"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -185,25 +220,25 @@ export default function EggProductionPage() {
               <p className="text-[10px] text-muted-foreground mt-0.5">eggs expected</p>
             </div>
 
-            {/* Today's actual eggs */}
+            {/* Actual eggs for viewed day */}
             <div className={`border rounded-xl px-4 py-3 ${
-              todayActual == null
+              viewActual == null
                 ? "bg-muted/20 border-border"
-                : todayActual >= projectedPerDay
+                : viewActual >= projectedPerDay
                   ? "bg-green-50 border-green-200"
                   : "bg-red-50 border-red-200"
             }`}>
               <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">
-                {refLabel ?? "Actual"} Eggs
+                {viewLabel ?? "Actual"} Eggs
               </p>
               <p className={`text-xl font-display font-bold ${
-                todayActual == null ? "text-muted-foreground" :
-                todayActual >= projectedPerDay ? "text-green-700" : "text-red-600"
+                viewActual == null ? "text-muted-foreground" :
+                viewActual >= projectedPerDay ? "text-green-700" : "text-red-600"
               }`}>
-                {todayActual != null ? Math.round(todayActual).toLocaleString() : "—"}
+                {viewActual != null ? Math.round(viewActual).toLocaleString() : "—"}
               </p>
               <p className="text-[10px] text-muted-foreground mt-0.5">
-                {todayActual != null ? "eggs collected" : "no daily record logged"}
+                {viewActual != null ? "eggs collected" : "no record logged"}
               </p>
             </div>
 
@@ -234,7 +269,7 @@ export default function EggProductionPage() {
               <p className="text-[10px] text-muted-foreground mt-0.5">
                 {actualLayRate != null
                   ? actualLayRate >= (targetLayRate ?? 0) ? "On or above target" : "Below target"
-                  : "no daily record logged"}
+                  : "no record logged"}
               </p>
             </div>
           </div>
