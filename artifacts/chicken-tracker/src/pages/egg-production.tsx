@@ -2,6 +2,7 @@ import {
   useGetEggProduction, 
   useUpdateEggProductionWeek,
   useGetSummary,
+  useGetDailyRecords,
 } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useQueryClient } from "@tanstack/react-query";
@@ -65,21 +66,24 @@ export default function EggProductionPage() {
       actual: (row.actualEggs && row.actualEggs > 0) ? Math.round(row.actualEggs) : null,
     }));
 
-  // Daily performance — derived from current week's logged data + summary projection
-  const projectedPerDay = summary?.projectedEggsPerDay ?? 0;
+  // Daily performance — today's actual from daily records
+  const { data: dailyRecords = [] } = useGetDailyRecords();
+  const todayEAT = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0];
+  const yesterdayEAT = new Date(Date.now() + 3 * 60 * 60 * 1000 - 86400000).toISOString().split("T")[0];
+  const todayRecord = (dailyRecords as any[]).find(r => r.date === todayEAT);
+  const yestRecord  = (dailyRecords as any[]).find(r => r.date === yesterdayEAT);
+  // Use today's record if it has eggs logged, otherwise fall back to yesterday
+  const refRecord = (todayRecord?.eggsCollected ?? 0) > 0 ? todayRecord : yestRecord;
+  const refLabel  = refRecord?.date === todayEAT ? "Today" : refRecord?.date === yesterdayEAT ? "Yesterday" : null;
+
+  const projectedPerDay  = summary?.projectedEggsPerDay ?? 0;
   const currentLiveBirds = summary?.currentLiveBirds ?? (activeFlock?.numberOfBirds ?? 0);
-  const currentWeekRow = (production ?? []).find(r => r.week === currentWeek);
-  const currentWeekActual = currentWeekRow?.actualEggs ?? 0;
-  // Days elapsed in the current week (1–7); use 7 if full week data logged
-  const dayOfWeek = Math.round(((summary?.flockAgeWeeks ?? 0) * 7) % 7) || 7;
-  const dailyAvgActual = currentWeekActual > 0 ? currentWeekActual / 7 : null;
-  const targetLayRate = currentLiveBirds > 0 ? (projectedPerDay / currentLiveBirds) * 100 : null;
-  const actualLayRate = dailyAvgActual != null && effectiveBirds > 0
-    ? (dailyAvgActual / effectiveBirds) * 100
-    : null;
-  const dailyPerf = dailyAvgActual != null && projectedPerDay > 0
-    ? (dailyAvgActual / projectedPerDay) * 100
-    : null;
+  const todayActual      = refRecord?.eggsCollected ?? null;
+  const targetLayRate    = currentLiveBirds > 0 ? (projectedPerDay / currentLiveBirds) * 100 : null;
+  const actualLayRate    = todayActual != null && effectiveBirds > 0
+    ? (todayActual / effectiveBirds) * 100 : null;
+  const dailyPerf        = todayActual != null && projectedPerDay > 0
+    ? (todayActual / projectedPerDay) * 100 : null;
 
   // Summary stats — include all actual eggs regardless of week
   const allWithActual = (production ?? []).filter(r => (r.actualEggs ?? 0) > 0);
@@ -154,7 +158,9 @@ export default function EggProductionPage() {
             <div>
               <h2 className="font-display font-bold text-base">Daily Performance</h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Week {currentWeek} — based on {currentWeekActual > 0 ? "this week's logged total" : "projection only; log eggs to see actuals"}
+                {refLabel
+                  ? `${refLabel}'s actual — Week ${currentWeek}`
+                  : `Week ${currentWeek} — no daily record yet for today or yesterday`}
               </p>
             </div>
             {dailyPerf != null && (
@@ -175,26 +181,28 @@ export default function EggProductionPage() {
               <p className="text-xl font-display font-bold text-primary">
                 {Math.round(projectedPerDay).toLocaleString()}
               </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">eggs</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">eggs expected</p>
             </div>
 
-            {/* Daily avg this week */}
+            {/* Today's actual eggs */}
             <div className={`border rounded-xl px-4 py-3 ${
-              dailyAvgActual == null
+              todayActual == null
                 ? "bg-muted/20 border-border"
-                : dailyAvgActual >= projectedPerDay
+                : todayActual >= projectedPerDay
                   ? "bg-green-50 border-green-200"
                   : "bg-red-50 border-red-200"
             }`}>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">Actual Avg / Day</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">
+                {refLabel ?? "Actual"} Eggs
+              </p>
               <p className={`text-xl font-display font-bold ${
-                dailyAvgActual == null ? "text-muted-foreground" :
-                dailyAvgActual >= projectedPerDay ? "text-green-700" : "text-red-600"
+                todayActual == null ? "text-muted-foreground" :
+                todayActual >= projectedPerDay ? "text-green-700" : "text-red-600"
               }`}>
-                {dailyAvgActual != null ? Math.round(dailyAvgActual).toLocaleString() : "—"}
+                {todayActual != null ? Math.round(todayActual).toLocaleString() : "—"}
               </p>
               <p className="text-[10px] text-muted-foreground mt-0.5">
-                {dailyAvgActual != null ? "eggs (week ÷ 7)" : "log week's eggs above"}
+                {todayActual != null ? "eggs collected" : "no daily record logged"}
               </p>
             </div>
 
@@ -225,7 +233,7 @@ export default function EggProductionPage() {
               <p className="text-[10px] text-muted-foreground mt-0.5">
                 {actualLayRate != null
                   ? actualLayRate >= (targetLayRate ?? 0) ? "On or above target" : "Below target"
-                  : "log week's eggs above"}
+                  : "no daily record logged"}
               </p>
             </div>
           </div>
