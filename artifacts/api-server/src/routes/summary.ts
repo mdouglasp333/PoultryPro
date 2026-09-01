@@ -6,11 +6,6 @@ import { TtlCache } from "../lib/cache";
 
 const router: IRouter = Router();
 
-// Temporary reporting adjustment requested for the current production figures.
-// Revenue is intentionally shown as UGX 22,000 above cash collected until the
-// underlying revenue reconciliation is finalized.
-const REVENUE_CASH_COLLECTION_GAP_UGX = 22_000;
-
 /** Cache summary results per flockId (or "none") for 30 seconds. */
 export const summaryCache = new TtlCache<unknown>(30_000);
 
@@ -226,11 +221,7 @@ router.get("/summary", async (req, res): Promise<void> => {
     .where(and(eq(customerCreditsTable.flockId, flockId), lt(customerCreditsTable.amountUgx, 0)));
   const totalRefunds = Number(refundRow?.total ?? 0);
 
-  const totalCashCollected =
-    eggSalesRows.reduce((sum, sale) => sum + (sale.amountPaidUgx ?? 0), 0)
-    + birdSalesRows.reduce((sum, sale) => sum + (sale.amountPaidUgx ?? 0), 0)
-    - totalRefunds;
-  const totalRevenue = totalCashCollected + REVENUE_CASH_COLLECTION_GAP_UGX;
+  const totalRevenue = totalEggRevenue + totalEggSalesRevenue + totalBirdSalesRevenue + totalCullRevenue + totalPooRevenue;
   // Ingredient purchases are already captured in Other Expenses, so totalExpenses
   // uses only the recorded expenses to avoid double-counting feed ingredients
   const totalExpenses = totalOtherExpenses;

@@ -1084,6 +1084,114 @@ export async function fixSale76CreditApplied(): Promise<void> {
 }
 
 /**
+ * Settles the two confirmed customer advances that were incorrectly entered as
+ * fresh cash payments. The sale records remain intact; only their payment
+ * source is corrected to customer credit. Exact receipt/customer/amount guards
+ * prevent these production-specific corrections from touching unrelated rows.
+ *
+ * Idempotent: already-corrected sales and already-removed ledger rows are no-ops.
+ */
+export async function settleConfirmedUsedCustomerCredits(): Promise<void> {
+  const corrections = [
+    {
+      saleId: 59,
+      receiptNumber: "RCP-20260729-0041",
+      customerName: "Aunt Dduka",
+      amountUgx: 66_500,
+    },
+    {
+      saleId: 76,
+      receiptNumber: "RCP-20260806-0052",
+      customerName: "JaneDoe - JohnDoe",
+      amountUgx: 17_233,
+    },
+  ];
+
+  for (const correction of corrections) {
+    await db.transaction(async (tx) => {
+      const saleResult = await tx.execute<{
+        id: number;
+        flock_id: number;
+        farm_id: number;
+        credit_applied: boolean;
+        amount_paid_ugx: number;
+      }>(sql`
+        SELECT
+          s.id,
+          s.flock_id,
+          f.farm_id,
+          s.credit_applied,
+          s.amount_paid_ugx
+        FROM egg_sales s
+        JOIN flocks f ON f.id = s.flock_id
+        JOIN customers c ON c.id = s.customer_id
+        WHERE s.id = ${correction.saleId}
+          AND s.receipt_number = ${correction.receiptNumber}
+          AND c.name = ${correction.customerName}
+          AND s.total_ugx = ${correction.amountUgx}
+        LIMIT 1
+      `);
+      const sale = ((saleResult as any).rows ?? [])[0];
+
+      if (!sale) {
+        console.log(`[used-credit] Guarded sale ${correction.saleId} not found — skipping.`);
+        return;
+      }
+
+      const linkedTransactions = await tx.execute<{ id: number; amount_ugx: number }>(sql`
+        SELECT id, amount_ugx
+        FROM transactions
+        WHERE farm_id = ${Number(sale.farm_id)}
+          AND flock_id = ${Number(sale.flock_id)}
+          AND reference_type = 'egg_sale'
+          AND reference_id = ${correction.saleId}
+          AND type = 'Income'
+          AND source_or_destination = 'cash_at_hand'
+      `);
+      const transactionRows = (linkedTransactions as any).rows ?? [];
+      const cashToReverse = transactionRows.reduce(
+        (sum: number, row: any) => sum + Number(row.amount_ugx ?? 0),
+        0,
+      );
+
+      if (cashToReverse > 0) {
+        await tx.execute(sql`
+          UPDATE balances
+          SET balance_ugx = balance_ugx - ${cashToReverse},
+              updated_at = NOW()
+          WHERE farm_id = ${Number(sale.farm_id)}
+            AND flock_id = ${Number(sale.flock_id)}
+            AND fund_source = 'cash_at_hand'
+        `);
+        await tx.execute(sql`
+          DELETE FROM transactions
+          WHERE farm_id = ${Number(sale.farm_id)}
+            AND flock_id = ${Number(sale.flock_id)}
+            AND reference_type = 'egg_sale'
+            AND reference_id = ${correction.saleId}
+            AND type = 'Income'
+            AND source_or_destination = 'cash_at_hand'
+        `);
+      }
+
+      await tx.execute(sql`
+        UPDATE egg_sales
+        SET amount_paid_ugx = 0,
+            credit_applied = TRUE,
+            payment_status = 'paid'
+        WHERE id = ${correction.saleId}
+          AND flock_id = ${Number(sale.flock_id)}
+          AND receipt_number = ${correction.receiptNumber}
+      `);
+
+      console.log(
+        `[used-credit] Sale ${correction.saleId} now uses customer credit; reversed ${cashToReverse} UGX from linked cash entries.`,
+      );
+    });
+  }
+}
+
+/**
  * Marks the Week 20 / Week 24 / Week 29 Newcastle + IB doses for flock 1 as
  * done — these were confirmed as actually administered but had not been
  * checked off in the app, which caused the dashboard's "next due" reminder
