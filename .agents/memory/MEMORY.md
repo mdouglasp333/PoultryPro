@@ -1,3 +1,4 @@
 - [PoultryPro vaccination reminders](poultry-vaccination-reminders.md) — dashboard "next due" banners must be derived from the vaccinations table, never a separate hardcoded cycle.
 - [PoultryPro prod data changes](poultry-prod-data-changes.md) — dev DB writes don't carry to production; data fixes need a startup migration, not just a direct SQL update.
 - [PoultryPro flock isolation](poultry-flock-isolation.md) — operational and financial records are selected-flock data; legacy farm-level rows belong to the oldest flock.
+- [PoultryPro temporary revenue rule](poultry-revenue-rule.md) — active-flock Total Revenue is temporarily reported as Cash Collected plus UGX 22,000.
