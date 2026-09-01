@@ -1265,6 +1265,18 @@ function FinancialTab({
     queryFn: () => customFetch<any>("/api/farm-financial-summary"),
     enabled: viewMode !== "active",
   });
+  const { data: fundBalances } = useQuery({
+    queryKey: ["/api/balances", activeFlock?.id],
+    queryFn: () => customFetch<{ cashAtHand: number; donationFund: number; combined: number }>("/api/balances"),
+    enabled: viewMode === "active" && !!activeFlock?.id,
+    staleTime: 30_000,
+  });
+  const { data: loansData = [] } = useQuery<any[]>({
+    queryKey: ["/api/loans", activeFlock?.id],
+    queryFn: () => customFetch("/api/loans"),
+    enabled: viewMode === "active" && !!activeFlock?.id,
+    staleTime: 30_000,
+  });
 
   // ── Farm-wide overview ──────────────────────────────────────────────────
   if (viewMode === "farm") {
@@ -1274,11 +1286,12 @@ function FinancialTab({
     const { flocks: flockList, farmTotal } = farmData;
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {[
             { label: "Farm Total Revenue", value: formatUGX(farmTotal.totalRevenue), color: "text-green-600" },
             { label: "Farm Total Expenses", value: formatUGX(farmTotal.totalExpenses), color: "text-destructive" },
             { label: "Farm Net Profit / Loss", value: formatUGX(farmTotal.netProfit), color: farmTotal.netProfit >= 0 ? "text-green-600" : "text-destructive" },
+            { label: "Farm Total Cash at Hand", value: formatUGX(farmTotal.cashAtHand), color: farmTotal.cashAtHand >= 0 ? "text-green-600" : "text-destructive" },
           ].map(k => (
             <div key={k.label} className="bg-card border border-border rounded-xl px-4 py-4 shadow-sm">
               <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mb-1">{k.label}</p>
@@ -1374,16 +1387,6 @@ function FinancialTab({
 
   const s = summary;
 
-  const { data: fundBalances } = useQuery({
-    queryKey: ["/api/balances"],
-    queryFn: () => customFetch<{ cashAtHand: number; donationFund: number; combined: number }>("/api/balances"),
-    staleTime: 30_000,
-  });
-  const { data: loansData = [] } = useQuery<any[]>({
-    queryKey: ["/api/loans"],
-    queryFn: () => customFetch("/api/loans"),
-    staleTime: 30_000,
-  });
   const activeLoans = loansData.filter((l: any) => l.status === "active");
   const activeLoanBalance = activeLoans.reduce(
     (sum: number, l: any) => sum + Math.max(0, l.principal_ugx - l.total_repaid_principal), 0

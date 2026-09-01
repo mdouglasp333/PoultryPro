@@ -8,6 +8,7 @@ import {
   broilerSalesTable,
   eggSalesTable,
   birdSalesTable,
+  balancesTable,
 } from "@workspace/db";
 import { sql } from "drizzle-orm";
 
@@ -90,7 +91,20 @@ router.get("/farm-financial-summary", async (req, res): Promise<void> => {
     netProfit: results.reduce((s, r) => s + r.netProfit, 0),
   };
 
-  res.json({ flocks: results, farmTotal });
+  const [cashBalance] = await db
+    .select({
+      total: sql<number>`COALESCE(SUM(${balancesTable.balanceUgx}), 0)`,
+    })
+    .from(balancesTable)
+    .where(eq(balancesTable.farmId, farmId));
+
+  res.json({
+    flocks: results,
+    farmTotal: {
+      ...farmTotal,
+      cashAtHand: Number(cashBalance?.total ?? 0),
+    },
+  });
 });
 
 export default router;
