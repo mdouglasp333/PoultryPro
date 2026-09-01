@@ -11,11 +11,15 @@ export interface QueuedMutation {
   url: string;
   body: unknown;
   label: string;
+  /** Context captured when the mutation was created; required for replay. */
+  userId?: number;
+  farmId?: number;
+  flockId?: number;
 }
 
 const DB_NAME = 'spf-offline-db';
 const STORE   = 'queue';
-const VERSION = 1;
+const VERSION = 2;
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {

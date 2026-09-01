@@ -10,6 +10,7 @@ import {
   LayoutDashboard, Calendar, Tag,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { useFlock } from "@/lib/flock-context";
 
 import { format, parseISO, addDays } from "date-fns";
 
@@ -160,6 +161,8 @@ const CustomFeedTooltip = ({ active, payload, label }: any) => {
 
 export default function BroilerDashboard() {
   const { user } = useAuth();
+  const { activeFlock, isLoading: flockLoading } = useFlock();
+  const flockId = activeFlock?.id;
   const isUser = user?.role === "user";
   const [data, setData] = useState<BroilerSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -167,30 +170,41 @@ export default function BroilerDashboard() {
   const [togglingId, setTogglingId] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<"overview" | "feed">("overview");
   const [selectedFormula, setSelectedFormula] = useState<"ugachick" | "koudijs" | "hendrix">(
-    () => (localStorage.getItem("broiler_selected_formula") as "ugachick" | "koudijs" | "hendrix") ?? "ugachick"
+    () => (localStorage.getItem(`broiler_selected_formula:${flockId ?? "none"}`) as "ugachick" | "koudijs" | "hendrix") ?? "ugachick"
   );
 
   const changeFormula = (f: "ugachick" | "koudijs" | "hendrix") => {
     setSelectedFormula(f);
-    localStorage.setItem("broiler_selected_formula", f);
+    localStorage.setItem(`broiler_selected_formula:${flockId ?? "none"}`, f);
   };
 
   const formulaLabel = (f: string) =>
     f === "ugachick" ? "Ugachick" : f === "koudijs" ? "Koudijs" : "Hendrix";
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
+    setData(null);
+    setVaccinations([]);
     Promise.all([
       customFetch<BroilerSummary>("/api/broiler-summary"),
       customFetch<VaccinationEntry[]>("/api/vaccination-schedule"),
     ])
       .then(([summary, vacc]) => {
+        if (cancelled) return;
         setData(summary);
         setVaccinations(Array.isArray(vacc) ? vacc : []);
       })
-      .catch(() => setData(null))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(() => { if (!cancelled) setData(null); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [flockId]);
+
+  useEffect(() => {
+    setSelectedFormula(
+      (localStorage.getItem(`broiler_selected_formula:${flockId ?? "none"}`) as "ugachick" | "koudijs" | "hendrix") ?? "ugachick"
+    );
+  }, [flockId]);
 
   const toggleVaccination = useCallback(async (entry: VaccinationEntry) => {
     setTogglingId(entry.id);
@@ -207,7 +221,7 @@ export default function BroilerDashboard() {
     }
   }, []);
 
-  if (loading) {
+  if (flockLoading || !flockId || loading) {
     return (
       <div className="flex items-center justify-center h-[60vh]">
         <div className="w-10 h-10 border-4 border-orange-200 border-t-orange-500 rounded-full animate-spin" />

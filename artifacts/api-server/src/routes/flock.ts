@@ -186,7 +186,7 @@ router.delete("/flocks/:id/permanent", requireRole("admin"), async (req, res): P
   await db.delete(feedIngredientsTable).where(eq(feedIngredientsTable.flockId, flockId));
 
   // Delete the flock (broiler_daily_records and broiler_sales cascade automatically)
-  await db.delete(flocksTable).where(eq(flocksTable.id, flockId));
+  await db.delete(flocksTable).where(and(eq(flocksTable.id, flockId), eq(flocksTable.farmId, farmId)));
 
   if (req.session?.activeFlockId === flockId) {
     req.session.activeFlockId = undefined;
@@ -216,7 +216,7 @@ router.delete("/flocks/:id", requireRole("admin"), async (req, res): Promise<voi
     return;
   }
 
-  await db.update(flocksTable).set({ isActive: false }).where(eq(flocksTable.id, flockId));
+  await db.update(flocksTable).set({ isActive: false }).where(and(eq(flocksTable.id, flockId), eq(flocksTable.farmId, farmId)));
 
   if (req.session?.activeFlockId === flockId) {
     req.session.activeFlockId = undefined;

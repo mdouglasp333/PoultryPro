@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, resetDonationFundToZero, backfillRevenueToCashAtHand, ensureCreditAppliedColumn, fixSale58CreditApplied, fixSale59CreditApplied, fixSale75CreditApplied, fixSale76CreditApplied, reconcileCashAtHandBalance, deduplicateCashAtHandTransactions, deleteOrphanedRefundCredits, ensureLoansTable } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -23,6 +23,9 @@ if (Number.isNaN(port) || port <= 0) {
   try {
     await ensureTransactionTables();
     await ensureTransactionReferenceColumns();
+    await ensureCustomersTable();
+    await ensureLoansTable();
+    await migrateLegacyFlockOwnership();
   } catch (e) {
     logger.error({ err: e }, "Transaction table setup failed — aborting startup");
     process.exit(1);
@@ -36,26 +39,14 @@ if (Number.isNaN(port) || port <= 0) {
 
     logger.info({ port }, "Server listening");
 
-    // Critical ordering:
-    // 1. ensureCreditAppliedColumn — adds column + restores any incorrectly
-    //    flagged sales from a prior bad migration run
-    // 2. ensureEggSalesTable / ensureBirdSalesTable — safe backfill UPDATEs
-    //    that skip credit_applied=TRUE rows
-    // 3. backfillRevenueToCashAtHand — re-credits restored sales and any
-    //    other sales that have no linked transaction yet
+    // Legacy ledger correction jobs were intentionally retired: their
+    // farm-wide updates cannot safely reconcile independent flock ledgers.
+    // New ledger writes are flock-scoped and legacy rows are assigned above.
     ensureCreditAppliedColumn()
-      .then(() => fixSale58CreditApplied())     // reverses spurious txn, marks credit_applied
-      .then(() => fixSale59CreditApplied())     // sale 59 was advance credit, not cash
-      .then(() => fixSale75CreditApplied())     // sale 75 (JaneDoe) was credit draw, not new cash
-      .then(() => fixSale76CreditApplied())     // sale 76 re-entered as cash; should be credit draw
       .then(() => ensureEggSalesTable())
       .then(() => ensureBirdSalesTable())
       .then(() => ensureAdminExists())
       .then(() => seedTransactionBalances())
-      .then(() => backfillRevenueToCashAtHand())
-      .then(() => deduplicateCashAtHandTransactions())
-      .then(() => deleteOrphanedRefundCredits())
-      .then(() => reconcileCashAtHandBalance()) // LAST: recompute balance from final ledger state
       .catch((e) =>
         logger.warn({ err: e }, "Sales table / balance backfill failed (non-fatal)")
       );

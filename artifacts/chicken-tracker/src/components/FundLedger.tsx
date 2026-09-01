@@ -10,6 +10,7 @@ import {
   Search,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { useFlock } from "@/lib/flock-context";
 import { customFetch } from "@workspace/api-client-react";
 
 function ugx(n: number | null | undefined) {
@@ -35,12 +36,14 @@ const PAGE_SIZE = 20;
 
 export function FundLedger() {
   const { user } = useAuth();
+  const { activeFlock } = useFlock();
   const canAdmin = user?.role === "admin" || user?.role === "manager";
   const qc = useQueryClient();
 
   const { data: allTx = [], isLoading: txLoading } = useQuery({
-    queryKey: ["/api/transactions"],
+    queryKey: ["/api/transactions", activeFlock?.id],
     queryFn: () => customFetch<any[]>("/api/transactions"),
+    enabled: !!activeFlock?.id,
     staleTime: 15_000,
   });
 

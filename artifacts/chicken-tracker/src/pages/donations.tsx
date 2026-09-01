@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { useAuth } from "@/lib/auth";
+import { useFlock } from "@/lib/flock-context";
 import {
   Heart, AlertCircle, Loader2, Pencil, Trash2, X, Save, ChevronDown, Wallet,
 } from "lucide-react";
@@ -19,6 +20,7 @@ export default function DonationsPage() {
   const { user } = useAuth();
   const isUser = user?.role === "user";
   const queryClient = useQueryClient();
+  const { activeFlock } = useFlock();
 
   // ── Form state ────────────────────────────────────────────────────────────────
   const [donDate, setDonDate] = useState(today());
@@ -42,13 +44,13 @@ export default function DonationsPage() {
 
   // ── Queries ───────────────────────────────────────────────────────────────────
   const { data: balances } = useQuery({
-    queryKey: ["/api/balances"],
+    queryKey: ["/api/balances", activeFlock?.id],
     queryFn: () => customFetch<{ cashAtHand: number; donationFund: number; combined: number }>("/api/balances"),
     staleTime: 30_000,
   });
 
   const { data: donationTxs = [], refetch: refetchDonations } = useQuery({
-    queryKey: ["/api/transactions", "Donation"],
+    queryKey: ["/api/transactions", "Donation", activeFlock?.id],
     queryFn: () => customFetch<any[]>("/api/transactions").then(all => all.filter((t: any) => t.type === "Donation")),
     staleTime: 15_000,
   });

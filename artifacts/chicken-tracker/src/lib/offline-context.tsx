@@ -12,6 +12,8 @@ import {
 } from 'react';
 import { enqueue, getAll, remove, clearAll, type QueuedMutation } from './offline-queue';
 import { getStoredToken } from './auth';
+import { useAuth } from './auth';
+import { useFlock } from './flock-context';
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -65,6 +67,8 @@ export function OfflineProvider({
   children: ReactNode;
   onSyncComplete?: (synced: number) => void;
 }) {
+  const { user } = useAuth();
+  const { activeFlock } = useFlock();
   const [isOnline,     setIsOnline]     = useState(navigator.onLine);
   const [pendingCount, setPendingCount] = useState(0);
   const [isSyncing,    setIsSyncing]    = useState(false);
@@ -105,6 +109,16 @@ export function OfflineProvider({
     try {
       const items = await getAll();
       for (const item of items) {
+        // Never guess a scope for legacy entries, and never replay an entry
+        // into whichever flock happens to be active after a user switches.
+        if (
+          !item.userId || !item.farmId || !item.flockId ||
+          item.userId !== user?.id ||
+          item.farmId !== user?.farmId ||
+          item.flockId !== activeFlock?.id
+        ) {
+          continue;
+        }
         try {
           const res = await replay(item);
           if (res.ok) {
@@ -133,7 +147,7 @@ export function OfflineProvider({
     }
 
     return { synced, failed };
-  }, [refreshCount, onSyncComplete]);
+  }, [refreshCount, onSyncComplete, user?.id, user?.farmId, activeFlock?.id]);
 
   useEffect(() => {
     const handleOnline  = () => { setIsOnline(true);  syncNow(); };
@@ -150,9 +164,12 @@ export function OfflineProvider({
   const queueMutation = useCallback(async (
     item: Omit<QueuedMutation, 'id' | 'timestamp'>
   ) => {
-    await enqueue(item);
+    if (!user?.id || !user.farmId || !activeFlock?.id) {
+      throw new Error("An active flock is required before an offline change can be saved.");
+    }
+    await enqueue({ ...item, userId: user.id, farmId: user.farmId, flockId: activeFlock.id });
     await refreshCount();
-  }, [refreshCount]);
+  }, [refreshCount, user?.id, user?.farmId, activeFlock?.id]);
 
   return (
     <OfflineContext.Provider

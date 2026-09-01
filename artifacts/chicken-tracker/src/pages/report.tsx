@@ -101,6 +101,7 @@ export default function Report() {
   const [viewMode, setViewMode] = useState<"active" | "farm" | number>("active");
   const { canAdmin } = useAuth();
   const { flocks, activeFlock, isLoading: flockLoading } = useFlock();
+  const activeFlockId = activeFlock?.id;
   const isBroilerFlock = activeFlock?.birdType === "broiler";
 
   const { data: records } = useGetDailyRecords();
@@ -113,8 +114,9 @@ export default function Report() {
   const { data: birdSales } = useGetBirdSales();
   const deleteBirdSale = useDeleteBirdSale();
   const { data: inventory } = useQuery({
-    queryKey: ["/api/inventory"],
+    queryKey: ["/api/inventory", activeFlockId],
     queryFn: () => customFetch<any[]>("/api/inventory"),
+    enabled: !!activeFlockId,
   });
   const deleteRecord = useDeleteDailyRecord();
   const deleteExpense = useDeleteExpense();
@@ -123,31 +125,31 @@ export default function Report() {
   // ── Scoped queries for non-active-flock views ────────────────────────────
   const scopeParam = viewMode === "farm" ? "?scope=farm" : typeof viewMode === "number" ? `?flockId=${viewMode}` : "";
   const { data: scopedRecords } = useQuery({
-    queryKey: ["/api/daily-records", viewMode],
+    queryKey: ["/api/daily-records", viewMode, activeFlockId],
     queryFn: () => customFetch<any[]>(`/api/daily-records${scopeParam}`),
     enabled: viewMode !== "active",
     staleTime: 60_000,
   });
   const { data: scopedExpenses } = useQuery({
-    queryKey: ["/api/expenses", viewMode],
+    queryKey: ["/api/expenses", viewMode, activeFlockId],
     queryFn: () => customFetch<any[]>(`/api/expenses${scopeParam}`),
     enabled: viewMode !== "active",
     staleTime: 60_000,
   });
   const { data: scopedEggSales } = useQuery({
-    queryKey: ["/api/egg-sales", viewMode],
+    queryKey: ["/api/egg-sales", viewMode, activeFlockId],
     queryFn: () => customFetch<any[]>(`/api/egg-sales${scopeParam}`),
     enabled: viewMode !== "active",
     staleTime: 60_000,
   });
   const { data: scopedBirdSales } = useQuery({
-    queryKey: ["/api/bird-sales", viewMode],
+    queryKey: ["/api/bird-sales", viewMode, activeFlockId],
     queryFn: () => customFetch<any[]>(`/api/bird-sales${scopeParam}`),
     enabled: viewMode !== "active",
     staleTime: 60_000,
   });
   const { data: scopedProduction } = useQuery({
-    queryKey: ["/api/egg-production", viewMode],
+    queryKey: ["/api/egg-production", viewMode, activeFlockId],
     queryFn: () => customFetch<any[]>(`/api/egg-production${scopeParam}`),
     enabled: typeof viewMode === "number",
     staleTime: 60_000,

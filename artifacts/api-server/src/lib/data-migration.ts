@@ -195,6 +195,7 @@ export async function ensureCustomersTable(): Promise<void> {
     CREATE TABLE IF NOT EXISTS customers (
       id SERIAL PRIMARY KEY,
       farm_id INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE,
       name TEXT NOT NULL,
       phone TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -277,6 +278,7 @@ export async function ensureTransactionTables(): Promise<void> {
     CREATE TABLE IF NOT EXISTS transactions (
       id SERIAL PRIMARY KEY,
       farm_id INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE,
       date DATE NOT NULL,
       type TEXT NOT NULL,
       source_or_destination TEXT NOT NULL,
@@ -290,16 +292,24 @@ export async function ensureTransactionTables(): Promise<void> {
     CREATE INDEX IF NOT EXISTS tx_farm_date_idx ON transactions (farm_id, date DESC)
   `);
   await db.execute(sql`
+    ALTER TABLE transactions
+    ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE
+  `);
+  await db.execute(sql`
     CREATE TABLE IF NOT EXISTS balances (
       id SERIAL PRIMARY KEY,
       farm_id INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE,
       fund_source TEXT NOT NULL,
       balance_ugx REAL NOT NULL DEFAULT 0,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      UNIQUE (farm_id, fund_source)
+      UNIQUE (farm_id, flock_id, fund_source)
     )
   `);
-  await seedTransactionBalances();
+  await db.execute(sql`
+    ALTER TABLE balances
+    ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE
+  `);
   console.log("[transaction-tables] Tables ready.");
 }
 
@@ -329,14 +339,93 @@ export async function ensureTransactionReferenceColumns(): Promise<void> {
  */
 export async function seedTransactionBalances(): Promise<void> {
   await db.execute(sql`
-    INSERT INTO balances (farm_id, fund_source, balance_ugx)
-    SELECT id, 'cash_at_hand', 0 FROM farms WHERE id = 1
-    ON CONFLICT (farm_id, fund_source) DO NOTHING
+    INSERT INTO balances (farm_id, flock_id, fund_source, balance_ugx)
+    SELECT f.id, fl.id, 'cash_at_hand', 0
+    FROM farms f
+    JOIN LATERAL (SELECT id FROM flocks WHERE farm_id = f.id ORDER BY id LIMIT 1) fl ON true
+    ON CONFLICT DO NOTHING
   `);
   await db.execute(sql`
-    INSERT INTO balances (farm_id, fund_source, balance_ugx)
-    SELECT id, 'donation_fund', 0 FROM farms WHERE id = 1
-    ON CONFLICT (farm_id, fund_source) DO NOTHING
+    INSERT INTO balances (farm_id, flock_id, fund_source, balance_ugx)
+    SELECT f.id, fl.id, 'donation_fund', 0
+    FROM farms f
+    JOIN LATERAL (SELECT id FROM flocks WHERE farm_id = f.id ORDER BY id LIMIT 1) fl ON true
+    ON CONFLICT DO NOTHING
+  `);
+}
+
+/**
+ * Adds flock ownership to legacy financial tables and assigns only NULL legacy
+ * rows to the oldest flock in the same farm.  It is deliberately idempotent:
+ * existing flock assignments are never changed.
+ */
+export async function migrateLegacyFlockOwnership(): Promise<void> {
+  await db.execute(sql`ALTER TABLE IF EXISTS transactions ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE`);
+  await db.execute(sql`ALTER TABLE IF EXISTS balances ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE`);
+  await db.execute(sql`ALTER TABLE IF EXISTS customer_credits ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE`);
+  await db.execute(sql`ALTER TABLE IF EXISTS loans ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE`);
+  await db.execute(sql`ALTER TABLE IF EXISTS loan_repayments ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE`);
+  await db.execute(sql`ALTER TABLE IF EXISTS fund_transactions ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE`);
+  await db.execute(sql`
+    DO $$
+    DECLARE table_name text;
+    BEGIN
+      FOREACH table_name IN ARRAY ARRAY[
+        'daily_records', 'expenses', 'egg_production', 'vaccinations',
+        'feed_ingredients', 'inventory_entries'
+      ] LOOP
+        IF to_regclass(table_name) IS NOT NULL THEN
+          EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE', table_name);
+        END IF;
+      END LOOP;
+    END $$;
+  `);
+
+  // All of these tables carry farm_id, making the attribution unambiguous.
+  for (const table of ["transactions", "balances", "customer_credits", "loans"]) {
+    await db.execute(sql.raw(`
+      UPDATE ${table} AS r
+      SET flock_id = (
+        SELECT id FROM flocks
+        WHERE farm_id = r.farm_id
+        ORDER BY id ASC LIMIT 1
+      )
+      WHERE r.flock_id IS NULL
+    `));
+  }
+  await db.execute(sql`
+    UPDATE loan_repayments AS r
+    SET flock_id = l.flock_id
+    FROM loans AS l
+    WHERE r.loan_id = l.id AND r.flock_id IS NULL AND l.flock_id IS NOT NULL
+  `);
+
+  // Operational records have no farm_id. They predate multi-farm support, so
+  // assign them only when there is exactly one farm, avoiding unsafe guessing.
+  await db.execute(sql`
+    DO $$
+    DECLARE table_name text;
+    BEGIN
+      FOREACH table_name IN ARRAY ARRAY[
+        'daily_records', 'expenses', 'egg_production', 'vaccinations',
+        'feed_ingredients', 'inventory_entries'
+      ] LOOP
+        IF to_regclass(table_name) IS NOT NULL THEN
+          EXECUTE format(
+            'UPDATE %I SET flock_id = (SELECT id FROM flocks ORDER BY id ASC LIMIT 1)
+             WHERE flock_id IS NULL
+               AND (SELECT count(*) FROM farms) = 1', table_name);
+        END IF;
+      END LOOP;
+    END $$;
+  `);
+  await db.execute(sql`
+    ALTER TABLE IF EXISTS balances
+    DROP CONSTRAINT IF EXISTS balances_farm_id_fund_source_key
+  `);
+  await db.execute(sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS balances_farm_flock_fund_source_idx
+    ON balances (farm_id, flock_id, fund_source)
   `);
 }
 
@@ -1030,6 +1119,7 @@ export async function ensureLoansTable(): Promise<void> {
     CREATE TABLE IF NOT EXISTS loans (
       id               SERIAL PRIMARY KEY,
       farm_id          INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      flock_id         INTEGER REFERENCES flocks(id) ON DELETE CASCADE,
       lender_name      TEXT NOT NULL,
       principal_ugx    REAL NOT NULL,
       interest_rate_pct REAL NOT NULL DEFAULT 0,
@@ -1045,6 +1135,7 @@ export async function ensureLoansTable(): Promise<void> {
       id            SERIAL PRIMARY KEY,
       loan_id       INTEGER NOT NULL REFERENCES loans(id) ON DELETE CASCADE,
       farm_id       INTEGER NOT NULL REFERENCES farms(id) ON DELETE CASCADE,
+      flock_id      INTEGER REFERENCES flocks(id) ON DELETE CASCADE,
       date          DATE NOT NULL,
       principal_ugx REAL NOT NULL DEFAULT 0,
       interest_ugx  REAL NOT NULL DEFAULT 0,
@@ -1052,5 +1143,7 @@ export async function ensureLoansTable(): Promise<void> {
       created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  await db.execute(sql`ALTER TABLE loans ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE`);
+  await db.execute(sql`ALTER TABLE loan_repayments ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE`);
   console.log("[loans] Tables ready.");
 }

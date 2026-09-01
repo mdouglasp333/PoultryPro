@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGetActiveFlock, useGetFlocks, useSetActiveFlock } from "@workspace/api-client-react";
 import type { ActiveFlock, FlockSummary } from "@workspace/api-client-react";
@@ -18,6 +18,7 @@ export function FlockProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const hasFarm = !!user?.farmId;
   const queryClient = useQueryClient();
+  const [isSwitching, setIsSwitching] = useState(false);
 
   const { data: activeFlock, isLoading: isLoadingActive } = useGetActiveFlock({
     query: { enabled: hasFarm },
@@ -28,8 +29,28 @@ export function FlockProvider({ children }: { children: ReactNode }) {
   });
 
   const switchMutation = useSetActiveFlock({
-    onSuccess: () => {
-      queryClient.invalidateQueries();
+    onMutate: async () => {
+      setIsSwitching(true);
+      // The API scopes most resources by the server's active flock.  Keeping
+      // those responses in cache would briefly show the previous flock.
+      await queryClient.cancelQueries({
+        predicate: query => !isFlockAdministrationQuery(query.queryKey),
+      });
+      queryClient.removeQueries({
+        predicate: query => !isFlockAdministrationQuery(query.queryKey),
+      });
+    },
+    onSuccess: async () => {
+      // Refresh the server-owned active-flock value before allowing scoped
+      // queries to run again, then refresh every operational resource.
+      await queryClient.invalidateQueries({ queryKey: ["/api/active-flock"] });
+      await queryClient.refetchQueries({ queryKey: ["/api/active-flock"] });
+      await queryClient.invalidateQueries({
+        predicate: query => !isFlockAdministrationQuery(query.queryKey),
+      });
+    },
+    onSettled: () => {
+      setIsSwitching(false);
     },
   });
 
@@ -39,15 +60,24 @@ export function FlockProvider({ children }: { children: ReactNode }) {
 
   return (
     <FlockContext.Provider value={{
-      activeFlock: activeFlock ?? null,
+      activeFlock: isSwitching ? null : activeFlock ?? null,
       flocks,
-      isLoading: isLoadingActive || isLoadingFlocks,
+      isLoading: isSwitching || isLoadingActive || isLoadingFlocks,
       switchFlock,
-      isSwitching: switchMutation.isPending,
+      isSwitching: isSwitching || switchMutation.isPending,
     }}>
       {children}
     </FlockContext.Provider>
   );
+}
+
+/** Queries which are intentionally farm/account administration data. */
+function isFlockAdministrationQuery(queryKey: readonly unknown[]) {
+  const key = String(queryKey[0] ?? "");
+  return key.includes("/api/active-flock")
+    || key.includes("/api/flocks")
+    || key.includes("/api/farms")
+    || key.includes("/api/auth");
 }
 
 const FLOCK_FALLBACK: FlockContextValue = {

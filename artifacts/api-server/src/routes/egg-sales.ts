@@ -29,10 +29,6 @@ router.get("/egg-sales", async (req, res): Promise<void> => {
     const fls = await db.select({ id: flocksTable.id }).from(flocksTable).where(eq(flocksTable.farmId, farmId));
     if (fls.length === 0) { res.json([]); return; }
     filter = inArray(eggSalesTable.flockId, fls.map(f => f.id));
-  } else if (req.query.flockId) {
-    const id = parseInt(String(req.query.flockId));
-    if (isNaN(id)) { res.status(400).json({ error: "Invalid flockId" }); return; }
-    filter = eq(eggSalesTable.flockId, id);
   } else {
     const flockId = req.activeFlockId;
     if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
@@ -45,7 +41,8 @@ router.get("/egg-sales", async (req, res): Promise<void> => {
 // ── POST /egg-sales ───────────────────────────────────────────────────────────
 router.post("/egg-sales", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
-  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+  const farmId = req.user?.farmId;
+  if (!flockId || !farmId) { res.status(400).json({ error: "No active flock" }); return; }
 
   const { buyerName, customerId, date, traysSold, eggsSold, pricePerTrayUgx, discountUgx, paymentStatus, amountPaidUgx, notes, creditApplied, isBrokenEggsSale } = req.body ?? {};
 
@@ -76,15 +73,15 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
     const balResult = await db.execute<{ credit: number; outstanding: number; credit_used: number }>(sql`
       SELECT
         COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
-        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${resolvedCustomerId}), 0)
+         + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${resolvedCustomerId} AND farm_id = ${farmId} AND flock_id = ${flockId}), 0)
         AS credit,
         COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
           THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
         COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN total_ugx ELSE 0 END), 0) AS credit_used
       FROM (
-        SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${resolvedCustomerId}
+         SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
         UNION ALL
-        SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${resolvedCustomerId}
+         SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
       ) s
     `);
     const bal = balResult.rows[0];
@@ -133,6 +130,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
       // overpayment that already landed in cash_at_hand — no new cash arrives now.
       if (resolvedAmountPaid > 0 && !effectiveCreditApplied) {
         await creditFundInTx(tx, {
+          farmId, flockId,
           fund: "cash_at_hand",
           amountUgx: resolvedAmountPaid,
           date,
@@ -157,7 +155,8 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
 // ── PATCH /egg-sales/:id/payment ─────────────────────────────────────────────
 router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
-  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+  const farmId = req.user?.farmId;
+  if (!flockId || !farmId) { res.status(400).json({ error: "No active flock" }); return; }
 
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -194,7 +193,7 @@ router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
       // Find existing linked transaction for this sale
       const txResult = await tx.execute(sql`
         SELECT id, amount_ugx FROM transactions
-        WHERE reference_type = 'egg_sale' AND reference_id = ${id}
+        WHERE reference_type = 'egg_sale' AND reference_id = ${id} AND farm_id = ${farmId} AND flock_id = ${flockId}
         LIMIT 1
       `);
       const txRows = (txResult as any).rows ?? (Array.isArray(txResult) ? txResult : []);
@@ -205,22 +204,22 @@ router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
         await tx.execute(sql`
           UPDATE balances
           SET balance_ugx = balance_ugx + ${delta}, updated_at = NOW()
-          WHERE farm_id = ${existing.flockId} AND fund_source = 'cash_at_hand'
+          WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = 'cash_at_hand'
         `);
         if (linkedTx) {
           // Increase existing transaction amount
           await tx.execute(sql`
             UPDATE transactions
             SET amount_ugx = amount_ugx + ${delta}
-            WHERE id = ${linkedTx.id}
+            WHERE id = ${linkedTx.id} AND farm_id = ${farmId} AND flock_id = ${flockId}
           `);
         } else {
           // Insert new transaction (first payment on a previously credit/zero sale)
           const saleDate = existing.date ?? new Date().toISOString().slice(0, 10);
           await tx.execute(sql`
-            INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
+            INSERT INTO transactions (farm_id, flock_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
             VALUES (
-              1,
+              ${farmId}, ${flockId},
               ${saleDate},
               'Income',
               'cash_at_hand',
@@ -238,14 +237,14 @@ router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
         await tx.execute(sql`
           UPDATE balances
           SET balance_ugx = balance_ugx - ${reversal}, updated_at = NOW()
-          WHERE farm_id = ${existing.flockId} AND fund_source = 'cash_at_hand'
+          WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = 'cash_at_hand'
         `);
         if (linkedTx) {
           const newTxAmount = Math.round(Number(linkedTx.amount_ugx)) - reversal;
           if (newTxAmount <= 0) {
-            await tx.execute(sql`DELETE FROM transactions WHERE id = ${linkedTx.id}`);
+            await tx.execute(sql`DELETE FROM transactions WHERE id = ${linkedTx.id} AND farm_id = ${farmId} AND flock_id = ${flockId}`);
           } else {
-            await tx.execute(sql`UPDATE transactions SET amount_ugx = ${newTxAmount} WHERE id = ${linkedTx.id}`);
+            await tx.execute(sql`UPDATE transactions SET amount_ugx = ${newTxAmount} WHERE id = ${linkedTx.id} AND farm_id = ${farmId} AND flock_id = ${flockId}`);
           }
         }
       }
@@ -267,7 +266,8 @@ router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
 //    standalone credit on the customer account so it is not lost.
 router.delete("/egg-sales/:id", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
-  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+  const farmId = req.user?.farmId;
+  if (!flockId || !farmId) { res.status(400).json({ error: "No active flock" }); return; }
 
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -290,11 +290,13 @@ router.delete("/egg-sales/:id", async (req, res): Promise<void> => {
           AND t.reference_id = ${id}
           AND b.fund_source = t.source_or_destination
           AND b.farm_id = t.farm_id
+           AND b.flock_id = t.flock_id
+           AND t.farm_id = ${farmId} AND t.flock_id = ${flockId}
       `);
 
       await tx.execute(sql`
         DELETE FROM transactions
-        WHERE reference_type = 'egg_sale' AND reference_id = ${id}
+        WHERE reference_type = 'egg_sale' AND reference_id = ${id} AND farm_id = ${farmId} AND flock_id = ${flockId}
       `);
     });
   } catch (err: any) {

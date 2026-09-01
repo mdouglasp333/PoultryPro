@@ -104,6 +104,8 @@ async function getFlockPriceSnapshot(flockId: number | null): Promise<{
 
 router.get("/daily-records", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;
+  const activeFlockId = req.activeFlockId;
+  if (!activeFlockId) { res.status(400).json({ error: "No active flock" }); return; }
   let filter;
   if (req.query.scope === "farm" && farmId) {
     const fls = await db.select({ id: flocksTable.id }).from(flocksTable).where(eq(flocksTable.farmId, farmId));
@@ -111,10 +113,12 @@ router.get("/daily-records", async (req, res): Promise<void> => {
     filter = inArray(dailyRecordsTable.flockId, fls.map(f => f.id));
   } else if (req.query.flockId) {
     const id = parseInt(String(req.query.flockId));
-    filter = !isNaN(id) ? eq(dailyRecordsTable.flockId, id) : undefined;
+    const [flock] = !isNaN(id) && farmId
+      ? await db.select({ id: flocksTable.id }).from(flocksTable).where(and(eq(flocksTable.id, id), eq(flocksTable.farmId, farmId))).limit(1)
+      : [];
+    filter = flock ? eq(dailyRecordsTable.flockId, flock.id) : eq(dailyRecordsTable.flockId, activeFlockId);
   } else {
-    const flockId = req.activeFlockId;
-    filter = flockId ? eq(dailyRecordsTable.flockId, flockId) : undefined;
+    filter = eq(dailyRecordsTable.flockId, activeFlockId);
   }
   const rows = await db.select().from(dailyRecordsTable).where(filter).orderBy(asc(dailyRecordsTable.date));
   res.json(GetDailyRecordsResponse.parse(rows));
@@ -128,7 +132,8 @@ router.post("/daily-records", async (req, res): Promise<void> => {
     return;
   }
 
-  const flockId = req.activeFlockId ?? null;
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
   const [feedMetrics, priceSnapshot] = await Promise.all([
     parsed.data.feedConsumedKg
@@ -146,9 +151,7 @@ router.post("/daily-records", async (req, res): Promise<void> => {
     snapshotCullPricePerBird: priceSnapshot.snapshotCullPricePerBird,
   };
 
-  const existingFilter = flockId
-    ? and(eq(dailyRecordsTable.date, parsed.data.date), eq(dailyRecordsTable.flockId, flockId))
-    : eq(dailyRecordsTable.date, parsed.data.date);
+  const existingFilter = and(eq(dailyRecordsTable.date, parsed.data.date), eq(dailyRecordsTable.flockId, flockId));
 
   const existing = await db.select().from(dailyRecordsTable).where(existingFilter);
 
@@ -181,7 +184,8 @@ router.put("/daily-records/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const flockId = req.activeFlockId ?? null;
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
   const [feedMetrics, priceSnapshot] = await Promise.all([
     parsed.data.feedConsumedKg
@@ -199,7 +203,7 @@ router.put("/daily-records/:id", async (req, res): Promise<void> => {
       snapshotEggPricePerEgg: priceSnapshot.snapshotEggPricePerEgg,
       snapshotCullPricePerBird: priceSnapshot.snapshotCullPricePerBird,
     })
-    .where(eq(dailyRecordsTable.id, params.data.id))
+    .where(and(eq(dailyRecordsTable.id, params.data.id), eq(dailyRecordsTable.flockId, flockId)))
     .returning();
 
   if (!row) {
@@ -211,6 +215,8 @@ router.put("/daily-records/:id", async (req, res): Promise<void> => {
 });
 
 router.delete("/daily-records/:id", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = DeleteDailyRecordParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -218,7 +224,7 @@ router.delete("/daily-records/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  await db.delete(dailyRecordsTable).where(eq(dailyRecordsTable.id, params.data.id));
+  await db.delete(dailyRecordsTable).where(and(eq(dailyRecordsTable.id, params.data.id), eq(dailyRecordsTable.flockId, flockId)));
   summaryCache.delete(String(req.activeFlockId ?? "none"));
   res.sendStatus(204);
 });

@@ -31,19 +31,20 @@ function dateToUtcMs(dateStr: string): number {
 }
 
 router.get("/egg-production", async (req, res): Promise<void> => {
-  let flockId: number | null = null;
+  const farmId = req.user?.farmId;
+  const activeFlockId = req.activeFlockId;
+  if (!farmId || !activeFlockId) { res.status(400).json({ error: "No active flock" }); return; }
+  let flockId = activeFlockId;
   if (req.query.flockId) {
     const id = parseInt(String(req.query.flockId));
-    flockId = !isNaN(id) ? id : req.activeFlockId ?? null;
-  } else {
-    flockId = req.activeFlockId ?? null;
-  }
-  if (!flockId) {
-    res.json(GetEggProductionResponse.parse([]));
-    return;
+    if (isNaN(id)) { res.status(400).json({ error: "Invalid flockId" }); return; }
+    const [requested] = await db.select({ id: flocksTable.id }).from(flocksTable)
+      .where(and(eq(flocksTable.id, id), eq(flocksTable.farmId, farmId))).limit(1);
+    if (!requested) { res.status(404).json({ error: "Flock not found" }); return; }
+    flockId = requested.id;
   }
 
-  const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
+  const [flock] = await db.select().from(flocksTable).where(and(eq(flocksTable.id, flockId), eq(flocksTable.farmId, farmId))).limit(1);
   if (!flock) {
     res.json(GetEggProductionResponse.parse([]));
     return;
@@ -139,6 +140,8 @@ router.get("/egg-production", async (req, res): Promise<void> => {
 });
 
 router.put("/egg-production", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const parsed = UpdateEggProductionWeekBody.safeParse(req.body);
   if (!parsed.success) {
     req.log.warn({ errors: parsed.error.message }, "Invalid egg production body");
@@ -146,18 +149,13 @@ router.put("/egg-production", async (req, res): Promise<void> => {
     return;
   }
 
-  const flockId = req.activeFlockId ?? null;
-
-  const [flock] = flockId
-    ? await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1)
-    : [];
-  const effectiveBirds = flock ? flock.numberOfBirds * (1 - 0.005) : 200;
+  const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
+  if (!flock) { res.status(404).json({ error: "Active flock not found" }); return; }
+  const effectiveBirds = flock.numberOfBirds * (1 - 0.005);
   const productionPct = getProductionPct(parsed.data.week) / 100;
   const projectedEggs = productionPct * effectiveBirds * 7;
 
-  const filter = flockId
-    ? and(eq(eggProductionTable.week, parsed.data.week), eq(eggProductionTable.flockId, flockId))
-    : eq(eggProductionTable.week, parsed.data.week);
+  const filter = and(eq(eggProductionTable.week, parsed.data.week), eq(eggProductionTable.flockId, flockId));
 
   const existing = await db.select().from(eggProductionTable).where(filter);
 

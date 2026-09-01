@@ -29,6 +29,8 @@ function unwrapLegacy(body: unknown): unknown {
 }
 
 router.get("/expenses", async (req, res): Promise<void> => {
+  const activeFlockId = req.activeFlockId;
+  if (!activeFlockId) { res.status(400).json({ error: "No active flock" }); return; }
   const farmId = req.user?.farmId;
   let filter;
   if (req.query.scope === "farm" && farmId) {
@@ -37,16 +39,18 @@ router.get("/expenses", async (req, res): Promise<void> => {
     filter = inArray(expensesTable.flockId, fls.map(f => f.id));
   } else if (req.query.flockId) {
     const id = parseInt(String(req.query.flockId));
-    filter = !isNaN(id) ? eq(expensesTable.flockId, id) : undefined;
+    filter = !isNaN(id) ? eq(expensesTable.flockId, id) : eq(expensesTable.flockId, activeFlockId);
   } else {
-    const flockId = req.activeFlockId;
-    filter = flockId ? eq(expensesTable.flockId, flockId) : undefined;
+    filter = eq(expensesTable.flockId, activeFlockId);
   }
   const rows = await db.select().from(expensesTable).where(filter).orderBy(asc(expensesTable.date));
   res.json(GetExpensesResponse.parse(rows));
 });
 
 router.post("/expenses", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  const farmId = req.user?.farmId;
+  if (!flockId || !farmId) { res.status(400).json({ error: "No active flock" }); return; }
   const rawBody = unwrapLegacy(req.body) as Record<string, unknown>;
   const fund: "cash_at_hand" | "donation_fund" =
     rawBody.fundSource === "donation_fund" ? "donation_fund" : "cash_at_hand";
@@ -66,11 +70,12 @@ router.post("/expenses", async (req, res): Promise<void> => {
     await db.transaction(async (tx) => {
       const [inserted] = await tx
         .insert(expensesTable)
-        .values({ ...parsed.data, flockId: req.activeFlockId ?? null })
+        .values({ ...parsed.data, flockId })
         .returning();
       row = inserted;
 
       const result = await debitFundInTx(tx, {
+        farmId, flockId,
         fund,
         amountUgx: parsed.data.amountUgx,
         date: parsed.data.date,
@@ -100,6 +105,9 @@ router.post("/expenses", async (req, res): Promise<void> => {
 });
 
 router.put("/expenses/:id", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  const farmId = req.user?.farmId;
+  if (!flockId || !farmId) { res.status(400).json({ error: "No active flock" }); return; }
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = UpdateExpenseParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -125,7 +133,7 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
       const [oldRow] = await tx
         .select()
         .from(expensesTable)
-        .where(eq(expensesTable.id, params.data.id));
+        .where(and(eq(expensesTable.id, params.data.id), eq(expensesTable.flockId, flockId)));
 
       if (!oldRow) {
         throw Object.assign(new Error("NOT_FOUND"), {});
@@ -134,7 +142,7 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
       const [row] = await tx
         .update(expensesTable)
         .set(parsed.data)
-        .where(eq(expensesTable.id, params.data.id))
+        .where(and(eq(expensesTable.id, params.data.id), eq(expensesTable.flockId, flockId)))
         .returning();
 
       updatedRow = row;
@@ -150,6 +158,7 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
 
           if (delta > 0) {
             await debitFundInTx(tx, {
+              farmId, flockId,
               fund,
               amountUgx: delta,
               date: effectiveDate,
@@ -158,6 +167,7 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
             });
           } else {
             await creditFundInTx(tx, {
+              farmId, flockId,
               fund,
               amountUgx: Math.abs(delta),
               date: effectiveDate,
@@ -184,6 +194,9 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
 });
 
 router.delete("/expenses/:id", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  const flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = DeleteExpenseParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -198,6 +211,7 @@ router.delete("/expenses/:id", async (req, res): Promise<void> => {
         FROM transactions
         WHERE reference_type = 'expense'
           AND reference_id = ${params.data.id}
+           AND farm_id = ${farmId} AND flock_id = ${flockId}
         LIMIT 1
       `);
       const linked = ((txRows as any).rows ?? txRows as any[])[0];
@@ -207,15 +221,15 @@ router.delete("/expenses/:id", async (req, res): Promise<void> => {
           UPDATE balances
           SET balance_ugx = balance_ugx + ${Number(linked.amount_ugx)},
               updated_at = NOW()
-          WHERE farm_id = 1
+           WHERE farm_id = ${farmId} AND flock_id = ${flockId}
             AND fund_source = ${linked.source_or_destination}
         `);
         await tx.execute(sql`
-          DELETE FROM transactions WHERE id = ${Number(linked.id)}
+          DELETE FROM transactions WHERE id = ${Number(linked.id)} AND farm_id = ${farmId} AND flock_id = ${flockId}
         `);
       }
 
-      await tx.delete(expensesTable).where(eq(expensesTable.id, params.data.id));
+      await tx.delete(expensesTable).where(and(eq(expensesTable.id, params.data.id), eq(expensesTable.flockId, flockId)));
     });
   } catch (err) {
     req.log.error({ err }, "Failed to delete expense");

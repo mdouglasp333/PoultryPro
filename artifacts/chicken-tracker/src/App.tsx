@@ -1,7 +1,7 @@
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import { QueryClient, QueryClientProvider, useQueryClient, QueryCache, MutationCache } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import Dashboard from "./pages/dashboard";
 import DailyRecords from "./pages/daily-records";
 import Report from "./pages/report";
@@ -20,7 +20,7 @@ import LoansPage from "./pages/loans";
 import DonationsPage from "./pages/donations";
 import LoginPage from "./pages/login";
 import { AuthProvider, useAuth } from "./lib/auth";
-import { FlockProvider } from "./lib/flock-context";
+import { FlockProvider, useFlock } from "./lib/flock-context";
 import { OfflineProvider } from "./lib/offline-context";
 import { playBell } from "./lib/sounds";
 
@@ -112,22 +112,34 @@ function AppContent() {
   }
 
   return (
+    <FlockProvider>
     <OfflineProvider
       onSyncComplete={(synced) => {
-        /* Refresh all cached data after syncing queued mutations */
-        qc.invalidateQueries({ queryKey: ["/api/daily-records"] });
-        qc.invalidateQueries({ queryKey: ["/api/expenses"] });
-        qc.invalidateQueries({ queryKey: ["/api/summary"] });
-        qc.invalidateQueries({ queryKey: ["/api/egg-production"] });
+        // Queued mutations can affect any flock-scoped operational or
+        // financial resource, including manually-created query keys.
+        qc.invalidateQueries({
+          predicate: query => !String(query.queryKey[0] ?? "").includes("/api/auth")
+            && !String(query.queryKey[0] ?? "").includes("/api/flocks")
+            && !String(query.queryKey[0] ?? "").includes("/api/active-flock"),
+        });
         console.log(`[Offline] Synced ${synced} queued mutation(s)`);
         playBell();
       }}
     >
-      <FlockProvider>
-        <Router />
-      </FlockProvider>
+      <FlockDataBoundary><Router /></FlockDataBoundary>
     </OfflineProvider>
+    </FlockProvider>
   );
+}
+
+function FlockDataBoundary({ children }: { children: ReactNode }) {
+  const { isLoading, isSwitching } = useFlock();
+  if (isLoading || isSwitching) {
+    return <div className="min-h-screen flex items-center justify-center bg-white">
+      <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+    </div>;
+  }
+  return <>{children}</>;
 }
 
 function App() {

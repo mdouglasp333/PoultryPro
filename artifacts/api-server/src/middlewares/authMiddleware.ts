@@ -25,7 +25,6 @@ declare global {
     interface Request {
       user?: AuthUser;
       activeFlockId?: number;
-      session: any;
     }
   }
 }
@@ -128,7 +127,9 @@ export function requireRole(...roles: UserRole[]) {
 }
 
 /** Resolves the active flock for the current user's farm.
- * Sets req.activeFlockId from session or auto-selects the first active flock.
+ * A session/bearer supplied flock id is never trusted until it is confirmed to
+ * be an active flock in that farm. Invalid selections are discarded before
+ * falling back to the farm's oldest active flock.
  * Superadmins have no farm so this is skipped.
  */
 export async function resolveActiveFlock(req: Request, res: Response, next: NextFunction) {
@@ -137,20 +138,35 @@ export async function resolveActiveFlock(req: Request, res: Response, next: Next
     return next(); // superadmin or unauthenticated
   }
 
-  // Use session value if already set
-  const sessionFlockId = req.session?.activeFlockId;
-  if (sessionFlockId) {
-    req.activeFlockId = sessionFlockId;
-    return next();
-  }
-
-  // Also check if we already resolved it earlier this request (Bearer token path sets it)
-  if (req.activeFlockId) {
-    return next();
-  }
-
-  // Auto-select the first active flock for this farm
   try {
+    // Session takes precedence for browser clients. For bearer clients,
+    // authMiddleware places its session selection on req.activeFlockId.
+    const requestedFlockId = req.session?.activeFlockId ?? req.activeFlockId;
+    const requestedId = Number(requestedFlockId);
+    if (Number.isInteger(requestedId) && requestedId > 0) {
+      const [requestedFlock] = await db
+        .select({ id: flocksTable.id })
+        .from(flocksTable)
+        .where(and(
+          eq(flocksTable.id, requestedId),
+          eq(flocksTable.farmId, farmId),
+          eq(flocksTable.isActive, true),
+        ))
+        .limit(1);
+
+      if (requestedFlock) {
+        req.activeFlockId = requestedFlock.id;
+        return next();
+      }
+    }
+
+    // Do not retain a stale, inactive, or cross-farm selection.
+    req.activeFlockId = undefined;
+    if (req.session?.activeFlockId !== undefined) {
+      delete req.session.activeFlockId;
+    }
+
+    // Auto-select the first active flock for this farm.
     const [flock] = await db
       .select()
       .from(flocksTable)
@@ -163,7 +179,8 @@ export async function resolveActiveFlock(req: Request, res: Response, next: Next
       req.activeFlockId = flock.id;
     }
   } catch {
-    // non-fatal — routes will handle missing activeFlockId
+    // Fail closed: routes requiring flock ownership must reject an absent id.
+    req.activeFlockId = undefined;
   }
 
   next();

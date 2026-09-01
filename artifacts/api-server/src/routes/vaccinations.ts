@@ -118,7 +118,8 @@ function addDays(dateStr: string, days: number): string {
 router.get("/vaccination-schedule", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
   const flockId = req.activeFlockId;
-  const cacheKey = String(flockId ?? "none");
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+  const cacheKey = String(flockId);
 
   const hit = vaccinationCache.get(cacheKey);
   if (hit) {
@@ -128,7 +129,7 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
 
   let startDate = new Date().toISOString().split("T")[0];
   let birdType = "layer";
-  if (flockId) {
+  {
     const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
     if (flock) {
       startDate = flock.startDate;
@@ -136,7 +137,7 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
     }
   }
 
-  const filter = flockId ? eq(vaccinationsTable.flockId, flockId) : undefined;
+  const filter = eq(vaccinationsTable.flockId, flockId);
   const dbRows = await db
     .select()
     .from(vaccinationsTable)
@@ -155,7 +156,7 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
       const alreadyPast = dueDate <= today;
       return {
         ...v,
-        flockId: flockId ?? null,
+        flockId,
         done: alreadyPast,
       };
     });
@@ -178,6 +179,8 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
 });
 
 router.put("/vaccination-schedule", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const parsed = UpdateVaccinationEntryBody.safeParse(req.body);
   if (!parsed.success) {
     req.log.warn({ errors: parsed.error.message }, "Invalid vaccination body");
@@ -188,7 +191,7 @@ router.put("/vaccination-schedule", async (req, res): Promise<void> => {
   const [row] = await db
     .update(vaccinationsTable)
     .set({ done: parsed.data.done })
-    .where(eq(vaccinationsTable.id, parsed.data.id))
+    .where(and(eq(vaccinationsTable.id, parsed.data.id), eq(vaccinationsTable.flockId, flockId)))
     .returning();
 
   if (!row) {
@@ -196,8 +199,7 @@ router.put("/vaccination-schedule", async (req, res): Promise<void> => {
     return;
   }
 
-  const flockId = req.activeFlockId;
-  vaccinationCache.delete(String(flockId ?? "none"));
+  vaccinationCache.delete(String(flockId));
 
   let startDate = new Date().toISOString().split("T")[0];
   if (flockId) {

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, inArray, sql } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { db, flocksTable, dailyRecordsTable, eggSalesTable } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -7,26 +7,21 @@ const router: IRouter = Router();
 router.get("/egg-stock", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;
   if (!farmId) { res.status(401).json({ error: "Unauthorized" }); return; }
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
-  // Only active flocks
-  const flocks = await db
+  const [flock] = await db
     .select({ id: flocksTable.id, name: flocksTable.name })
     .from(flocksTable)
-    .where(and(eq(flocksTable.farmId, farmId), eq(flocksTable.isActive, true)));
+    .where(and(
+      eq(flocksTable.id, flockId),
+      eq(flocksTable.farmId, farmId),
+      eq(flocksTable.isActive, true),
+    ))
+    .limit(1);
 
-  if (flocks.length === 0) {
-    res.json({
-      totalEggsCollected: 0, totalEggsBroken: 0,
-      totalRegularEggsSold: 0, totalBrokenEggsSold: 0,
-      regularAvailable: 0, brokenAvailable: 0,
-      perFlock: [],
-    });
-    return;
-  }
+  if (!flock) { res.status(404).json({ error: "Active flock not found" }); return; }
 
-  const flockIds = flocks.map(f => f.id);
-
-  // Per-flock production totals
   const dailyByFlock = await db
     .select({
       flockId: dailyRecordsTable.flockId,
@@ -34,10 +29,9 @@ router.get("/egg-stock", async (req, res): Promise<void> => {
       broken:    sql<number>`coalesce(sum(${dailyRecordsTable.brokenEggs}), 0)`,
     })
     .from(dailyRecordsTable)
-    .where(inArray(dailyRecordsTable.flockId, flockIds))
+    .where(eq(dailyRecordsTable.flockId, flockId))
     .groupBy(dailyRecordsTable.flockId);
 
-  // Per-flock regular egg sales
   const regularByFlock = await db
     .select({
       flockId: eggSalesTable.flockId,
@@ -45,12 +39,11 @@ router.get("/egg-stock", async (req, res): Promise<void> => {
     })
     .from(eggSalesTable)
     .where(and(
-      inArray(eggSalesTable.flockId, flockIds),
+      eq(eggSalesTable.flockId, flockId),
       sql`coalesce(${eggSalesTable.isBrokenEggsSale}, false) = false`
     ))
     .groupBy(eggSalesTable.flockId);
 
-  // Per-flock broken egg sales
   const brokenByFlock = await db
     .select({
       flockId: eggSalesTable.flockId,
@@ -58,13 +51,12 @@ router.get("/egg-stock", async (req, res): Promise<void> => {
     })
     .from(eggSalesTable)
     .where(and(
-      inArray(eggSalesTable.flockId, flockIds),
+      eq(eggSalesTable.flockId, flockId),
       sql`coalesce(${eggSalesTable.isBrokenEggsSale}, false) = true`
     ))
     .groupBy(eggSalesTable.flockId);
 
-  // Build per-flock breakdown
-  const perFlock = flocks.map(f => {
+  const perFlock = [flock].map(f => {
     const daily   = dailyByFlock.find(r => r.flockId === f.id);
     const regular = regularByFlock.find(r => r.flockId === f.id);
     const broken  = brokenByFlock.find(r => r.flockId === f.id);

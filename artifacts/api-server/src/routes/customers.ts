@@ -29,7 +29,8 @@ router.get("/customers/search", async (req, res): Promise<void> => {
 // Negative netBalance = they still owe the farm money.
 router.get("/customers/:id/balance", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;
-  if (!farmId) { res.status(400).json({ error: "No farm" }); return; }
+  const flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
   const customerId = Number(req.params.id);
   if (!Number.isFinite(customerId)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -44,15 +45,15 @@ router.get("/customers/:id/balance", async (req, res): Promise<void> => {
   const balanceResult = await db.execute<{ credit: number; outstanding: number; credit_used: number }>(sql`
     SELECT
       COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
-        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${customerId}), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${customerId} AND farm_id = ${farmId} AND flock_id = ${flockId}), 0)
         AS credit,
       COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
         THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
       COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN total_ugx ELSE 0 END), 0) AS credit_used
     FROM (
-      SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${customerId}
+       SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${customerId} AND flock_id = ${flockId}
       UNION ALL
-      SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${customerId}
+       SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
     ) sales
   `);
   const balance = balanceResult.rows[0];
@@ -70,32 +71,33 @@ router.get("/customers/:id/balance", async (req, res): Promise<void> => {
 // Only customers with a non-zero net balance are returned.
 router.get("/customers/balances", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;
-  if (!farmId) { res.status(400).json({ error: "No farm" }); return; }
+  const flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
   const result = await db.execute(sql`
     SELECT
       c.id           AS customer_id,
       c.name,
       COALESCE(SUM(CASE WHEN s.amount_paid_ugx > s.total_ugx THEN s.amount_paid_ugx - s.total_ugx ELSE 0 END), 0)
-        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id AND cc.farm_id = ${farmId} AND cc.flock_id = ${flockId}), 0)
         AS credit,
       COALESCE(SUM(CASE WHEN s.total_ugx > s.amount_paid_ugx AND (s.credit_applied IS NULL OR s.credit_applied = FALSE)
         THEN s.total_ugx - s.amount_paid_ugx ELSE 0 END), 0) AS outstanding,
       COALESCE(SUM(CASE WHEN s.credit_applied = TRUE THEN s.total_ugx ELSE 0 END), 0) AS credit_used,
       COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0)
-        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id AND cc.farm_id = ${farmId} AND cc.flock_id = ${flockId}), 0)
         AS net_balance
     FROM customers c
     JOIN (
-      SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id IS NOT NULL
+       SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id IS NOT NULL AND flock_id = ${flockId}
       UNION ALL
-      SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id IS NOT NULL
+       SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id IS NOT NULL AND flock_id = ${flockId}
     ) s ON s.customer_id = c.id
     WHERE c.farm_id = ${farmId}
     GROUP BY c.id, c.name
     HAVING (
       COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0)
-        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id AND cc.farm_id = ${farmId} AND cc.flock_id = ${flockId}), 0)
     ) != 0
     ORDER BY net_balance DESC
   `);
@@ -187,7 +189,8 @@ router.patch("/customers/:id", async (req, res): Promise<void> => {
 // Give change back to a customer — reduces their advance balance and debits cash.
 router.post("/customers/:id/refund", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;
-  if (!farmId) { res.status(400).json({ error: "No farm" }); return; }
+  const flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
   const customerId = Number(req.params.id);
   if (!Number.isFinite(customerId)) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -209,15 +212,15 @@ router.post("/customers/:id/refund", async (req, res): Promise<void> => {
   const balResult = await db.execute<{ credit: number; outstanding: number; credit_used: number }>(sql`
     SELECT
       COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
-        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${customerId}), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${customerId} AND farm_id = ${farmId} AND flock_id = ${flockId}), 0)
         AS credit,
       COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
         THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
       COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN total_ugx ELSE 0 END), 0) AS credit_used
     FROM (
-      SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${customerId}
+      SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${customerId} AND flock_id = ${flockId}
       UNION ALL
-      SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${customerId}
+      SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
     ) sales
   `);
   const bal = balResult.rows[0];
@@ -235,10 +238,11 @@ router.post("/customers/:id/refund", async (req, res): Promise<void> => {
   await db.transaction(async (tx) => {
     const [creditRow] = await tx
       .insert(customerCreditsTable)
-      .values({ customerId, farmId, amountUgx: -Math.round(amount), note })
+        .values({ customerId, farmId, flockId, amountUgx: -Math.round(amount), note })
       .returning({ id: customerCreditsTable.id });
 
     await debitFundInTx(tx, {
+      farmId, flockId,
       fund: "cash_at_hand",
       amountUgx: amount,
       date: today,

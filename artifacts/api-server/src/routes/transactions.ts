@@ -4,8 +4,6 @@ import { sql } from "drizzle-orm";
 
 const router: IRouter = Router();
 
-const FARM_ID = 1;
-
 const VALID_TYPES = ["Income", "Expense", "Donation"] as const;
 const VALID_SOURCES = ["cash_at_hand", "donation_fund"] as const;
 
@@ -24,6 +22,8 @@ type DrizzleTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export async function creditFundInTx(
   tx: DrizzleTx,
   opts: {
+    farmId: number;
+    flockId: number;
     fund: "cash_at_hand" | "donation_fund";
     amountUgx: number;
     date: string;
@@ -38,12 +38,12 @@ export async function creditFundInTx(
     UPDATE balances
     SET balance_ugx = balance_ugx + ${amount},
         updated_at = NOW()
-    WHERE farm_id = ${FARM_ID} AND fund_source = ${opts.fund}
+    WHERE farm_id = ${opts.farmId} AND flock_id = ${opts.flockId} AND fund_source = ${opts.fund}
   `);
   await tx.execute(sql`
-    INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
+    INSERT INTO transactions (farm_id, flock_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
     VALUES (
-      ${FARM_ID},
+      ${opts.farmId}, ${opts.flockId},
       ${opts.date},
       'Income',
       ${opts.fund},
@@ -73,6 +73,8 @@ export async function creditFund(opts: Parameters<typeof creditFundInTx>[1]): Pr
 export async function debitFundInTx(
   tx: DrizzleTx,
   opts: {
+    farmId: number;
+    flockId: number;
     fund: "cash_at_hand" | "donation_fund";
     amountUgx: number;
     date: string;
@@ -85,7 +87,7 @@ export async function debitFundInTx(
   const amount = Math.round(opts.amountUgx);
   const balResult = await tx.execute(sql`
     SELECT balance_ugx FROM balances
-    WHERE farm_id = ${FARM_ID} AND fund_source = ${opts.fund}
+    WHERE farm_id = ${opts.farmId} AND flock_id = ${opts.flockId} AND fund_source = ${opts.fund}
     FOR UPDATE
   `);
   const balanceBefore = Number((balResult as any).rows?.[0]?.balance_ugx ?? (Array.isArray(balResult) ? (balResult as any[])[0]?.balance_ugx : 0) ?? 0);
@@ -93,12 +95,12 @@ export async function debitFundInTx(
     UPDATE balances
     SET balance_ugx = balance_ugx - ${amount},
         updated_at = NOW()
-    WHERE farm_id = ${FARM_ID} AND fund_source = ${opts.fund}
+    WHERE farm_id = ${opts.farmId} AND flock_id = ${opts.flockId} AND fund_source = ${opts.fund}
   `);
   await tx.execute(sql`
-    INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
+    INSERT INTO transactions (farm_id, flock_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
     VALUES (
-      ${FARM_ID},
+      ${opts.farmId}, ${opts.flockId},
       ${opts.date},
       'Expense',
       ${opts.fund},
@@ -120,11 +122,13 @@ export async function debitFund(opts: Parameters<typeof debitFundInTx>[1]): Prom
 }
 
 // ── GET /api/balances ─────────────────────────────────────────────────────────
-router.get("/balances", async (_req, res): Promise<void> => {
+router.get("/balances", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId, flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const result = await db.execute(sql`
     SELECT fund_source, balance_ugx
     FROM balances
-    WHERE farm_id = ${FARM_ID}
+    WHERE farm_id = ${farmId} AND flock_id = ${flockId}
   `);
   const rows = getRows(result);
   const cash = rows.find((r: any) => r.fund_source === "cash_at_hand");
@@ -138,6 +142,8 @@ router.get("/balances", async (_req, res): Promise<void> => {
 
 // ── GET /api/transactions ─────────────────────────────────────────────────────
 router.get("/transactions", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId, flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const typeFilter = typeof req.query.type === "string" ? req.query.type : null;
   const sourceFilter = typeof req.query.source === "string" ? req.query.source : null;
   const limitParam = typeof req.query.limit === "string" ? parseInt(req.query.limit) : 200;
@@ -147,7 +153,7 @@ router.get("/transactions", async (req, res): Promise<void> => {
   if (typeFilter && sourceFilter) {
     result = await db.execute(sql`
       SELECT * FROM transactions
-      WHERE farm_id = ${FARM_ID}
+      WHERE farm_id = ${farmId} AND flock_id = ${flockId}
         AND type = ${typeFilter}
         AND source_or_destination = ${sourceFilter}
       ORDER BY date DESC, id DESC
@@ -156,21 +162,21 @@ router.get("/transactions", async (req, res): Promise<void> => {
   } else if (typeFilter) {
     result = await db.execute(sql`
       SELECT * FROM transactions
-      WHERE farm_id = ${FARM_ID} AND type = ${typeFilter}
+      WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND type = ${typeFilter}
       ORDER BY date DESC, id DESC
       LIMIT ${limit}
     `);
   } else if (sourceFilter) {
     result = await db.execute(sql`
       SELECT * FROM transactions
-      WHERE farm_id = ${FARM_ID} AND source_or_destination = ${sourceFilter}
+      WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND source_or_destination = ${sourceFilter}
       ORDER BY date DESC, id DESC
       LIMIT ${limit}
     `);
   } else {
     result = await db.execute(sql`
       SELECT * FROM transactions
-      WHERE farm_id = ${FARM_ID}
+      WHERE farm_id = ${farmId} AND flock_id = ${flockId}
       ORDER BY date DESC, id DESC
       LIMIT ${limit}
     `);
@@ -180,6 +186,8 @@ router.get("/transactions", async (req, res): Promise<void> => {
 
 // ── POST /api/transactions ────────────────────────────────────────────────────
 router.post("/transactions", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId, flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const { date, type, sourceOrDestination, category, amountUgx, notes } = req.body ?? {};
 
   if (
@@ -203,7 +211,7 @@ router.post("/transactions", async (req, res): Promise<void> => {
       if (type === "Expense") {
         const balResult = await tx.execute(sql`
           SELECT balance_ugx FROM balances
-          WHERE farm_id = ${FARM_ID} AND fund_source = ${sourceOrDestination}
+          WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = ${sourceOrDestination}
           FOR UPDATE
         `);
         const balRows = getRows(balResult);
@@ -214,20 +222,20 @@ router.post("/transactions", async (req, res): Promise<void> => {
         await tx.execute(sql`
           UPDATE balances
           SET balance_ugx = balance_ugx - ${amount}, updated_at = NOW()
-          WHERE farm_id = ${FARM_ID} AND fund_source = ${sourceOrDestination}
+          WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = ${sourceOrDestination}
         `);
       } else {
         await tx.execute(sql`
           UPDATE balances
           SET balance_ugx = balance_ugx + ${amount}, updated_at = NOW()
-          WHERE farm_id = ${FARM_ID} AND fund_source = ${sourceOrDestination}
+          WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = ${sourceOrDestination}
         `);
       }
 
       const insertResult = await tx.execute(sql`
-        INSERT INTO transactions (farm_id, date, type, source_or_destination, category, amount_ugx, notes)
+        INSERT INTO transactions (farm_id, flock_id, date, type, source_or_destination, category, amount_ugx, notes)
         VALUES (
-          ${FARM_ID}, ${date}, ${type}, ${sourceOrDestination},
+          ${farmId}, ${flockId}, ${date}, ${type}, ${sourceOrDestination},
           ${category.trim()}, ${amount}, ${notes?.trim() ?? null}
         )
         RETURNING *
@@ -253,6 +261,8 @@ router.post("/transactions", async (req, res): Promise<void> => {
 
 // ── PUT /api/transactions/:id ─────────────────────────────────────────────────
 router.put("/transactions/:id", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId, flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
@@ -272,7 +282,7 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
     let updated: any;
     await db.transaction(async (tx) => {
       const fetchResult = await tx.execute(sql`
-        SELECT * FROM transactions WHERE id = ${id} AND farm_id = ${FARM_ID} FOR UPDATE
+        SELECT * FROM transactions WHERE id = ${id} AND farm_id = ${farmId} AND flock_id = ${flockId} FOR UPDATE
       `);
       const rows = getRows(fetchResult);
       if (!rows.length) throw Object.assign(new Error("NOT_FOUND"), {});
@@ -289,7 +299,7 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
         await tx.execute(sql`
           UPDATE balances
           SET balance_ugx = balance_ugx + ${delta}, updated_at = NOW()
-          WHERE farm_id = ${FARM_ID} AND fund_source = ${existing.source_or_destination}
+          WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = ${existing.source_or_destination}
         `);
       }
 
@@ -297,7 +307,7 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
         UPDATE transactions
         SET date = ${date}, category = ${category.trim()},
             amount_ugx = ${newAmount}, notes = ${notes?.trim() ?? null}
-        WHERE id = ${id} AND farm_id = ${FARM_ID}
+        WHERE id = ${id} AND farm_id = ${farmId} AND flock_id = ${flockId}
         RETURNING *
       `);
       updated = getRows(updateResult)[0];
@@ -318,13 +328,15 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
 
 // ── DELETE /api/transactions/:id ──────────────────────────────────────────────
 router.delete("/transactions/:id", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId, flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
   try {
     await db.transaction(async (tx) => {
       const fetchResult = await tx.execute(sql`
-        SELECT * FROM transactions WHERE id = ${id} AND farm_id = ${FARM_ID}
+        SELECT * FROM transactions WHERE id = ${id} AND farm_id = ${farmId} AND flock_id = ${flockId}
       `);
       const rows = getRows(fetchResult);
       if (!rows.length) throw Object.assign(new Error("NOT_FOUND"), {});
@@ -337,19 +349,19 @@ router.delete("/transactions/:id", async (req, res): Promise<void> => {
       await tx.execute(sql`
         UPDATE balances
         SET balance_ugx = balance_ugx + ${delta}, updated_at = NOW()
-        WHERE farm_id = ${FARM_ID} AND fund_source = ${tx_row.source_or_destination}
+        WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = ${tx_row.source_or_destination}
       `);
 
       // If this transaction is linked to a customer refund credit entry,
       // delete that credit row too so the customer balance is restored.
       if (tx_row.reference_type === "customer_refund" && tx_row.reference_id) {
         await tx.execute(sql`
-          DELETE FROM customer_credits WHERE id = ${tx_row.reference_id}
+          DELETE FROM customer_credits WHERE id = ${tx_row.reference_id} AND farm_id = ${farmId} AND flock_id = ${flockId}
         `);
       }
 
       await tx.execute(sql`
-        DELETE FROM transactions WHERE id = ${id} AND farm_id = ${FARM_ID}
+        DELETE FROM transactions WHERE id = ${id} AND farm_id = ${farmId} AND flock_id = ${flockId}
       `);
     });
 

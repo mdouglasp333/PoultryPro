@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
 import { customFetch } from "@workspace/api-client-react";
 import { useAuth } from "@/lib/auth";
+import { useFlock } from "@/lib/flock-context";
 import {
   Landmark, Plus, ChevronDown, ChevronUp, Trash2,
   TrendingDown, AlertCircle, CheckCircle2, X, Pencil,
@@ -637,12 +638,14 @@ function LoanCard({ loan }: { loan: Loan }) {
 
 // ── LoansPage ─────────────────────────────────────────────────────────────────
 export default function LoansPage() {
+  const { activeFlock } = useFlock();
   const { user } = useAuth();
   const [showForm, setShowForm] = useState(false);
 
   const { data: loans = [], isLoading } = useQuery<Loan[]>({
-    queryKey: ["/api/loans"],
+    queryKey: ["/api/loans", activeFlock?.id],
     queryFn: () => customFetch("/api/loans"),
+    enabled: !!activeFlock?.id,
   });
 
   // Summary stats

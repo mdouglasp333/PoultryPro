@@ -218,7 +218,7 @@ router.get("/summary", async (req, res): Promise<void> => {
   const [refundRow] = await db
     .select({ total: sql<number>`coalesce(sum(abs(${customerCreditsTable.amountUgx})), 0)` })
     .from(customerCreditsTable)
-    .where(lt(customerCreditsTable.amountUgx, 0));
+    .where(and(eq(customerCreditsTable.flockId, flockId), lt(customerCreditsTable.amountUgx, 0)));
   const totalRefunds = Number(refundRow?.total ?? 0);
 
   const totalRevenue = totalEggRevenue + totalEggSalesRevenue + totalBirdSalesRevenue + totalCullRevenue + totalPooRevenue;

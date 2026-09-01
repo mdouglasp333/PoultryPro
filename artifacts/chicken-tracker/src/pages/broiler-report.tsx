@@ -108,28 +108,30 @@ export default function BroilerReport() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("overview");
   const { canAdmin } = useAuth();
-  const { flocks, activeFlock } = useFlock();
+  const { flocks, activeFlock, isLoading: flockLoading } = useFlock();
+  const flockId = activeFlock?.id;
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [finViewMode, setFinViewMode] = useState<"active" | "farm" | number>("active");
 
   const { data: farmData, isLoading: farmLoading } = useQuery({
-    queryKey: ["/api/farm-financial-summary"],
+    queryKey: ["/api/farm-financial-summary", flockId],
     queryFn: () => customFetch<any>("/api/farm-financial-summary"),
     enabled: finViewMode !== "active",
   });
 
   const reload = () => {
     setLoading(true);
+    setData(null);
     customFetch<BroilerSummary>("/api/broiler-summary")
       .then(setData)
       .catch(() => setData(null))
       .finally(() => setLoading(false));
   };
 
-  useEffect(() => { reload(); }, []);
+  useEffect(() => { reload(); }, [flockId]);
 
-  if (loading) {
+  if (flockLoading || !flockId || loading) {
     return (
       <div className="flex items-center justify-center h-[60vh]">
         <div className="w-10 h-10 border-4 border-orange-200 border-t-orange-500 rounded-full animate-spin" />

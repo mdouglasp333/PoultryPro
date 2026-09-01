@@ -104,7 +104,8 @@ export const FORMULA_PRESETS: Record<string, FormulaPreset> = {
 // ── GET /feed-formulation ─────────────────────────────────────────────────────
 router.get("/feed-formulation", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
-  const filter = flockId ? eq(feedIngredientsTable.flockId, flockId) : undefined;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+  const filter = eq(feedIngredientsTable.flockId, flockId);
   const rows = await db.select().from(feedIngredientsTable).where(filter).orderBy(feedIngredientsTable.id);
   res.json(GetFeedFormulationResponse.parse({ ingredients: rows }));
 });
@@ -118,13 +119,12 @@ router.put("/feed-formulation", async (req, res): Promise<void> => {
     return;
   }
 
-  const flockId = req.activeFlockId ?? null;
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const updatedIngredients = [];
 
   for (const ing of parsed.data.ingredients) {
-    const filter = flockId
-      ? and(eq(feedIngredientsTable.name, ing.name), eq(feedIngredientsTable.flockId, flockId))
-      : eq(feedIngredientsTable.name, ing.name);
+    const filter = and(eq(feedIngredientsTable.name, ing.name), eq(feedIngredientsTable.flockId, flockId));
 
     const existing = await db.select().from(feedIngredientsTable).where(filter);
 

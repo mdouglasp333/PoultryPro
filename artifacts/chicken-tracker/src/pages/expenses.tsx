@@ -12,6 +12,7 @@ import {
 import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
 import { useOffline } from "@/lib/offline-context";
+import { useFlock } from "@/lib/flock-context";
 
 function handleApiError(err: unknown): string {
   if (err instanceof ApiError) {
@@ -74,6 +75,7 @@ export default function Expenses() {
   const { user } = useAuth();
   const isUser = user?.role === "user";
   const { isOnline, queueMutation } = useOffline();
+  const { activeFlock } = useFlock();
 
   const [activeTab, setActiveTab] = useState<"expenses" | "inventory">("expenses");
   const [fundSource, setFundSource] = useState<"cash_at_hand" | "donation_fund">("cash_at_hand");
@@ -99,9 +101,10 @@ export default function Expenses() {
   const allWatchedValues = form.watch();
 
   const { data: balances } = useQuery({
-    queryKey: ["/api/balances"],
+    queryKey: ["/api/balances", activeFlock?.id],
     queryFn: () => customFetch<{ cashAtHand: number; donationFund: number; combined: number }>("/api/balances"),
     staleTime: 30_000,
+    enabled: !!activeFlock?.id,
   });
   const cashAtHand = balances?.cashAtHand ?? 0;
   const donationFundBalance = balances?.donationFund ?? 0;

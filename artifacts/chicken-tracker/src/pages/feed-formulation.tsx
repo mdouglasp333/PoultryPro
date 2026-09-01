@@ -304,19 +304,21 @@ const BROILER_INGREDIENTS = [
 const STORAGE_KEY = "broiler_ingredient_prices";
 
 function BroilerFeedFormulationView({ flock }: { flock: any }) {
+  const flockId = flock?.id ?? flock?.flockId;
+  const storageKey = `${STORAGE_KEY}:${flockId ?? "none"}`;
   const [selectedFormula, setSelectedFormula] = useState<BroilerFormulaKey>(
-    () => (localStorage.getItem("broiler_selected_formula") as BroilerFormulaKey) ?? "ugachick"
+    () => (localStorage.getItem(`broiler_selected_formula:${flockId ?? "none"}`) as BroilerFormulaKey) ?? "ugachick"
   );
 
   const changeFormula = (f: BroilerFormulaKey) => {
     setSelectedFormula(f);
-    localStorage.setItem("broiler_selected_formula", f);
+    localStorage.setItem(`broiler_selected_formula:${flockId ?? "none"}`, f);
   };
   const [flockAgeDays, setFlockAgeDays] = useState(0);
 
   // Fetch live bird count directly from the broiler summary (birdsAlive = start − deaths)
   const { data: broilerSummary } = useQuery({
-    queryKey: ["broiler-summary"],
+    queryKey: ["broiler-summary", flockId],
     queryFn: () => customFetch<{ birdsAlive: number }>("/api/broiler-summary"),
     staleTime: 30_000,
   });
@@ -324,7 +326,7 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
   // Ingredient prices in UGX per kg — persisted to localStorage
   const [ingredientPrices, setIngredientPrices] = useState<Record<string, string>>(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored = localStorage.getItem(storageKey);
       const base = stored ? JSON.parse(stored) : {};
       // Seed Koudijs default prices if not already set by the user
       const merged = { ...KOUDIJS_DEFAULT_PRICES, ...base };
@@ -336,7 +338,7 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
   const updatePrice = (ingredient: string, value: string) => {
     setIngredientPrices(prev => {
       const next = { ...prev, [ingredient]: value };
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
       return next;
     });
   };
@@ -349,6 +351,15 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
     today.setHours(0, 0, 0, 0);
     setFlockAgeDays(Math.max(0, Math.floor((today.getTime() - start.getTime()) / 86400000)));
   }, [flock?.startDate]);
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      setIngredientPrices({ ...KOUDIJS_DEFAULT_PRICES, ...(stored ? JSON.parse(stored) : {}) });
+    } catch {
+      setIngredientPrices({ ...KOUDIJS_DEFAULT_PRICES });
+    }
+  }, [storageKey]);
 
   const startingBirds = flock?.numberOfBirds || 0;
   // birdsAlive from broiler summary = start − total recorded deaths (server-computed)

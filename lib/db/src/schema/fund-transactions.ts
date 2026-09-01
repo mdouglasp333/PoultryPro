@@ -1,9 +1,11 @@
 import { pgTable, serial, integer, date, text, real, timestamp } from "drizzle-orm/pg-core";
 import { farmsTable } from "./farms";
+import { flocksTable } from "./flock";
 
 export const fundTransactionsTable = pgTable("fund_transactions", {
   id: serial("id").primaryKey(),
   farmId: integer("farm_id").references(() => farmsTable.id).notNull(),
+  flockId: integer("flock_id").references(() => flocksTable.id, { onDelete: "cascade" }).notNull(),
   date: date("date").notNull(),
   fund: text("fund").notNull(),
   type: text("type").notNull(),
