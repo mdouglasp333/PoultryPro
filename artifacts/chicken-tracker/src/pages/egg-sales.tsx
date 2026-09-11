@@ -428,6 +428,8 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
   const custCredit = customerBalance?.credit ?? 0;
   const custOutstanding = customerBalance?.outstanding ?? 0;
   const custNet = customerBalance?.netBalance ?? 0;
+  const creditUsed = Math.min(Math.max(0, custNet), total);
+  const expectedCashWithCredit = Math.max(0, total - creditUsed);
 
   function applyCredit() {
     const availableCredit = custNet;
@@ -458,6 +460,10 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
     }
     if (form.paymentStatus === "overpaid" && (form.amountPaidUgx ?? 0) <= total) {
       setError("For overpayment the amount must exceed the invoice total.");
+      return;
+    }
+    if (creditApplied && (form.amountPaidUgx ?? 0) !== expectedCashWithCredit) {
+      setError(`With ${UGX(creditUsed)} credit applied, enter ${UGX(expectedCashWithCredit)} as cash received.`);
       return;
     }
     try {
@@ -817,8 +823,7 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
           )}
 
           {/* Payment Section */}
-          {!creditApplied && (
-            <div className="border border-border rounded-xl p-4 space-y-3">
+          <div className="border border-border rounded-xl p-4 space-y-3">
               <label className="block text-sm font-semibold flex items-center gap-1.5">
                 <CreditCard className="w-4 h-4 text-primary" />
                 Payment Method
@@ -828,7 +833,10 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
                   <button
                     key={s}
                     type="button"
-                    onClick={() => set("paymentStatus", s)}
+                    onClick={() => {
+                      set("paymentStatus", s);
+                      if (s !== "paid") setCreditApplied(false);
+                    }}
                     className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
                       form.paymentStatus === s
                         ? s === "paid" ? "bg-green-600 text-white border-green-600"
@@ -842,6 +850,25 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
                   </button>
                 ))}
               </div>
+              {creditApplied && total > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold mb-1.5 text-blue-700">
+                    Cash Received After Credit (UGX)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={total}
+                    value={form.amountPaidUgx ?? ""}
+                    onChange={e => set("amountPaidUgx", Number(e.target.value))}
+                    placeholder={Math.round(expectedCashWithCredit).toLocaleString()}
+                    className="w-full border border-blue-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-300"
+                  />
+                  <div className="mt-1.5 text-xs text-blue-700">
+                    Enter the cash actually received. Expected: {UGX(expectedCashWithCredit)}
+                  </div>
+                </div>
+              )}
               {(form.paymentStatus === "partial" || form.paymentStatus === "overpaid") && total > 0 && (
                 <div>
                   <label className="block text-xs font-semibold mb-1.5 text-muted-foreground">
@@ -874,19 +901,19 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
                   Full amount of {UGX(total)} will be recorded as outstanding credit.
                 </div>
               )}
-              {form.paymentStatus === "paid" && total > 0 && (
+              {form.paymentStatus === "paid" && total > 0 && !creditApplied && (
                 <div className="bg-green-50 border border-green-200 rounded-xl px-3 py-2 text-xs text-green-700 font-medium">
                   Full amount of {UGX(total)} received in cash/mobile money.
                 </div>
               )}
-            </div>
-          )}
+          </div>
           {creditApplied && total > 0 && (
             <div className="border border-blue-200 bg-blue-50 rounded-xl p-4 text-sm text-blue-800 space-y-1">
               <div className="font-semibold flex items-center gap-1.5"><Wallet className="w-4 h-4" /> Credit Applied</div>
               <div>Invoice: {UGX(total)}</div>
-              <div>Credit used: {UGX(Math.min(custNet, total))}</div>
-              <div className="font-bold">Cash to collect: {UGX(Math.max(0, total - custNet))}</div>
+              <div>Credit used: {UGX(creditUsed)}</div>
+              <div className="font-bold">Cash entered: {UGX(form.amountPaidUgx ?? 0)}</div>
+              <div className="text-xs">Required cash after credit: {UGX(expectedCashWithCredit)}</div>
               <div className={`pt-1 border-t border-blue-200 font-semibold ${Math.max(0, custNet - total) > 0 ? "text-blue-700" : "text-muted-foreground"}`}>
                 Remaining balance on account: {Math.max(0, custNet - total) > 0 ? UGX(custNet - total) : "UGX 0 — fully used"}
               </div>
