@@ -1192,6 +1192,114 @@ export async function settleConfirmedUsedCustomerCredits(): Promise<void> {
 }
 
 /**
+ * Repairs Aunt Dduka's confirmed mixed credit + cash sale. The invoice used
+ * 12,000 UGX of existing customer credit and received 76,000 UGX in new cash.
+ *
+ * Exact sale guards prevent this production-specific correction from touching
+ * unrelated rows. A transaction-scoped advisory lock and linked-transaction
+ * check make the cash ledger update safe across autoscaled startup instances.
+ */
+export async function repairAuntDdukaMixedPayment(): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(126, 76000)`);
+
+    const saleResult = await tx.execute<{
+      id: number;
+      flock_id: number;
+      farm_id: number;
+    }>(sql`
+      SELECT s.id, s.flock_id, f.farm_id
+      FROM egg_sales s
+      JOIN flocks f ON f.id = s.flock_id
+      JOIN customers c ON c.id = s.customer_id
+      WHERE s.id = 126
+        AND s.receipt_number = 'RCP-20260911-0093'
+        AND c.name = 'Aunt Dduka'
+        AND s.total_ugx = 88000
+        AND s.amount_paid_ugx = 76000
+        AND s.credit_applied = TRUE
+      LIMIT 1
+    `);
+    const sale = ((saleResult as any).rows ?? [])[0];
+
+    if (!sale) {
+      console.log("[mixed-payment-repair] Guarded sale 126 not found — skipping.");
+      return;
+    }
+
+    await tx.execute(sql`
+      UPDATE egg_sales
+      SET payment_status = 'paid'
+      WHERE id = 126
+        AND flock_id = ${Number(sale.flock_id)}
+        AND receipt_number = 'RCP-20260911-0093'
+    `);
+
+    const transactionResult = await tx.execute<{ id: number }>(sql`
+      SELECT id
+      FROM transactions
+      WHERE farm_id = ${Number(sale.farm_id)}
+        AND flock_id = ${Number(sale.flock_id)}
+        AND reference_type = 'egg_sale'
+        AND reference_id = 126
+        AND type = 'Income'
+        AND source_or_destination = 'cash_at_hand'
+      LIMIT 1
+    `);
+    const linkedTransaction = ((transactionResult as any).rows ?? [])[0];
+
+    if (linkedTransaction) {
+      console.log("[mixed-payment-repair] Sale 126 is paid and already has a linked cash transaction — skipping ledger credit.");
+      return;
+    }
+
+    await tx.execute(sql`
+      INSERT INTO transactions (
+        farm_id,
+        flock_id,
+        date,
+        type,
+        source_or_destination,
+        category,
+        amount_ugx,
+        notes,
+        reference_type,
+        reference_id
+      )
+      VALUES (
+        ${Number(sale.farm_id)},
+        ${Number(sale.flock_id)},
+        '2026-09-11',
+        'Income',
+        'cash_at_hand',
+        'Egg sale revenue',
+        76000,
+        'Receipt RCP-20260911-0093',
+        'egg_sale',
+        126
+      )
+    `);
+
+    await tx.execute(sql`
+      INSERT INTO balances (farm_id, flock_id, fund_source, balance_ugx, updated_at)
+      VALUES (
+        ${Number(sale.farm_id)},
+        ${Number(sale.flock_id)},
+        'cash_at_hand',
+        76000,
+        NOW()
+      )
+      ON CONFLICT (farm_id, flock_id, fund_source)
+      DO UPDATE SET
+        balance_ugx = balances.balance_ugx + 76000,
+        updated_at = NOW()
+    `);
+
+    console.log("[mixed-payment-repair] Sale 126 marked paid and 76,000 UGX credited to cash at hand.");
+  });
+}
+
+/**
  * Marks the Week 20 / Week 24 / Week 29 Newcastle + IB doses for flock 1 as
  * done — these were confirmed as actually administered but had not been
  * checked off in the app, which caused the dashboard's "next due" reminder

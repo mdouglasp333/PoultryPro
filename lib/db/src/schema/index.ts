@@ -16,3 +16,4 @@ export * from "./customer-credits";
 export * from "./transactions";
 export * from "./balances";
 export * from "./loans";
+export * from "./user-sessions";

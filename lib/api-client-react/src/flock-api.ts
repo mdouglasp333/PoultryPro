@@ -256,6 +256,7 @@ export interface EggSale {
   totalUgx: number;
   paymentStatus: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx: number;
+  creditApplied: boolean;
   notes: string | null;
   isBrokenEggsSale: boolean;
   createdAt: string;
@@ -399,6 +400,7 @@ export interface BirdSale {
   totalUgx: number;
   paymentStatus: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx: number;
+  creditApplied: boolean;
   notes: string | null;
   createdAt: string;
 }

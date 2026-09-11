@@ -3,7 +3,7 @@ import { logger } from "./lib/logger";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership, settleConfirmedUsedCustomerCredits } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership, settleConfirmedUsedCustomerCredits, repairAuntDdukaMixedPayment } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -46,6 +46,7 @@ if (Number.isNaN(port) || port <= 0) {
       .then(() => ensureEggSalesTable())
       .then(() => ensureBirdSalesTable())
       .then(() => settleConfirmedUsedCustomerCredits())
+      .then(() => repairAuntDdukaMixedPayment())
       .then(() => ensureAdminExists())
       .then(() => seedTransactionBalances())
       .catch((e) =>

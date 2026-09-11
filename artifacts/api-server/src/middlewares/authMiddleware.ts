@@ -85,7 +85,7 @@ export function authMiddleware(req: Request, _res: Response, next: NextFunction)
       return;
     }
 
-    // Read from the in-memory session store
+    // Read from the shared session store
     sessionStore.get(token, async (err, sessionData) => {
       if (!err && sessionData) {
         const mobileUserId = (sessionData as any).userId as number | undefined;

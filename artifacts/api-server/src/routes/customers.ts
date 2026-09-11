@@ -49,7 +49,7 @@ router.get("/customers/:id/balance", async (req, res): Promise<void> => {
         AS credit,
       COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
         THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
-      COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN total_ugx ELSE 0 END), 0) AS credit_used
+      COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN GREATEST(total_ugx - amount_paid_ugx, 0) ELSE 0 END), 0) AS credit_used
     FROM (
        SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${customerId} AND flock_id = ${flockId}
       UNION ALL
@@ -83,7 +83,7 @@ router.get("/customers/balances", async (req, res): Promise<void> => {
         AS credit,
       COALESCE(SUM(CASE WHEN s.total_ugx > s.amount_paid_ugx AND (s.credit_applied IS NULL OR s.credit_applied = FALSE)
         THEN s.total_ugx - s.amount_paid_ugx ELSE 0 END), 0) AS outstanding,
-      COALESCE(SUM(CASE WHEN s.credit_applied = TRUE THEN s.total_ugx ELSE 0 END), 0) AS credit_used,
+      COALESCE(SUM(CASE WHEN s.credit_applied = TRUE THEN GREATEST(s.total_ugx - s.amount_paid_ugx, 0) ELSE 0 END), 0) AS credit_used,
       COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0)
         + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id AND cc.farm_id = ${farmId} AND cc.flock_id = ${flockId}), 0)
         AS net_balance
@@ -216,7 +216,7 @@ router.post("/customers/:id/refund", async (req, res): Promise<void> => {
         AS credit,
       COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
         THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
-      COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN total_ugx ELSE 0 END), 0) AS credit_used
+      COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN GREATEST(total_ugx - amount_paid_ugx, 0) ELSE 0 END), 0) AS credit_used
     FROM (
       SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${customerId} AND flock_id = ${flockId}
       UNION ALL

@@ -12,10 +12,13 @@ function generateReceiptNumber(date: string, seq: number): string {
 }
 
 function resolvePayment(paymentStatus: string, amountPaidUgx: number, totalUgx: number, creditApplied = false) {
-  // When credit is applied, no cash changes hands — store amount_paid = 0 so
-  // the customer balance query correctly shows the total as "outstanding" and
-  // deducts it from the customer's overpayment credit.
-  if (paymentStatus === "paid") return { status: "paid", amount: creditApplied ? 0 : totalUgx };
+  // A credit-backed sale can still include a cash portion. amount_paid_ugx
+  // always stores new cash received; the remaining invoice amount is the
+  // customer credit consumed.
+  if (creditApplied) {
+    return { status: "paid", amount: Math.min(Math.max(0, amountPaidUgx), totalUgx) };
+  }
+  if (paymentStatus === "paid") return { status: "paid", amount: totalUgx };
   if (paymentStatus === "credit") return { status: "credit", amount: 0 };
   if (paymentStatus === "overpaid") return { status: "overpaid", amount: Math.max(totalUgx + 1, amountPaidUgx) };
   return { status: "partial", amount: Math.min(Math.max(0, amountPaidUgx), totalUgx) };
@@ -77,7 +80,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
         AS credit,
         COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
           THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
-        COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN total_ugx ELSE 0 END), 0) AS credit_used
+        COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN GREATEST(total_ugx - amount_paid_ugx, 0) ELSE 0 END), 0) AS credit_used
       FROM (
          SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
         UNION ALL
@@ -92,7 +95,36 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
     }
   }
 
-  const { amount: resolvedAmountPaid } = resolvePayment(validStatus, amountPaidUgx ?? 0, totalUgx, effectiveCreditApplied);
+  let cashAmount = amountPaidUgx ?? 0;
+  if (effectiveCreditApplied && resolvedCustomerId) {
+    const availableResult = await db.execute<{ net_balance: number }>(sql`
+      SELECT
+        COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
+        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${resolvedCustomerId} AND farm_id = ${farmId} AND flock_id = ${flockId}), 0)
+        - COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN GREATEST(total_ugx - amount_paid_ugx, 0) ELSE 0 END), 0)
+        - COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
+          THEN total_ugx - amount_paid_ugx ELSE 0 END), 0)
+        AS net_balance
+      FROM (
+        SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
+        UNION ALL
+        SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
+      ) sales
+    `);
+    const availableCredit = Math.max(0, Number(availableResult.rows[0]?.net_balance ?? 0));
+    if (availableCredit <= 0) {
+      res.status(400).json({ error: "This customer has no available credit to apply." });
+      return;
+    }
+    cashAmount = Math.max(0, totalUgx - Math.min(availableCredit, totalUgx));
+  }
+
+  const { status: resolvedStatus, amount: resolvedAmountPaid } = resolvePayment(
+    validStatus,
+    cashAmount,
+    totalUgx,
+    effectiveCreditApplied,
+  );
 
   const [{ seqVal }] = await db
     .select({ seqVal: count() })
@@ -117,7 +149,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
           pricePerTrayUgx,
           discountUgx: discount,
           totalUgx,
-          paymentStatus: validStatus,
+          paymentStatus: resolvedStatus,
           amountPaidUgx: resolvedAmountPaid,
           notes: notes ?? null,
           isBrokenEggsSale: isBrokenEggsSale === true,
@@ -125,10 +157,9 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
         })
         .returning();
 
-      // Only credit cash_at_hand if real new money came in.
-      // When effectiveCreditApplied=true the payment is settled from a prior
-      // overpayment that already landed in cash_at_hand — no new cash arrives now.
-      if (resolvedAmountPaid > 0 && !effectiveCreditApplied) {
+      // Credit only the new cash portion. For mixed credit + cash payments,
+      // resolvedAmountPaid excludes the advance balance already held.
+      if (resolvedAmountPaid > 0) {
         await creditFundInTx(tx, {
           farmId, flockId,
           fund: "cash_at_hand",

@@ -58,11 +58,18 @@ function formatDate(d: string) {
 }
 
 function getBalance(sale: EggSale) {
+  if (sale.creditApplied) return 0;
   return Math.max(0, sale.totalUgx - (sale.amountPaidUgx ?? 0));
 }
 
 function getCredit(sale: EggSale) {
   return Math.max(0, (sale.amountPaidUgx ?? 0) - sale.totalUgx);
+}
+
+function getCreditUsed(sale: EggSale) {
+  return sale.creditApplied
+    ? Math.max(0, sale.totalUgx - (sale.amountPaidUgx ?? 0))
+    : 0;
 }
 
 function PaymentBadge({ sale }: { sale: EggSale }) {
@@ -71,9 +78,14 @@ function PaymentBadge({ sale }: { sale: EggSale }) {
   const credit = getCredit(sale);
 
   if (sale.creditApplied) {
+    const cashPaid = sale.amountPaidUgx ?? 0;
+    const creditUsed = getCreditUsed(sale);
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-700 border border-teal-200">
-        <Wallet className="w-3 h-3" /> Paid via Credit
+        <Wallet className="w-3 h-3" />
+        {cashPaid > 0
+          ? `Credit ${UGX(creditUsed)} + Cash ${UGX(cashPaid)}`
+          : `Paid via Credit · ${UGX(creditUsed)}`}
       </span>
     );
   }
@@ -109,9 +121,13 @@ function PaymentBadge({ sale }: { sale: EggSale }) {
 function printReceipt(sale: EggSale) {
   const balance = getBalance(sale);
   const credit = getCredit(sale);
+  const creditUsed = getCreditUsed(sale);
+  const cashPaid = sale.amountPaidUgx ?? 0;
   const statusLine = sale.creditApplied
-    ? `<div class="row" style="color:#0d9488;font-weight:bold"><span>Payment Status:</span><span>PAID VIA CREDIT BALANCE</span></div>
-       <div class="row" style="color:#0d9488;font-size:10px"><span></span><span>Settled from advance payment</span></div>`
+    ? `<div class="row" style="color:#0d9488;font-weight:bold"><span>Payment Status:</span><span>FULLY PAID</span></div>
+       <div class="row" style="color:#0d9488"><span>Credit used:</span><span>${UGX(creditUsed)}</span></div>
+       ${cashPaid > 0 ? `<div class="row" style="color:#16a34a"><span>Cash received:</span><span>${UGX(cashPaid)}</span></div>` : ""}
+       <div class="row" style="color:#0d9488;font-size:10px"><span></span><span>${cashPaid > 0 ? "Settled with credit + cash" : "Settled from advance payment"}</span></div>`
     : sale.paymentStatus === "overpaid"
     ? `<div class="row" style="color:#16a34a;font-weight:bold"><span>Amount Paid:</span><span>${UGX(sale.amountPaidUgx ?? 0)}</span></div>
        <div class="row" style="color:#1d4ed8;font-weight:bold"><span>ADVANCE BALANCE HELD:</span><span>${UGX(credit)}</span></div>
@@ -414,17 +430,11 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
   const custNet = customerBalance?.netBalance ?? 0;
 
   function applyCredit() {
-    // Use custNet (available balance after prior credit_applied deductions) not custCredit (gross)
     const availableCredit = custNet;
     const netCash = Math.max(0, total - availableCredit);
     setCreditApplied(true);
-    if (availableCredit >= total) {
-      set("paymentStatus", "paid");
-      set("amountPaidUgx", 0);
-    } else {
-      set("paymentStatus", netCash >= total ? "paid" : "partial");
-      set("amountPaidUgx", netCash);
-    }
+    set("paymentStatus", "paid");
+    set("amountPaidUgx", netCash);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -875,10 +885,10 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
             <div className="border border-blue-200 bg-blue-50 rounded-xl p-4 text-sm text-blue-800 space-y-1">
               <div className="font-semibold flex items-center gap-1.5"><Wallet className="w-4 h-4" /> Credit Applied</div>
               <div>Invoice: {UGX(total)}</div>
-              <div>Credit used: {UGX(Math.min(custCredit, total))}</div>
-              <div className="font-bold">Cash to collect: {UGX(Math.max(0, total - custCredit))}</div>
-              <div className={`pt-1 border-t border-blue-200 font-semibold ${Math.max(0, custCredit - total) > 0 ? "text-blue-700" : "text-muted-foreground"}`}>
-                Remaining balance on account: {Math.max(0, custCredit - total) > 0 ? UGX(custCredit - total) : "UGX 0 — fully used"}
+              <div>Credit used: {UGX(Math.min(custNet, total))}</div>
+              <div className="font-bold">Cash to collect: {UGX(Math.max(0, total - custNet))}</div>
+              <div className={`pt-1 border-t border-blue-200 font-semibold ${Math.max(0, custNet - total) > 0 ? "text-blue-700" : "text-muted-foreground"}`}>
+                Remaining balance on account: {Math.max(0, custNet - total) > 0 ? UGX(custNet - total) : "UGX 0 — fully used"}
               </div>
             </div>
           )}

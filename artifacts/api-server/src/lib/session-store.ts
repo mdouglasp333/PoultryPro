@@ -1,13 +1,16 @@
 import session from "express-session";
-import MemoryStore from "memorystore";
+import connectPgSimple from "connect-pg-simple";
+import { pool } from "@workspace/db";
 
-const MemorySessionStore = MemoryStore(session);
+const PgSessionStore = connectPgSimple(session);
 
 /**
- * Singleton in-memory session store.
+ * Shared PostgreSQL session store.
  * Exported so the Bearer-token auth path can read sessions directly
- * without a database round-trip.
+ * and so browser/mobile sessions survive autoscale instance changes.
  */
-export const sessionStore = new MemorySessionStore({
-  checkPeriod: 86_400_000, // prune expired entries once per day
+export const sessionStore = new PgSessionStore({
+  pool,
+  tableName: "user_sessions",
+  createTableIfMissing: false,
 });
