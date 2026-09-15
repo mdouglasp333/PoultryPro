@@ -760,8 +760,8 @@ export default function Dashboard() {
 
         // Phase progress list — boundaries match formula startWeek/endWeek values
         const koudijsPhases = [
-          { label: "Pre Starter", startW: 0,  endW: 2  },
-          { label: "Starter",     startW: 2,  endW: 7  },
+          { label: "Pre Starter", startW: 0,  endW: 1  },
+          { label: "Starter",     startW: 1,  endW: 7  },
           { label: "Grower",      startW: 7,  endW: 11 },
           { label: "Developer",   startW: 11, endW: 18 },
           { label: "Pre Layer",   startW: 18, endW: 20 },
