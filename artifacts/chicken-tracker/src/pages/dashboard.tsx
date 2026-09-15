@@ -62,8 +62,8 @@ function layerFeedPerBird(ageWeeks: number): number {
 // Boundaries match formula startWeek values → phase transitions align with
 // the age display (e.g. Pre Peak shows only after display reads "20 weeks").
 function koudijsFeedPhase(ageWeeks: number): string {
-  if (ageWeeks <  2) return "Pre Starter"; // display weeks 0–1
-  if (ageWeeks <  7) return "Starter";     // display weeks 2–6
+  if (ageWeeks <  1) return "Pre Starter"; // days 0–6 (first 7 days)
+  if (ageWeeks <  7) return "Starter";     // display weeks 1–6
   if (ageWeeks < 11) return "Grower";      // display weeks 7–10
   if (ageWeeks < 18) return "Developer";   // display weeks 11–17
   if (ageWeeks < 20) return "Pre Layer";   // display weeks 18–19
