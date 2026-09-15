@@ -422,8 +422,6 @@ export const GetSummaryResponse = zod.object({
   flockStartDate: zod.string().nullable().optional(),
   currentFeedPhase: zod.string().optional(),
   dailyFeedRequirementKg: zod.number().optional(),
-  dailyFeedRequirementMinKg: zod.number().nullable().optional(),
-  dailyFeedRequirementMaxKg: zod.number().nullable().optional(),
   expectedBodyWeightG: zod.number().nullable().optional(),
   projectedEggsPerDay: zod.number().optional(),
   marketPricePerTray: zod.number().optional(),

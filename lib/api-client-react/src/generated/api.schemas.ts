@@ -187,8 +187,6 @@ export interface Summary {
   flockStartDate?: string;
   currentFeedPhase?: string;
   dailyFeedRequirementKg?: number;
-  dailyFeedRequirementMinKg?: number | null;
-  dailyFeedRequirementMaxKg?: number | null;
   expectedBodyWeightG?: number | null;
   projectedEggsPerDay?: number;
   marketPricePerTray?: number;

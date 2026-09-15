@@ -365,24 +365,12 @@ export default function Dashboard() {
         const birdWeight = isLohmannSandy
           ? (data.expectedBodyWeightG ?? null)
           : (weightByWeek[wKey] ?? weightByWeek[80]);
-        const sandyFeedHasRange = isLohmannSandy
-          && data.dailyFeedRequirementMinKg != null
-          && data.dailyFeedRequirementMaxKg != null;
-
         const glanceStats = [
           {
             icon: Wheat,
             label: "Daily Feed Required",
-            value: sandyFeedHasRange
-              ? `${data.dailyFeedRequirementMinKg!.toFixed(1)}–${data.dailyFeedRequirementMaxKg!.toFixed(1)} kg`
-              : isLohmannSandy
-                ? "Ad libitum"
-                : `${(data.dailyFeedRequirementKg || 0).toFixed(1)} kg`,
-            sub: sandyFeedHasRange
-              ? `${Math.round(data.dailyFeedRequirementMinKg! / (data.currentLiveBirds || 1) * 1000)}–${Math.round(data.dailyFeedRequirementMaxKg! / (data.currentLiveBirds || 1) * 1000)} g/bird/day · LOHMANN guide`
-              : isLohmannSandy
-                ? "LOHMANN guide gives no fixed pre-production intake"
-                : `${((data.dailyFeedRequirementKg || 0) / (data.currentLiveBirds || 1) * 1000).toFixed(0)} g/bird/day`,
+            value: `${(data.dailyFeedRequirementKg || 0).toFixed(1)} kg`,
+            sub: `${((data.dailyFeedRequirementKg || 0) / (data.currentLiveBirds || 1) * 1000).toFixed(0)} g/bird/day`,
             color: "text-amber-600",
             bg: "bg-amber-50",
             border: "border-amber-200",

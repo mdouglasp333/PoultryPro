@@ -641,10 +641,6 @@ components:
           type: string
         dailyFeedRequirementKg:
           type: number
-        dailyFeedRequirementMinKg:
-          type: ["number", "null"]
-        dailyFeedRequirementMaxKg:
-          type: ["number", "null"]
         expectedBodyWeightG:
           type: ["number", "null"]
         projectedEggsPerDay:

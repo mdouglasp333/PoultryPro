@@ -6,8 +6,6 @@ import { TtlCache } from "../lib/cache";
 import {
   getLayerBodyWeightG,
   getLayerProductionPct,
-  getLohmannSandyFeedRequirementG,
-  normalizeLayerBreed,
 } from "../lib/layer-breed-standards";
 
 const router: IRouter = Router();
@@ -115,8 +113,6 @@ router.get("/summary", async (req, res): Promise<void> => {
   let currentLiveBirds = flock?.numberOfBirds ?? 0;
   let mortalityRate = 0;
   let dailyFeedRequirementKg = 0;
-  let dailyFeedRequirementMinKg: number | null = null;
-  let dailyFeedRequirementMaxKg: number | null = null;
   let expectedBodyWeightG: number | null = null;
   let projectedEggsPerDay = 0;
   let currentFeedPhase = "N/A";
@@ -139,25 +135,13 @@ router.get("/summary", async (req, res): Promise<void> => {
     mortalityRate = flock.numberOfBirds > 0 ? totalDead / flock.numberOfBirds : 0;
 
     const currentWeek = Math.floor(flockAgeWeeks);
-    const sandyFeedRange = normalizeLayerBreed(flock.breed) === "lohmann_sandy"
-      ? getLohmannSandyFeedRequirementG(currentWeek)
-      : null;
-    const feedPerBird = sandyFeedRange
-      ? ((sandyFeedRange.min + sandyFeedRange.max) / 2) / 1000
-      : getIsaFeedPerBirdKg(flockAgeWeeks);
+    const feedPerBird = getIsaFeedPerBirdKg(flockAgeWeeks);
     dailyFeedRequirementKg = feedPerBird * currentLiveBirds;
-    if (sandyFeedRange) {
-      dailyFeedRequirementMinKg = (sandyFeedRange.min / 1000) * currentLiveBirds;
-      dailyFeedRequirementMaxKg = (sandyFeedRange.max / 1000) * currentLiveBirds;
-    }
     expectedBodyWeightG = getLayerBodyWeightG(flock.breed, currentWeek);
     currentFeedPhase = getPhaseForPreset(flockAgeWeeks, flock.feedFormulaPreset);
 
     const pct = getLayerProductionPct(flock.breed, currentWeek) / 100;
-    const projectionBirds = normalizeLayerBreed(flock.breed) === "lohmann_sandy"
-      ? flock.numberOfBirds
-      : currentLiveBirds;
-    projectedEggsPerDay = pct * projectionBirds;
+    projectedEggsPerDay = pct * currentLiveBirds;
   }
 
   const phaseColumns: Array<keyof typeof ingredientRows[0]> = [
@@ -237,10 +221,7 @@ router.get("/summary", async (req, res): Promise<void> => {
   const endWeek = flock?.endOfCycleWeek ?? 80;
   let fullCycleProjectedEggs = 0;
   for (let w = 1; w <= endWeek; w++) {
-    const projectionBirds = flock && normalizeLayerBreed(flock.breed) === "lohmann_sandy"
-      ? flock.numberOfBirds
-      : currentLiveBirds;
-    fullCycleProjectedEggs += (getLayerProductionPct(flock?.breed, w) / 100) * projectionBirds * 7;
+    fullCycleProjectedEggs += (getLayerProductionPct(flock?.breed, w) / 100) * currentLiveBirds * 7;
   }
 
   let fullCycleProjectedFeedCost = 0;
@@ -268,12 +249,7 @@ router.get("/summary", async (req, res): Promise<void> => {
       // Use midpoint of display week w (w-0.5 backend ageWeeks) for accurate
       // phase classification: week 1 → Pre Starter, week 2 → Starter, etc.
       const ageWeeks = w - 0.5;
-      const sandyFeedRange = normalizeLayerBreed(flock.breed) === "lohmann_sandy"
-        ? getLohmannSandyFeedRequirementG(w)
-        : null;
-      const feedPerBirdDay = sandyFeedRange
-        ? ((sandyFeedRange.min + sandyFeedRange.max) / 2) / 1000
-        : getIsaFeedPerBirdKg(ageWeeks);
+      const feedPerBirdDay = getIsaFeedPerBirdKg(ageWeeks);
       const weekFeed = feedPerBirdDay * currentLiveBirds * 7;
       const phase = getFeedPhase(ageWeeks);
       const phaseKey = phaseKeyMap2[phase.toLowerCase().replace(/\s/g, "")] ?? "starter";
@@ -381,8 +357,6 @@ router.get("/summary", async (req, res): Promise<void> => {
     flockStartDate: flock?.startDate ?? null,
     currentFeedPhase,
     dailyFeedRequirementKg,
-    dailyFeedRequirementMinKg,
-    dailyFeedRequirementMaxKg,
     expectedBodyWeightG,
     projectedEggsPerDay,
     marketPricePerTray,

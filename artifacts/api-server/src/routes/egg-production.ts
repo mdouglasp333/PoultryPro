@@ -6,7 +6,7 @@ import {
   UpdateEggProductionWeekBody,
   UpdateEggProductionWeekResponse,
 } from "@workspace/api-zod";
-import { getLayerProductionPct, normalizeLayerBreed } from "../lib/layer-breed-standards";
+import { getLayerProductionPct } from "../lib/layer-breed-standards";
 
 const router: IRouter = Router();
 
@@ -103,10 +103,7 @@ router.get("/egg-production", async (req, res): Promise<void> => {
     // For the current partial week project only days elapsed so far;
     // for past and future weeks use the full 7-day period.
     const projDays     = w === currentWeekNum ? daysInCurrentWeek : 7;
-    const projectionBirds = normalizeLayerBreed(flock.breed) === "lohmann_sandy"
-      ? flock.numberOfBirds
-      : liveBirds;
-    const projectedEggs = productionPct * projectionBirds * projDays;
+    const projectedEggs = productionPct * liveBirds * projDays;
 
     // Actual eggs: daily records take priority over manual entries
     let actualEggs = 0;
@@ -139,9 +136,7 @@ router.put("/egg-production", async (req, res): Promise<void> => {
 
   const [flock] = await db.select().from(flocksTable).where(eq(flocksTable.id, flockId)).limit(1);
   if (!flock) { res.status(404).json({ error: "Active flock not found" }); return; }
-  const effectiveBirds = normalizeLayerBreed(flock.breed) === "lohmann_sandy"
-    ? flock.numberOfBirds
-    : flock.numberOfBirds * (1 - 0.005);
+  const effectiveBirds = flock.numberOfBirds * (1 - 0.005);
   const productionPct = getLayerProductionPct(flock.breed, parsed.data.week) / 100;
   const projectedEggs = productionPct * effectiveBirds * 7;
 
