@@ -24,6 +24,8 @@ export default function EggProductionPage() {
   const { user } = useAuth();
   const { activeFlock } = useFlock();
   const isUser = user?.role === "user";
+  const isLohmannSandy = activeFlock?.breed === "lohmann_sandy";
+  const projectionStartWeek = isLohmannSandy ? 19 : 18;
   const [logOpen, setLogOpen] = useState(false);
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
 
@@ -46,21 +48,24 @@ export default function EggProductionPage() {
   const _cwDays = Math.round((summary?.flockAgeWeeks ?? 0) * 7);
   const currentWeek = Math.floor(_cwDays / 7);
 
-  // Effective birds for computing actual lay rate on pre-18 weeks
-  const effectiveBirds = (activeFlock?.numberOfBirds ?? 0) * 0.995;
+  // Effective birds for computing actual lay rate before the standard curve.
+  const effectiveBirds = isLohmannSandy
+    ? (activeFlock?.numberOfBirds ?? 0)
+    : (activeFlock?.numberOfBirds ?? 0) * 0.995;
 
-  // Compute actual lay % for any week (used for pre-18 weeks that have actual eggs)
+  // Compute actual lay % for weeks that only have actual eggs.
   const actualLayPct = (actualEggs: number): number =>
     effectiveBirds > 0 ? (actualEggs / (effectiveBirds * 7)) * 100 : 0;
 
-  // Rows shown in the table: pre-18 weeks that are ≤ currentWeek or have eggs, plus all weeks 18+
+  // Start at the selected breed's first projection week; retain any earlier
+  // rows only when the farm actually recorded eggs for them.
   const tableRows = (production ?? []).filter(row =>
-    row.week >= 18 || row.week <= currentWeek || (row.actualEggs ?? 0) > 0
+    row.week >= projectionStartWeek || (row.actualEggs ?? 0) > 0
   );
 
-  // Chart data: standard projected curve from week 18 onward + actual dots for ALL weeks
+  // Standard projected curve from the selected breed's first week.
   const chartData = (production ?? [])
-    .filter(row => row.week >= 18 || (row.actualEggs ?? 0) > 0)
+    .filter(row => row.week >= projectionStartWeek || (row.actualEggs ?? 0) > 0)
     .map(row => ({
       week: row.week,
       projected: row.productionPct > 0 ? Math.round(row.projectedEggs) : null,
@@ -87,6 +92,9 @@ export default function EggProductionPage() {
   const viewLabel = viewRecord ? formatViewLabel(viewRecord.date) : null;
 
   const currentLiveBirds = summary?.currentLiveBirds ?? (activeFlock?.numberOfBirds ?? 0);
+  const layRateBirds = isLohmannSandy
+    ? (activeFlock?.numberOfBirds ?? 0)
+    : currentLiveBirds;
 
   // Derive the production week for the viewed date so projected/day and target lay rate
   // reflect the flock's actual curve on that specific day.
@@ -103,7 +111,8 @@ export default function EggProductionPage() {
 
   // For the current (partial) week the API stores projectedEggs as
   // productionPct × birds × daysElapsed, so dividing by 7 undershoots.
-  // Use summary.projectedEggsPerDay (= productionPct × currentLiveBirds) for that week.
+  // Use summary.projectedEggsPerDay for that week; its denominator follows
+  // the selected breed standard (hens housed for LOHMANN Sandy).
   // For completed past weeks projectedEggs = productionPct × birds × 7, so ÷7 is correct.
   const projectedPerDay = (() => {
     if (!viewWeekRow) return summary?.projectedEggsPerDay ?? 0;
@@ -113,11 +122,11 @@ export default function EggProductionPage() {
   // productionPct is already the lay rate fraction for that week.
   const targetLayRate    = viewWeekRow
     ? viewWeekRow.productionPct * 100
-    : (currentLiveBirds > 0 ? (projectedPerDay / currentLiveBirds) * 100 : null);
+    : (layRateBirds > 0 ? (projectedPerDay / layRateBirds) * 100 : null);
 
   const viewActual    = viewRecord?.eggsCollected ?? null;
-  const actualLayRate = viewActual != null && currentLiveBirds > 0
-    ? (viewActual / currentLiveBirds) * 100 : null;
+  const actualLayRate = viewActual != null && layRateBirds > 0
+    ? (viewActual / layRateBirds) * 100 : null;
   const dailyPerf     = viewActual != null && projectedPerDay > 0
     ? (viewActual / projectedPerDay) * 100 : null;
 
@@ -159,7 +168,9 @@ export default function EggProductionPage() {
           <p className="text-sm text-muted-foreground mt-1">
             Performance standard: {activeFlock?.breed === "lohmann_sandy" ? "LOHMANN Sandy" : "ISA Brown"}
           </p>
-        <p className="text-muted-foreground mt-2">Log actual eggs collected per week against projected targets. Early laying (before Week 18) is captured with actual lay rate shown.</p>
+        <p className="text-muted-foreground mt-2">
+          Log actual eggs collected per week against projected targets. Early laying (before Week {projectionStartWeek}) is captured with actual lay rate shown.
+        </p>
       </div>
 
       {/* Summary stat cards */}
@@ -172,7 +183,7 @@ export default function EggProductionPage() {
         <div className="bg-card rounded-2xl border border-border px-6 py-4 shadow-sm">
           <p className="text-xs text-muted-foreground uppercase tracking-wide font-medium mb-1">Projected to Date</p>
           <p className="text-2xl font-display font-bold text-primary">{Math.round(totalProjectedToDate).toLocaleString()}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">Through Week {currentWeek} (Wks 18+)</p>
+          <p className="text-xs text-muted-foreground mt-0.5">Through Week {currentWeek} (Wks {projectionStartWeek}+)</p>
         </div>
         <div className="bg-card rounded-2xl border border-border px-6 py-4 shadow-sm">
           <div className="flex items-center justify-between mb-1">
@@ -247,11 +258,15 @@ export default function EggProductionPage() {
 
             {/* Target lay rate */}
             <div className="bg-muted/20 border border-border rounded-xl px-4 py-3">
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">Target Lay Rate</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">
+                Target Lay Rate{isLohmannSandy ? " (H.H.)" : ""}
+              </p>
               <p className="text-xl font-display font-bold text-foreground">
                 {targetLayRate != null ? `${targetLayRate.toFixed(1)}%` : "—"}
               </p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">{currentLiveBirds.toLocaleString()} live birds</p>
+              <p className="text-[10px] text-muted-foreground mt-0.5">
+                {layRateBirds.toLocaleString()} {isLohmannSandy ? "hens housed" : "live birds"}
+              </p>
             </div>
 
             {/* Actual lay rate */}
@@ -262,7 +277,9 @@ export default function EggProductionPage() {
                   ? "bg-green-50 border-green-200"
                   : "bg-amber-50 border-amber-200"
             }`}>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">Actual Lay Rate</p>
+              <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-medium mb-1">
+                Actual Lay Rate{isLohmannSandy ? " (H.H.)" : ""}
+              </p>
               <p className={`text-xl font-display font-bold ${
                 actualLayRate == null ? "text-muted-foreground" :
                 actualLayRate >= (targetLayRate ?? 0) ? "text-green-700" : "text-amber-700"
@@ -337,7 +354,9 @@ export default function EggProductionPage() {
         <div className="flex items-center justify-between mb-6">
           <div>
             <h2 className="font-display font-bold text-lg">Expected vs Actual Egg Production</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">Standard projection from Week 18 — actual dots appear for any week with recorded eggs</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Standard projection from Week {projectionStartWeek} — actual dots appear for any week with recorded eggs
+            </p>
           </div>
           <div className="flex items-center gap-4 text-xs">
             <span className="flex items-center gap-1.5">
@@ -443,7 +462,9 @@ export default function EggProductionPage() {
               <thead>
                 <tr className="bg-muted/30 text-muted-foreground text-xs uppercase tracking-wide">
                   <th className="px-6 py-3 text-center font-medium">Week</th>
-                  <th className="px-6 py-3 text-center font-medium">Lay Rate</th>
+                  <th className="px-6 py-3 text-center font-medium">
+                    {isLohmannSandy ? "Lay Rate per H.H." : "Lay Rate"}
+                  </th>
                   <th className="px-6 py-3 text-right font-medium">Projected Eggs</th>
                   <th className="px-6 py-3 text-left font-medium">Actual Eggs</th>
                   <th className="px-6 py-3 text-center font-medium">Variance</th>
@@ -460,9 +481,9 @@ export default function EggProductionPage() {
                   const isCurrent = row.week === currentWeek;
 
                   // Lay rate display:
-                  // - Standard weeks (18+): standard productionPct
-                  // - Pre-18 with actual eggs: actual rate from eggs / (birds × 7)
-                  // - Pre-18 no eggs: "—"
+                  // - Standard weeks: selected-breed productionPct
+                   // - Earlier weeks with actual eggs: actual rate from eggs / (birds × 7)
+                   // - Earlier weeks with no eggs: "—"
                   let layRateDisplay: string;
                   if (!isPreLaying) {
                     layRateDisplay = `${(row.productionPct * 100).toFixed(1)}%`;

@@ -3,7 +3,12 @@ import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable
 import { GetSummaryResponse } from "@workspace/api-zod";
 import { and, asc, eq, lt, sum, sql } from "drizzle-orm";
 import { TtlCache } from "../lib/cache";
-import { getLayerProductionPct } from "../lib/layer-breed-standards";
+import {
+  getLayerBodyWeightG,
+  getLayerProductionPct,
+  getLohmannSandyFeedRequirementG,
+  normalizeLayerBreed,
+} from "../lib/layer-breed-standards";
 
 const router: IRouter = Router();
 
@@ -35,7 +40,7 @@ function getPhaseForPreset(ageWeeks: number, preset: string | null | undefined):
   return getFeedPhase(ageWeeks);
 }
 
-function getFeedPerBirdKg(ageWeeks: number): number {
+function getIsaFeedPerBirdKg(ageWeeks: number): number {
   // Per-week rates sourced from Excel (backend ageWeeks = daysPassed / 7)
   if (ageWeeks <  1) return 0.011;
   if (ageWeeks <  2) return 0.019;
@@ -110,6 +115,9 @@ router.get("/summary", async (req, res): Promise<void> => {
   let currentLiveBirds = flock?.numberOfBirds ?? 0;
   let mortalityRate = 0;
   let dailyFeedRequirementKg = 0;
+  let dailyFeedRequirementMinKg: number | null = null;
+  let dailyFeedRequirementMaxKg: number | null = null;
+  let expectedBodyWeightG: number | null = null;
   let projectedEggsPerDay = 0;
   let currentFeedPhase = "N/A";
 
@@ -130,13 +138,26 @@ router.get("/summary", async (req, res): Promise<void> => {
     currentLiveBirds = flock.numberOfBirds - totalDead - totalSold;
     mortalityRate = flock.numberOfBirds > 0 ? totalDead / flock.numberOfBirds : 0;
 
-    const feedPerBird = getFeedPerBirdKg(flockAgeWeeks);
+    const currentWeek = Math.floor(flockAgeWeeks);
+    const sandyFeedRange = normalizeLayerBreed(flock.breed) === "lohmann_sandy"
+      ? getLohmannSandyFeedRequirementG(currentWeek)
+      : null;
+    const feedPerBird = sandyFeedRange
+      ? ((sandyFeedRange.min + sandyFeedRange.max) / 2) / 1000
+      : getIsaFeedPerBirdKg(flockAgeWeeks);
     dailyFeedRequirementKg = feedPerBird * currentLiveBirds;
+    if (sandyFeedRange) {
+      dailyFeedRequirementMinKg = (sandyFeedRange.min / 1000) * currentLiveBirds;
+      dailyFeedRequirementMaxKg = (sandyFeedRange.max / 1000) * currentLiveBirds;
+    }
+    expectedBodyWeightG = getLayerBodyWeightG(flock.breed, currentWeek);
     currentFeedPhase = getPhaseForPreset(flockAgeWeeks, flock.feedFormulaPreset);
 
-    const currentWeek = Math.floor(flockAgeWeeks);
     const pct = getLayerProductionPct(flock.breed, currentWeek) / 100;
-    projectedEggsPerDay = pct * currentLiveBirds;
+    const projectionBirds = normalizeLayerBreed(flock.breed) === "lohmann_sandy"
+      ? flock.numberOfBirds
+      : currentLiveBirds;
+    projectedEggsPerDay = pct * projectionBirds;
   }
 
   const phaseColumns: Array<keyof typeof ingredientRows[0]> = [
@@ -216,7 +237,10 @@ router.get("/summary", async (req, res): Promise<void> => {
   const endWeek = flock?.endOfCycleWeek ?? 80;
   let fullCycleProjectedEggs = 0;
   for (let w = 1; w <= endWeek; w++) {
-    fullCycleProjectedEggs += (getProductionPct(w) / 100) * currentLiveBirds * 7;
+    const projectionBirds = flock && normalizeLayerBreed(flock.breed) === "lohmann_sandy"
+      ? flock.numberOfBirds
+      : currentLiveBirds;
+    fullCycleProjectedEggs += (getLayerProductionPct(flock?.breed, w) / 100) * projectionBirds * 7;
   }
 
   let fullCycleProjectedFeedCost = 0;
@@ -244,7 +268,12 @@ router.get("/summary", async (req, res): Promise<void> => {
       // Use midpoint of display week w (w-0.5 backend ageWeeks) for accurate
       // phase classification: week 1 → Pre Starter, week 2 → Starter, etc.
       const ageWeeks = w - 0.5;
-      const feedPerBirdDay = getFeedPerBirdKg(ageWeeks);
+      const sandyFeedRange = normalizeLayerBreed(flock.breed) === "lohmann_sandy"
+        ? getLohmannSandyFeedRequirementG(w)
+        : null;
+      const feedPerBirdDay = sandyFeedRange
+        ? ((sandyFeedRange.min + sandyFeedRange.max) / 2) / 1000
+        : getIsaFeedPerBirdKg(ageWeeks);
       const weekFeed = feedPerBirdDay * currentLiveBirds * 7;
       const phase = getFeedPhase(ageWeeks);
       const phaseKey = phaseKeyMap2[phase.toLowerCase().replace(/\s/g, "")] ?? "starter";
@@ -352,6 +381,9 @@ router.get("/summary", async (req, res): Promise<void> => {
     flockStartDate: flock?.startDate ?? null,
     currentFeedPhase,
     dailyFeedRequirementKg,
+    dailyFeedRequirementMinKg,
+    dailyFeedRequirementMaxKg,
+    expectedBodyWeightG,
     projectedEggsPerDay,
     marketPricePerTray,
     profitMarginPct,

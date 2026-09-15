@@ -347,6 +347,7 @@ export default function Dashboard() {
 
       {/* Today at a Glance */}
       {(() => {
+        const isLohmannSandy = activeFlock?.breed === "lohmann_sandy";
         // Expected bird weight (g) by week — exact values from Excel Feed Calculator sheet
         const weightByWeek: Record<number, number> = {
           0:60.5,1:60.5,2:120,3:175,4:245,5:341,6:440,7:541,8:630,9:720,
@@ -360,15 +361,28 @@ export default function Dashboard() {
           66:1925,67:1925,68:1925,69:1925,70:1925,71:1930,72:1930,73:1930,
           74:1935,75:1935,76:1940,77:1940,78:1940,79:1940,80:1940,
         };
-        const wKey = Math.min(ageWeeks, 80);
-        const birdWeight = weightByWeek[wKey] ?? weightByWeek[80];
+        const wKey = Math.min(ageWeeks, isLohmannSandy ? 100 : 80);
+        const birdWeight = isLohmannSandy
+          ? (data.expectedBodyWeightG ?? null)
+          : (weightByWeek[wKey] ?? weightByWeek[80]);
+        const sandyFeedHasRange = isLohmannSandy
+          && data.dailyFeedRequirementMinKg != null
+          && data.dailyFeedRequirementMaxKg != null;
 
         const glanceStats = [
           {
             icon: Wheat,
             label: "Daily Feed Required",
-            value: `${(data.dailyFeedRequirementKg || 0).toFixed(1)} kg`,
-            sub: `${((data.dailyFeedRequirementKg || 0) / (data.currentLiveBirds || 1) * 1000).toFixed(0)} g/bird/day`,
+            value: sandyFeedHasRange
+              ? `${data.dailyFeedRequirementMinKg!.toFixed(1)}–${data.dailyFeedRequirementMaxKg!.toFixed(1)} kg`
+              : isLohmannSandy
+                ? "Ad libitum"
+                : `${(data.dailyFeedRequirementKg || 0).toFixed(1)} kg`,
+            sub: sandyFeedHasRange
+              ? `${Math.round(data.dailyFeedRequirementMinKg! / (data.currentLiveBirds || 1) * 1000)}–${Math.round(data.dailyFeedRequirementMaxKg! / (data.currentLiveBirds || 1) * 1000)} g/bird/day · LOHMANN guide`
+              : isLohmannSandy
+                ? "LOHMANN guide gives no fixed pre-production intake"
+                : `${((data.dailyFeedRequirementKg || 0) / (data.currentLiveBirds || 1) * 1000).toFixed(0)} g/bird/day`,
             color: "text-amber-600",
             bg: "bg-amber-50",
             border: "border-amber-200",
@@ -385,8 +399,12 @@ export default function Dashboard() {
           {
             icon: Scale,
             label: `Bird Weight — Week ${wKey}`,
-            value: birdWeight >= 1000 ? `${(birdWeight / 1000).toFixed(2)} kg` : `${birdWeight} g`,
-            sub: "Standard layer target",
+            value: birdWeight == null
+              ? "—"
+              : birdWeight >= 1000
+                ? `${(birdWeight / 1000).toFixed(3)} kg`
+                : `${birdWeight} g`,
+            sub: isLohmannSandy ? "LOHMANN Sandy guide average" : "Standard layer target",
             color: "text-green-600",
             bg: "bg-green-50",
             border: "border-green-200",

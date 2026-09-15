@@ -327,7 +327,7 @@ components:
       properties:
         id:
           type: integer
-        farmName:
+        name:
           type: string
         numberOfBirds:
           type: integer
@@ -363,7 +363,7 @@ components:
           type: number
       required:
         - id
-        - farmName
+        - name
         - numberOfBirds
         - startDate
         - profitMarginPct
@@ -374,7 +374,7 @@ components:
     FlockInput:
       type: object
       properties:
-        farmName:
+        name:
           type: string
         numberOfBirds:
           type: integer
@@ -400,8 +400,16 @@ components:
         breed:
           type: string
           enum: [isa_brown, lohmann_sandy]
+        birdType:
+          type: string
+        feedFormulaPreset:
+          type: string
+        targetHarvestWeightG:
+          type: integer
+        pricePerKgLiveWeightUgx:
+          type: number
       required:
-        - farmName
+        - name
         - numberOfBirds
         - startDate
         - profitMarginPct
@@ -596,8 +604,19 @@ components:
           type: number
         totalEggRevenue:
           type: number
+        totalEggSalesRevenue:
+          type: number
+          default: 0
+        totalBirdSalesRevenue:
+          type: number
+          default: 0
         totalCullRevenue:
           type: number
+        totalPooRevenue:
+          type: number
+        totalRefunds:
+          type: number
+          default: 0
         totalRevenue:
           type: number
         netProfit:
@@ -616,12 +635,30 @@ components:
           type: number
         flockAgeWeeks:
           type: number
+        flockStartDate:
+          type: ["string", "null"]
         currentFeedPhase:
           type: string
         dailyFeedRequirementKg:
           type: number
+        dailyFeedRequirementMinKg:
+          type: ["number", "null"]
+        dailyFeedRequirementMaxKg:
+          type: ["number", "null"]
+        expectedBodyWeightG:
+          type: ["number", "null"]
         projectedEggsPerDay:
           type: number
+        marketPricePerTray:
+          type: number
+        profitMarginPct:
+          type: number
+        marketVsSuggestedDiff:
+          type: number
+        nextNcdIbDate:
+          type: ["string", "null"]
+        nextDewormingDate:
+          type: ["string", "null"]
       required:
         - totalFeedCost
         - totalOtherExpenses

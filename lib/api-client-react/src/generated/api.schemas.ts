@@ -78,6 +78,7 @@ export interface ActiveFlock {
   startDate: string;
   birdType: string;
   breed?: "isa_brown" | "lohmann_sandy";
+  feedFormulaPreset?: string;
   targetHarvestWeightG?: number;
   pricePerKgLiveWeightUgx?: number;
 }
@@ -186,6 +187,9 @@ export interface Summary {
   flockStartDate?: string;
   currentFeedPhase?: string;
   dailyFeedRequirementKg?: number;
+  dailyFeedRequirementMinKg?: number | null;
+  dailyFeedRequirementMaxKg?: number | null;
+  expectedBodyWeightG?: number | null;
   projectedEggsPerDay?: number;
   marketPricePerTray?: number;
   profitMarginPct?: number;

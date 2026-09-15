@@ -41,6 +41,7 @@ router.get("/active-flock", async (req, res): Promise<void> => {
     startDate: flock.startDate,
     birdType: flock.birdType ?? "layer",
     breed: flock.breed ?? "isa_brown",
+    feedFormulaPreset: flock.feedFormulaPreset ?? "klc5",
     targetHarvestWeightG: flock.targetHarvestWeightG ?? 2000,
     pricePerKgLiveWeightUgx: flock.pricePerKgLiveWeightUgx ?? 7000,
   });
