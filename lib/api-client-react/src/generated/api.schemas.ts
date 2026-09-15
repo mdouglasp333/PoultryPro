@@ -22,6 +22,7 @@ export interface Flock {
   feeders?: number;
   drinkers?: number;
   nestBoxes?: number;
+  breed?: "isa_brown" | "lohmann_sandy";
 }
 
 export interface FlockInput {
@@ -36,6 +37,11 @@ export interface FlockInput {
   feeders?: number;
   drinkers?: number;
   nestBoxes?: number;
+  breed?: "isa_brown" | "lohmann_sandy";
+  birdType?: string;
+  feedFormulaPreset?: string;
+  targetHarvestWeightG?: number;
+  pricePerKgLiveWeightUgx?: number;
 }
 
 /** Summary info about a flock (for list views) */
@@ -47,6 +53,7 @@ export interface FlockSummary {
   isActive: boolean;
   createdAt: string;
   birdType?: string;
+  breed?: "isa_brown" | "lohmann_sandy";
 }
 
 /** Input for creating a new flock */
@@ -54,6 +61,8 @@ export interface CreateFlockInput {
   name: string;
   numberOfBirds?: number;
   startDate: string;
+  birdType?: string;
+  breed?: "isa_brown" | "lohmann_sandy";
   profitMarginPct?: number;
   avgMarketEggPriceTray?: number;
   expectedSalePriceSpentHen?: number;
@@ -68,6 +77,7 @@ export interface ActiveFlock {
   numberOfBirds: number;
   startDate: string;
   birdType: string;
+  breed?: "isa_brown" | "lohmann_sandy";
   targetHarvestWeightG?: number;
   pricePerKgLiveWeightUgx?: number;
 }

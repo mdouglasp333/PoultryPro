@@ -40,6 +40,7 @@ router.get("/active-flock", async (req, res): Promise<void> => {
     numberOfBirds: flock.numberOfBirds,
     startDate: flock.startDate,
     birdType: flock.birdType ?? "layer",
+    breed: flock.breed ?? "isa_brown",
     targetHarvestWeightG: flock.targetHarvestWeightG ?? 2000,
     pricePerKgLiveWeightUgx: flock.pricePerKgLiveWeightUgx ?? 7000,
   });
@@ -91,6 +92,7 @@ router.get("/flocks", async (req, res): Promise<void> => {
     isActive: f.isActive,
     createdAt: f.createdAt,
     birdType: f.birdType ?? "layer",
+    breed: f.breed ?? "isa_brown",
   })));
 });
 
@@ -107,6 +109,7 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
     numberOfBirds?: number;
     startDate: string;
     birdType?: string;
+    breed?: string;
     targetHarvestWeightG?: number;
     pricePerKgLiveWeightUgx?: number;
     profitMarginPct?: number;
@@ -130,6 +133,7 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
       numberOfBirds: body.numberOfBirds ?? 200,
       startDate: body.startDate,
       birdType: body.birdType ?? "layer",
+      breed: isBroiler ? "isa_brown" : (body.breed === "lohmann_sandy" ? "lohmann_sandy" : "isa_brown"),
       targetHarvestWeightG: body.targetHarvestWeightG ?? 2000,
       pricePerKgLiveWeightUgx: body.pricePerKgLiveWeightUgx ?? 7000,
       profitMarginPct: body.profitMarginPct ?? 0.3,
@@ -153,6 +157,7 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
     numberOfBirds: flock.numberOfBirds,
     startDate: flock.startDate,
     birdType: flock.birdType,
+    breed: flock.breed,
     isActive: flock.isActive,
   });
 });

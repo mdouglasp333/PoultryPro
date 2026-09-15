@@ -25,6 +25,7 @@ const flockSchema = z.object({
   nestBoxes: z.coerce.number().optional(),
   pricePerKgLiveWeightUgx: z.coerce.number().min(0).optional(),
   targetHarvestWeightG: z.coerce.number().min(0).optional(),
+  breed: z.enum(["isa_brown", "lohmann_sandy"]).optional(),
 });
 
 export default function Settings() {
@@ -41,6 +42,7 @@ export default function Settings() {
       avgMarketEggPriceTray: 0, expectedSalePriceSpentHen: 0, endOfCycleWeek: 80,
       floorSpaceSqm: 0, feeders: 0, drinkers: 0, nestBoxes: 0,
       pricePerKgLiveWeightUgx: 7000, targetHarvestWeightG: 2000,
+      breed: "isa_brown",
     }
   });
 
@@ -103,6 +105,14 @@ export default function Settings() {
             <Field label="End of Cycle (Weeks)">
               <input type="number" {...form.register("endOfCycleWeek")} className="input-styled" />
             </Field>
+            {!isBroiler && (
+              <Field label="Layer Breed">
+                <select {...(form.register as any)("breed")} className="input-styled">
+                  <option value="isa_brown">ISA Brown</option>
+                  <option value="lohmann_sandy">LOHMANN Sandy</option>
+                </select>
+              </Field>
+            )}
           </div>
         </div>
 

@@ -19,6 +19,7 @@ export const flocksTable = pgTable("flocks", {
   nestBoxes: integer("nest_boxes").default(41),
   feedFormulaPreset: text("feed_formula_preset").default("klc5"),
   birdType: text("bird_type").notNull().default("layer"),
+  breed: text("breed").notNull().default("isa_brown"),
   targetHarvestWeightG: integer("target_harvest_weight_g").default(2000),
   pricePerKgLiveWeightUgx: real("price_per_kg_live_weight_ugx").default(7000),
   isActive: boolean("is_active").notNull().default(true),

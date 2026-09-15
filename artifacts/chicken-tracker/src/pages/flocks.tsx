@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { Layers, Plus, X, Loader2, Archive, CheckCircle2, ArrowRightLeft, Drumstick, Egg, ChevronRight, ArrowLeft, Trash2 } from "lucide-react";
 
 type BirdType = "layer" | "broiler";
+type LayerBreed = "isa_brown" | "lohmann_sandy";
 type CreateStep = "choose-type" | "fill-details";
 
 export default function FlocksPage() {
@@ -42,11 +43,13 @@ export default function FlocksPage() {
   const [numberOfBirds, setNumberOfBirds] = useState("200");
   const [startDate, setStartDate] = useState(new Date().toISOString().split("T")[0]);
   const [birdType, setBirdType] = useState<BirdType | null>(null);
+  const [breed, setBreed] = useState<LayerBreed>("isa_brown");
   const [createError, setCreateError] = useState("");
 
   const openCreate = () => {
     setCreateStep("choose-type");
     setBirdType(null);
+    setBreed("isa_brown");
     setName("");
     setNumberOfBirds("200");
     setStartDate(new Date().toISOString().split("T")[0]);
@@ -67,7 +70,7 @@ export default function FlocksPage() {
     if (!startDate) { setCreateError("Start date is required."); return; }
 
     createMutation.mutate(
-      { name: name.trim(), numberOfBirds: parseInt(numberOfBirds, 10) || 200, startDate, birdType: birdType! } as any,
+      { name: name.trim(), numberOfBirds: parseInt(numberOfBirds, 10) || 200, startDate, birdType: birdType!, breed: isBroiler ? undefined : breed },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ["/api/flocks"] });
@@ -236,6 +239,20 @@ export default function FlocksPage() {
                       }`}
                     />
                   </div>
+                  {!isBroiler && (
+                    <div>
+                      <label className="block text-sm font-semibold text-foreground mb-1.5">Layer Breed</label>
+                      <select
+                        value={breed}
+                        onChange={e => setBreed(e.target.value as LayerBreed)}
+                        className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-sm"
+                      >
+                        <option value="isa_brown">ISA Brown</option>
+                        <option value="lohmann_sandy">LOHMANN Sandy</option>
+                      </select>
+                      <p className="text-xs text-muted-foreground mt-1">Dashboard and egg-production targets follow this breed.</p>
+                    </div>
+                  )}
 
                   {createError && (
                     <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{createError}</p>
@@ -332,7 +349,9 @@ export default function FlocksPage() {
                     )}
                   </div>
                   <p className="text-sm text-muted-foreground mt-0.5">
-                    {flock.numberOfBirds.toLocaleString()} birds · Started {new Date(flock.startDate).toLocaleDateString()}
+                    {flock.numberOfBirds.toLocaleString()} birds
+                    {!flockIsBroiler && ` · ${(flock as any).breed === "lohmann_sandy" ? "LOHMANN Sandy" : "ISA Brown"}`}
+                    {" · "}Started {new Date(flock.startDate).toLocaleDateString()}
                   </p>
                 </div>
 

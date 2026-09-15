@@ -3,6 +3,7 @@ import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable
 import { GetSummaryResponse } from "@workspace/api-zod";
 import { and, asc, eq, lt, sum, sql } from "drizzle-orm";
 import { TtlCache } from "../lib/cache";
+import { getLayerProductionPct } from "../lib/layer-breed-standards";
 
 const router: IRouter = Router();
 
@@ -67,22 +68,6 @@ function getFeedPerBirdKg(ageWeeks: number): number {
   if (ageWeeks < 29) return 0.123;
   if (ageWeeks < 30) return 0.124;
   return 0.125;
-}
-
-const PRODUCTION_PCT_TABLE: Record<number, number> = {
-  18: 3, 19: 11, 20: 31.1, 21: 49.2, 22: 66.8, 23: 82.2, 24: 90.3,
-  25: 93, 26: 94, 27: 94.8, 28: 95.4, 29: 95.7, 30: 96, 31: 96, 32: 96,
-  33: 95.9, 34: 95.8, 35: 95.6, 36: 95.5, 37: 95.2, 38: 95, 39: 94.8,
-  40: 94.6, 41: 94.5, 42: 94.3, 43: 94, 44: 93.8, 45: 93.6, 46: 93.3,
-  47: 93, 48: 92.5, 49: 92.2, 50: 91.9, 51: 91.6, 52: 91.3, 53: 91,
-  54: 90.7, 55: 90.4, 56: 90, 57: 89.6, 58: 89.2, 59: 88.8, 60: 88,
-  61: 87.6, 62: 87.1, 63: 86.7, 64: 86.2, 65: 85.8, 66: 85.3, 67: 84.8,
-  68: 84.4, 69: 83.9, 70: 83.4, 71: 82.9, 72: 82.4, 73: 81.9, 74: 81.5,
-  75: 81, 76: 80.5, 77: 80, 78: 79.5, 79: 79.1, 80: 78.6,
-};
-
-function getProductionPct(week: number): number {
-  return PRODUCTION_PCT_TABLE[week] ?? 0;
 }
 
 router.get("/summary", async (req, res): Promise<void> => {
@@ -150,7 +135,7 @@ router.get("/summary", async (req, res): Promise<void> => {
     currentFeedPhase = getPhaseForPreset(flockAgeWeeks, flock.feedFormulaPreset);
 
     const currentWeek = Math.floor(flockAgeWeeks);
-    const pct = getProductionPct(currentWeek) / 100;
+    const pct = getLayerProductionPct(flock.breed, currentWeek) / 100;
     projectedEggsPerDay = pct * currentLiveBirds;
   }
 

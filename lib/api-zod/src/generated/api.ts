@@ -32,6 +32,7 @@ export const GetFlockResponse = zod.object({
   nestBoxes: zod.number().optional(),
   feedFormulaPreset: zod.string().optional(),
   birdType: zod.string().optional(),
+  breed: zod.string().optional(),
   targetHarvestWeightG: zod.number().optional(),
   pricePerKgLiveWeightUgx: zod.number().optional(),
 });
@@ -51,6 +52,11 @@ export const UpdateFlockBody = zod.object({
   feeders: zod.number().optional(),
   drinkers: zod.number().optional(),
   nestBoxes: zod.number().optional(),
+  breed: zod.enum(["isa_brown", "lohmann_sandy"]).optional(),
+  birdType: zod.string().optional(),
+  feedFormulaPreset: zod.string().optional(),
+  targetHarvestWeightG: zod.number().optional(),
+  pricePerKgLiveWeightUgx: zod.number().optional(),
 });
 
 export const UpdateFlockResponse = zod.object({
@@ -68,6 +74,7 @@ export const UpdateFlockResponse = zod.object({
   nestBoxes: zod.number().optional(),
   feedFormulaPreset: zod.string().optional(),
   birdType: zod.string().optional(),
+  breed: zod.string().optional(),
   targetHarvestWeightG: zod.number().optional(),
   pricePerKgLiveWeightUgx: zod.number().optional(),
 });
@@ -92,6 +99,7 @@ export const GetFlocksResponseItem = zod.object({
   isActive: zod.boolean(),
   createdAt: zod.string(),
   birdType: zod.string().optional(),
+  breed: zod.string().optional(),
 });
 export const GetFlocksResponse = zod.array(GetFlocksResponseItem);
 
@@ -103,6 +111,7 @@ export const CreateFlockBody = zod.object({
   numberOfBirds: zod.number().optional(),
   startDate: zod.string(),
   birdType: zod.string().optional(),
+  breed: zod.enum(["isa_brown", "lohmann_sandy"]).optional(),
   targetHarvestWeightG: zod.number().optional(),
   pricePerKgLiveWeightUgx: zod.number().optional(),
   profitMarginPct: zod.number().optional(),

@@ -350,6 +350,17 @@ components:
           type: integer
         nestBoxes:
           type: integer
+        breed:
+          type: string
+          enum: [isa_brown, lohmann_sandy]
+        birdType:
+          type: string
+        feedFormulaPreset:
+          type: string
+        targetHarvestWeightG:
+          type: integer
+        pricePerKgLiveWeightUgx:
+          type: number
       required:
         - id
         - farmName
@@ -386,6 +397,9 @@ components:
           type: integer
         nestBoxes:
           type: integer
+        breed:
+          type: string
+          enum: [isa_brown, lohmann_sandy]
       required:
         - farmName
         - numberOfBirds

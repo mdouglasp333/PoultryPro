@@ -156,6 +156,9 @@ export default function EggProductionPage() {
           <Egg className="w-8 h-8 text-secondary-foreground" />
           Egg Production Tracker
         </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Performance standard: {activeFlock?.breed === "lohmann_sandy" ? "LOHMANN Sandy" : "ISA Brown"}
+          </p>
         <p className="text-muted-foreground mt-2">Log actual eggs collected per week against projected targets. Early laying (before Week 18) is captured with actual lay rate shown.</p>
       </div>
 
