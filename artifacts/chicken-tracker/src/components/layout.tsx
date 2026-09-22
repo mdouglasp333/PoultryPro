@@ -423,7 +423,7 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="poultry-shell flex h-screen overflow-hidden">
 
       {/* ── Desktop sidebar (≥ lg) ── */}
       <aside className="hidden lg:flex w-64 flex-shrink-0 border-r border-border bg-sidebar flex-col shadow-xl shadow-black/5 z-20">

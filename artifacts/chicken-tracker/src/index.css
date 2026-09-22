@@ -141,18 +141,34 @@
     @apply font-sans antialiased bg-background text-foreground selection:bg-primary/20 selection:text-primary;
     background-image:
       radial-gradient(circle at 12% 8%, hsl(42 78% 88% / 0.88), transparent 28rem),
-      radial-gradient(circle at 88% 78%, hsl(105 30% 87% / 0.76), transparent 32rem),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cg fill='none' stroke='%238d7652' stroke-opacity='.14' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M42 118c42-55 93-70 127-45-4 43-35 82-95 104-18 7-35 12-52 14 15-16 29-35 42-55 22-34 44-53 68-59'/%3E%3Cpath d='M45 178c31-25 59-48 87-75M64 153l-7-28M82 134l-5-29M101 116l-2-27M65 157l28 2M85 138l29 1M106 119l27-2'/%3E%3Cpath d='M276 253c-29-37-64-47-87-29 4 29 25 55 65 69 12 4 23 7 35 8-11-10-21-23-30-36-15-23-30-35-46-39'/%3E%3Cpath d='M276 293c-22-16-41-31-61-49M263 276l5-19M250 263l4-19M237 251l2-18M263 278l-19 2M249 265l-20 2M234 253l-18 1'/%3E%3C/g%3E%3C/svg%3E");
+      radial-gradient(circle at 88% 78%, hsl(105 30% 87% / 0.76), transparent 32rem);
     background-attachment: fixed;
-    background-size: auto, auto, 360px 360px;
-    background-position: top left, bottom right, center top;
+    background-size: auto, auto;
+    background-position: top left, bottom right;
   }
 
   .dark body {
     background-image:
       radial-gradient(circle at 12% 8%, hsl(106 32% 20% / 0.32), transparent 28rem),
-      radial-gradient(circle at 88% 78%, hsl(35 55% 24% / 0.18), transparent 32rem),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'%3E%3Cg fill='none' stroke='%23eadfca' stroke-opacity='.035' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M42 118c42-55 93-70 127-45-4 43-35 82-95 104-18 7-35 12-52 14 15-16 29-35 42-55 22-34 44-53 68-59'/%3E%3Cpath d='M45 178c31-25 59-48 87-75M64 153l-7-28M82 134l-5-29M101 116l-2-27M65 157l28 2M85 138l29 1M106 119l27-2'/%3E%3C/g%3E%3C/svg%3E");
+      radial-gradient(circle at 88% 78%, hsl(35 55% 24% / 0.18), transparent 32rem);
+  }
+
+  .poultry-shell::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image: url("../../../attached_assets/generated_images/realistic-chicken-feathers.png");
+    background-repeat: repeat;
+    background-position: 110px 30px;
+    background-size: 520px 520px;
+    opacity: 0.13;
+    mix-blend-mode: multiply;
+  }
+
+  .dark .poultry-shell::before {
+    opacity: 0.055;
+    mix-blend-mode: screen;
   }
 
   h1, h2, h3, h4, h5, h6 {
