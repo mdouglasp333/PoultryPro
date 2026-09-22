@@ -307,7 +307,7 @@ export default function DailyRecords() {
 
   return (
     <Layout>
-      <div className="mb-8">
+      <div className="max-w-2xl mx-auto mb-8">
         <h1 className="text-3xl font-display font-bold text-foreground">Daily Records</h1>
         <p className="text-muted-foreground mt-1">
           {isPastDate
