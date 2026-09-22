@@ -16,12 +16,13 @@ import {
 } from "recharts";
 import { 
   Wallet, Egg, Bird, AlertTriangle, CalendarDays, CheckCircle2, Circle, BellRing, BellOff,
-  Wheat, Scale, CircleDollarSign, LayoutDashboard, Package
+  Wheat, Scale, CircleDollarSign, LayoutDashboard, Package, Lightbulb
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
 import { useFlock } from "@/lib/flock-context";
+import { getLayerLightingSchedule } from "@/lib/layer-lighting";
 import BroilerDashboard from "./broiler-dashboard";
 
 function layerFeedPerBird(ageWeeks: number): number {
@@ -216,6 +217,7 @@ export default function Dashboard() {
   const ageWeeks    = getFlockWeeks(totalDays);
   const ageDays     = totalDays % 7;
   const ageLabel    = formatFlockAge(totalDays);
+  const lightingSchedule = getLayerLightingSchedule(activeFlock?.breed, totalDays);
 
   const financialData = [
     { name: 'Revenue', value: data.totalRevenue, fill: 'hsl(var(--primary))' },
@@ -397,10 +399,19 @@ export default function Dashboard() {
             bg: "bg-green-50",
             border: "border-green-200",
           },
+          {
+            icon: Lightbulb,
+            label: "Lighting Schedule",
+            value: `${lightingSchedule.targetHours} hrs/day`,
+            sub: lightingSchedule.instruction,
+            color: "text-sky-700",
+            bg: "bg-sky-50",
+            border: "border-sky-200",
+          },
         ];
 
         return (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-8">
             {glanceStats.map(({ icon: Icon, label, value, sub, color, bg, border }) => (
               <div key={label} className={`flex items-center gap-4 rounded-2xl border ${border} ${bg} px-6 py-4 shadow-sm`}>
                 <div className={`w-12 h-12 rounded-xl ${bg} border ${border} flex items-center justify-center flex-shrink-0 shadow-inner`}>
