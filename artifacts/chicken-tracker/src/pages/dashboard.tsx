@@ -209,7 +209,7 @@ export default function Dashboard() {
     projectedEggsPerDay: 0
   };
 
-  const formatUGX = (val: number) => new Intl.NumberFormat('en-UG', { style: 'currency', currency: 'UGX', maximumFractionDigits: 0 }).format(val || 0);
+  const formatUGX = (val: number) => new Intl.NumberFormat('en-UG', { style: 'currency', currency: 'UGX', currencyDisplay: 'code', maximumFractionDigits: 0 }).format(val || 0);
   const formatNum = (val: number) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 }).format(val || 0);
 
   const _totalWeeks = data.flockAgeWeeks || 0;

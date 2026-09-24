@@ -159,7 +159,7 @@ export default function BroilerReport() {
   const netProfitUgx = data.netProfitUgx ?? (data.estimatedRevenueUgx - totalCostUgx);
   const archivedFlocks = flocks.filter(f => !f.isActive);
   const formatUGX = (v: number) =>
-    new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
+    new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", currencyDisplay: "code", maximumFractionDigits: 0 }).format(v || 0);
 
   const chartData = data.weightHistory.map(r => ({
     date: format(parseISO(r.date), "d MMM"),

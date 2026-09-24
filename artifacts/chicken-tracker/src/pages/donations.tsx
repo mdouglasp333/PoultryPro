@@ -10,7 +10,7 @@ import {
 import { format } from "date-fns";
 
 const formatUGX = (v: number) =>
-  new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v);
+  new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", currencyDisplay: "code", maximumFractionDigits: 0 }).format(v);
 
 function today() {
   return new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString().split("T")[0];

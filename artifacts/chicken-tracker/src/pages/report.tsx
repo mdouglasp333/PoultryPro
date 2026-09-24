@@ -1258,7 +1258,7 @@ function FinancialTab({
   const [profitBreakdownOpen, setProfitBreakdownOpen] = useState(false);
 
   const formatUGX = (v: number) =>
-    new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
+    new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", currencyDisplay: "code", maximumFractionDigits: 0 }).format(v || 0);
 
   const { data: farmData, isLoading: farmLoading } = useQuery({
     queryKey: ["/api/farm-financial-summary"],
@@ -1391,7 +1391,7 @@ function FinancialTab({
   const activeLoanBalance = activeLoans.reduce(
     (sum: number, l: any) => sum + Math.max(0, l.principal_ugx - l.total_repaid_principal), 0
   );
-  const fmtUgx = (v: number) => new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", maximumFractionDigits: 0 }).format(v || 0);
+  const fmtUgx = (v: number) => new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", currencyDisplay: "code", maximumFractionDigits: 0 }).format(v || 0);
 
   const eggInvoiceTotal = eggSales.reduce((acc, r) => acc + (r.totalUgx ?? 0), 0);
   const eggCollected    = eggSales.reduce((acc, r) => acc + (r.amountPaidUgx ?? 0), 0);
