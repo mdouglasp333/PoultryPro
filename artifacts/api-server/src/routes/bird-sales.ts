@@ -104,7 +104,7 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
       throw new Error("Give change cannot be combined with Apply Credit.");
     }
     cashChange = validateSaleChange(cashTenderedUgx, changeGivenUgx, resolvedAmountPaid);
-    if (cashChange && resolvedStatus !== "paid") throw new Error("Give change requires a fully paid sale.");
+    if (cashChange && resolvedStatus !== "paid" && resolvedStatus !== "overpaid") throw new Error("Give change requires a settled sale.");
   } catch (e) {
     res.status(400).json({ error: (e as Error).message }); return;
   }
@@ -192,8 +192,8 @@ router.patch("/bird-sales/:id/payment", async (req, res): Promise<void> => {
       const oldAmount = Math.round(existing.amountPaidUgx ?? 0);
       const delta = Math.round(newAmount) - oldAmount;
       const cashChange = validateSaleChange(cashTenderedUgx, changeGivenUgx, delta);
-      if (cashChange && (validStatus !== "paid" || existing.creditApplied)) {
-        throw new Error("Give change requires a cash payment that fully settles the sale.");
+      if (cashChange && (!["paid", "overpaid"].includes(validStatus) || existing.creditApplied)) {
+        throw new Error("Give change requires a cash payment that settles the sale.");
       }
 
       // Update the sale record

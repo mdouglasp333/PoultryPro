@@ -120,7 +120,7 @@ function printReceipt(sale: BirdSale) {
   const credit  = getCredit(sale);
   const creditUsed = getCreditUsed(sale);
   const cashPaid = sale.amountPaidUgx ?? 0;
-  const changeLine = sale.changeGivenUgx != null && sale.changeGivenUgx > 0
+  const changeLine = sale.cashTenderedUgx != null && sale.changeGivenUgx != null
     ? `<div class="divider"></div>
        <div class="row"><span>Cash tendered:</span><span>${UGX(sale.cashTenderedUgx ?? 0)}</span></div>
        <div class="row"><span>Change given:</span><span>− ${UGX(sale.changeGivenUgx)}</span></div>
@@ -235,11 +235,12 @@ function RecordPaymentModal({ sale, onClose }: PaymentModalProps) {
       const changeError = validateChangeFields(tendered, changeGiven, balance);
       if (changeError) { setError(changeError); return; }
     }
+    const netCash = Number(tendered) - Number(changeGiven);
     try {
       await updateMutation.mutateAsync({
         id: sale.id,
-        paymentStatus: status,
-        amountPaidUgx: status === "paid" ? sale.totalUgx : cumulativeTotal,
+        paymentStatus: giveChange ? (netCash > balance ? "overpaid" : "paid") : status,
+        amountPaidUgx: giveChange ? (sale.amountPaidUgx ?? 0) + netCash : status === "paid" ? sale.totalUgx : cumulativeTotal,
         ...(giveChange ? { cashTenderedUgx: Number(tendered), changeGivenUgx: Number(changeGiven) } : {}),
       });
       onClose();
@@ -481,9 +482,14 @@ function AddSaleModal({ onClose }: AddModalProps) {
       const changeError = validateChangeFields(tendered, changeGiven, total);
       if (changeError) { setError(changeError); return; }
     }
+    const netCash = Number(tendered) - Number(changeGiven);
     try {
       await createMutation.mutateAsync({
         ...form,
+        ...(giveChange ? {
+          paymentStatus: netCash > total ? "overpaid" : "paid",
+          amountPaidUgx: netCash,
+        } : {}),
         creditApplied: creditApplied || undefined,
         ...(giveChange ? { cashTenderedUgx: Number(tendered), changeGivenUgx: Number(changeGiven) } : {}),
         notes: form.notes || undefined,
