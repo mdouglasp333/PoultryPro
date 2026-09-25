@@ -174,7 +174,9 @@ export async function ensureBirdSalesTable(): Promise<void> {
   await db.execute(sql`
     ALTER TABLE bird_sales
       ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'paid',
-      ADD COLUMN IF NOT EXISTS amount_paid_ugx REAL NOT NULL DEFAULT 0
+      ADD COLUMN IF NOT EXISTS amount_paid_ugx REAL NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS cash_tendered_ugx REAL,
+      ADD COLUMN IF NOT EXISTS change_given_ugx REAL
   `);
   await db.execute(sql`
     UPDATE bird_sales
@@ -238,7 +240,9 @@ export async function ensureEggSalesTable(): Promise<void> {
   await db.execute(sql`
     ALTER TABLE egg_sales
       ADD COLUMN IF NOT EXISTS payment_status TEXT NOT NULL DEFAULT 'paid',
-      ADD COLUMN IF NOT EXISTS amount_paid_ugx REAL NOT NULL DEFAULT 0
+      ADD COLUMN IF NOT EXISTS amount_paid_ugx REAL NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS cash_tendered_ugx REAL,
+      ADD COLUMN IF NOT EXISTS change_given_ugx REAL
   `);
   await db.execute(sql`
     UPDATE egg_sales

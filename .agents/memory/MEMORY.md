@@ -3,3 +3,4 @@
 - [PoultryPro flock isolation](poultry-flock-isolation.md) — operational and financial records are selected-flock data; legacy farm-level rows belong to the oldest flock.
 - [PoultryPro explicit credit use](poultry-explicit-credit-use.md) — discounts and zero-total sales must never auto-apply customer credit; only the Apply Credit control enables it.
 - [PoultryPro breed standards](poultry-breed-standards.md) — performance targets follow each flock's selected breed, while vaccination schedules remain shared across breeds.
+- [Workspace TypeScript references](workspace-typescript-references.md) — refresh shared-library declaration outputs before interpreting dependent-app typecheck failures.

@@ -3,6 +3,7 @@ import { eq, and, desc, count, inArray } from "drizzle-orm";
 import { db, eggSalesTable, flocksTable } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { creditFundInTx } from "./transactions";
+import { validateSaleChange } from "../lib/sale-change";
 
 const router: IRouter = Router();
 
@@ -47,7 +48,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;
   if (!flockId || !farmId) { res.status(400).json({ error: "No active flock" }); return; }
 
-  const { buyerName, customerId, date, traysSold, eggsSold, pricePerTrayUgx, discountUgx, paymentStatus, amountPaidUgx, notes, creditApplied, isBrokenEggsSale } = req.body ?? {};
+  const { buyerName, customerId, date, traysSold, eggsSold, pricePerTrayUgx, discountUgx, paymentStatus, amountPaidUgx, cashTenderedUgx, changeGivenUgx, notes, creditApplied, isBrokenEggsSale } = req.body ?? {};
 
   if (
     typeof buyerName !== "string" || buyerName.trim().length === 0 ||
@@ -103,6 +104,16 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
     totalUgx,
     effectiveCreditApplied,
   );
+  let cashChange: ReturnType<typeof validateSaleChange>;
+  try {
+    if (effectiveCreditApplied && (cashTenderedUgx !== undefined || changeGivenUgx !== undefined)) {
+      throw new Error("Give change cannot be combined with Apply Credit.");
+    }
+    cashChange = validateSaleChange(cashTenderedUgx, changeGivenUgx, resolvedAmountPaid);
+    if (cashChange && resolvedStatus !== "paid") throw new Error("Give change requires a fully paid sale.");
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message }); return;
+  }
 
   const [{ seqVal }] = await db
     .select({ seqVal: count() })
@@ -129,6 +140,8 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
           totalUgx,
           paymentStatus: resolvedStatus,
           amountPaidUgx: resolvedAmountPaid,
+          cashTenderedUgx: cashChange?.tendered ?? null,
+          changeGivenUgx: cashChange?.change ?? null,
           notes: notes ?? null,
           isBrokenEggsSale: isBrokenEggsSale === true,
           creditApplied: effectiveCreditApplied,
@@ -170,7 +183,7 @@ router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const { paymentStatus, amountPaidUgx } = req.body ?? {};
+  const { paymentStatus, amountPaidUgx, cashTenderedUgx, changeGivenUgx } = req.body ?? {};
   const validStatus = ["paid", "partial", "credit", "overpaid"].includes(paymentStatus) ? paymentStatus as string : null;
   if (!validStatus) { res.status(400).json({ error: "paymentStatus must be paid|partial|credit|overpaid" }); return; }
 
@@ -188,11 +201,23 @@ router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
       const { amount: newAmount } = resolvePayment(validStatus, amountPaidUgx ?? 0, existing.totalUgx);
       const oldAmount = Math.round(existing.amountPaidUgx ?? 0);
       const delta = Math.round(newAmount) - oldAmount;
+      const cashChange = validateSaleChange(cashTenderedUgx, changeGivenUgx, delta);
+      if (cashChange && (validStatus !== "paid" || existing.creditApplied)) {
+        throw new Error("Give change requires a cash payment that fully settles the sale.");
+      }
 
       // Update the sale record
       const [row] = await tx
         .update(eggSalesTable)
-        .set({ paymentStatus: validStatus, amountPaidUgx: newAmount })
+        .set({
+          paymentStatus: validStatus,
+          amountPaidUgx: newAmount,
+          cashTenderedUgx: cashChange
+            ? (existing.cashTenderedUgx ?? oldAmount) + cashChange.tendered
+            : existing.cashTenderedUgx == null ? null : existing.cashTenderedUgx + delta,
+          changeGivenUgx: existing.changeGivenUgx == null && !cashChange
+            ? null : (existing.changeGivenUgx ?? 0) + (cashChange?.change ?? 0),
+        })
         .where(and(eq(eggSalesTable.id, id), eq(eggSalesTable.flockId, flockId)))
         .returning();
       updated = row;
@@ -262,6 +287,7 @@ router.patch("/egg-sales/:id/payment", async (req, res): Promise<void> => {
     res.json(updated);
   } catch (err: any) {
     if (err.message === "NOT_FOUND") { res.status(404).json({ error: "Sale not found" }); return; }
+    if (err.message?.includes("change") || err.message?.includes("Cash tendered")) { res.status(400).json({ error: err.message }); return; }
     console.error("[egg-sales] PATCH payment failed:", err);
     res.status(500).json({ error: "Failed to update payment." });
   }

@@ -3,6 +3,7 @@ import { eq, and, desc, count, inArray } from "drizzle-orm";
 import { db, birdSalesTable, flocksTable } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { creditFundInTx } from "./transactions";
+import { validateSaleChange } from "../lib/sale-change";
 
 const router: IRouter = Router();
 
@@ -44,7 +45,7 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;
   if (!flockId || !farmId) { res.status(400).json({ error: "No active flock" }); return; }
 
-  const { buyerName, customerId, date, birdsSold, pricePerBirdUgx, discountUgx, paymentStatus, amountPaidUgx, notes, creditApplied } = req.body ?? {};
+  const { buyerName, customerId, date, birdsSold, pricePerBirdUgx, discountUgx, paymentStatus, amountPaidUgx, cashTenderedUgx, changeGivenUgx, notes, creditApplied } = req.body ?? {};
 
   if (
     typeof buyerName !== "string" || buyerName.trim().length === 0 ||
@@ -64,31 +65,8 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
   const validStatus = ["paid", "partial", "credit", "overpaid"].includes(rawStatus) ? rawStatus : "paid";
   const resolvedCustomerId = typeof customerId === "number" && customerId > 0 ? customerId : null;
 
-  // Guard: if the customer has a net credit balance covering the full invoice,
-  // auto-apply credit so no spurious cash transaction is created.
-  let effectiveCreditApplied = creditApplied === true;
-  if (!effectiveCreditApplied && resolvedCustomerId && (validStatus === "paid" || validStatus === "credit")) {
-    const balResult = await db.execute<{ credit: number; outstanding: number; credit_used: number }>(sql`
-      SELECT
-        COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
-         + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${resolvedCustomerId} AND farm_id = ${farmId} AND flock_id = ${flockId}), 0)
-        AS credit,
-        COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
-          THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
-        COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN GREATEST(total_ugx - amount_paid_ugx, 0) ELSE 0 END), 0) AS credit_used
-      FROM (
-         SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
-        UNION ALL
-         SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
-      ) s
-    `);
-    const bal = balResult.rows[0];
-    const netBalance = Number(bal?.credit ?? 0) - Number(bal?.credit_used ?? 0) - Number(bal?.outstanding ?? 0);
-    if (netBalance >= totalUgx) {
-      effectiveCreditApplied = true;
-      console.log(`[bird-sales] Auto-applying credit for customer ${resolvedCustomerId} (netBalance=${netBalance}, total=${totalUgx})`);
-    }
-  }
+  // Existing customer credit is only applied when the user explicitly selects it.
+  const effectiveCreditApplied = creditApplied === true;
 
   let cashAmount = amountPaidUgx ?? 0;
   if (effectiveCreditApplied && resolvedCustomerId) {
@@ -120,6 +98,16 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
     totalUgx,
     effectiveCreditApplied,
   );
+  let cashChange: ReturnType<typeof validateSaleChange>;
+  try {
+    if (effectiveCreditApplied && (cashTenderedUgx !== undefined || changeGivenUgx !== undefined)) {
+      throw new Error("Give change cannot be combined with Apply Credit.");
+    }
+    cashChange = validateSaleChange(cashTenderedUgx, changeGivenUgx, resolvedAmountPaid);
+    if (cashChange && resolvedStatus !== "paid") throw new Error("Give change requires a fully paid sale.");
+  } catch (e) {
+    res.status(400).json({ error: (e as Error).message }); return;
+  }
 
   const [{ seqVal }] = await db
     .select({ seqVal: count() })
@@ -145,6 +133,8 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
           totalUgx,
           paymentStatus: resolvedStatus,
           amountPaidUgx: resolvedAmountPaid,
+          cashTenderedUgx: cashChange?.tendered ?? null,
+          changeGivenUgx: cashChange?.change ?? null,
           notes: notes ?? null,
           creditApplied: effectiveCreditApplied,
         })
@@ -183,7 +173,7 @@ router.patch("/bird-sales/:id/payment", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const { paymentStatus, amountPaidUgx } = req.body ?? {};
+  const { paymentStatus, amountPaidUgx, cashTenderedUgx, changeGivenUgx } = req.body ?? {};
   const validStatus = ["paid", "partial", "credit", "overpaid"].includes(paymentStatus) ? paymentStatus as string : null;
   if (!validStatus) { res.status(400).json({ error: "paymentStatus must be paid|partial|credit|overpaid" }); return; }
 
@@ -201,11 +191,23 @@ router.patch("/bird-sales/:id/payment", async (req, res): Promise<void> => {
       const { amount: newAmount } = resolvePayment(validStatus, amountPaidUgx ?? 0, existing.totalUgx);
       const oldAmount = Math.round(existing.amountPaidUgx ?? 0);
       const delta = Math.round(newAmount) - oldAmount;
+      const cashChange = validateSaleChange(cashTenderedUgx, changeGivenUgx, delta);
+      if (cashChange && (validStatus !== "paid" || existing.creditApplied)) {
+        throw new Error("Give change requires a cash payment that fully settles the sale.");
+      }
 
       // Update the sale record
       const [row] = await tx
         .update(birdSalesTable)
-        .set({ paymentStatus: validStatus, amountPaidUgx: newAmount })
+        .set({
+          paymentStatus: validStatus,
+          amountPaidUgx: newAmount,
+          cashTenderedUgx: cashChange
+            ? (existing.cashTenderedUgx ?? oldAmount) + cashChange.tendered
+            : existing.cashTenderedUgx == null ? null : existing.cashTenderedUgx + delta,
+          changeGivenUgx: existing.changeGivenUgx == null && !cashChange
+            ? null : (existing.changeGivenUgx ?? 0) + (cashChange?.change ?? 0),
+        })
         .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)))
         .returning();
       updated = row;
@@ -273,6 +275,7 @@ router.patch("/bird-sales/:id/payment", async (req, res): Promise<void> => {
     res.json(updated);
   } catch (err: any) {
     if (err.message === "NOT_FOUND") { res.status(404).json({ error: "Sale not found" }); return; }
+    if (err.message?.includes("change") || err.message?.includes("Cash tendered")) { res.status(400).json({ error: err.message }); return; }
     console.error("[bird-sales] PATCH payment failed:", err);
     res.status(500).json({ error: "Failed to update payment." });
   }

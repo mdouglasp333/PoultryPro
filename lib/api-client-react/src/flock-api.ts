@@ -256,6 +256,8 @@ export interface EggSale {
   totalUgx: number;
   paymentStatus: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx: number;
+  cashTenderedUgx: number | null;
+  changeGivenUgx: number | null;
   creditApplied: boolean;
   notes: string | null;
   isBrokenEggsSale: boolean;
@@ -272,6 +274,8 @@ export interface CreateEggSaleInput {
   discountUgx?: number;
   paymentStatus?: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx?: number;
+  cashTenderedUgx?: number;
+  changeGivenUgx?: number;
   creditApplied?: boolean;
   notes?: string;
   isBrokenEggsSale?: boolean;
@@ -302,6 +306,8 @@ export interface UpdatePaymentInput {
   id: number;
   paymentStatus: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx?: number;
+  cashTenderedUgx?: number;
+  changeGivenUgx?: number;
 }
 
 export const getEggSalesQueryKey = () => ["/api/egg-sales"] as const;
@@ -329,6 +335,8 @@ export function useCreateEggSale(options?: UseMutationOptions<EggSale, Error, Cr
     mutationFn: createEggSale,
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: getEggSalesQueryKey() });
+      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
       queryClient.removeQueries({ queryKey: ["/api/customers/balance"] });
       queryClient.refetchQueries({ queryKey: ["/api/customers/balances"] });
       options?.onSuccess?.(...args);
@@ -352,10 +360,10 @@ export function useDeleteEggSale(options?: UseMutationOptions<{ ok: boolean }, E
   });
 }
 
-export const updateEggSalePayment = ({ id, paymentStatus, amountPaidUgx }: UpdatePaymentInput) =>
+export const updateEggSalePayment = ({ id, paymentStatus, amountPaidUgx, cashTenderedUgx, changeGivenUgx }: UpdatePaymentInput) =>
   customFetch<EggSale>(`/api/egg-sales/${id}/payment`, {
     method: "PATCH",
-    body: JSON.stringify({ paymentStatus, amountPaidUgx }),
+    body: JSON.stringify({ paymentStatus, amountPaidUgx, cashTenderedUgx, changeGivenUgx }),
   });
 
 export function useUpdateEggSalePayment(options?: UseMutationOptions<EggSale, Error, UpdatePaymentInput>) {
@@ -364,6 +372,8 @@ export function useUpdateEggSalePayment(options?: UseMutationOptions<EggSale, Er
     mutationFn: updateEggSalePayment,
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: getEggSalesQueryKey() });
+      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
       queryClient.removeQueries({ queryKey: ["/api/customers/balance"] });
       queryClient.refetchQueries({ queryKey: ["/api/customers/balances"] });
       options?.onSuccess?.(...args);
@@ -400,6 +410,8 @@ export interface BirdSale {
   totalUgx: number;
   paymentStatus: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx: number;
+  cashTenderedUgx: number | null;
+  changeGivenUgx: number | null;
   creditApplied: boolean;
   notes: string | null;
   createdAt: string;
@@ -414,6 +426,8 @@ export interface CreateBirdSaleInput {
   discountUgx?: number;
   paymentStatus?: "paid" | "partial" | "credit" | "overpaid";
   amountPaidUgx?: number;
+  cashTenderedUgx?: number;
+  changeGivenUgx?: number;
   creditApplied?: boolean;
   notes?: string;
 }
@@ -443,6 +457,8 @@ export function useCreateBirdSale(options?: UseMutationOptions<BirdSale, Error, 
     mutationFn: createBirdSale,
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: getBirdSalesQueryKey() });
+      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
       queryClient.removeQueries({ queryKey: ["/api/customers/balance"] });
       queryClient.refetchQueries({ queryKey: ["/api/customers/balances"] });
       options?.onSuccess?.(...args);
@@ -466,10 +482,10 @@ export function useDeleteBirdSale(options?: UseMutationOptions<{ ok: boolean }, 
   });
 }
 
-export const updateBirdSalePayment = ({ id, paymentStatus, amountPaidUgx }: UpdatePaymentInput) =>
+export const updateBirdSalePayment = ({ id, paymentStatus, amountPaidUgx, cashTenderedUgx, changeGivenUgx }: UpdatePaymentInput) =>
   customFetch<BirdSale>(`/api/bird-sales/${id}/payment`, {
     method: "PATCH",
-    body: JSON.stringify({ paymentStatus, amountPaidUgx }),
+    body: JSON.stringify({ paymentStatus, amountPaidUgx, cashTenderedUgx, changeGivenUgx }),
   });
 
 export function useUpdateBirdSalePayment(options?: UseMutationOptions<BirdSale, Error, UpdatePaymentInput>) {
@@ -478,6 +494,8 @@ export function useUpdateBirdSalePayment(options?: UseMutationOptions<BirdSale, 
     mutationFn: updateBirdSalePayment,
     onSuccess: (...args) => {
       queryClient.invalidateQueries({ queryKey: getBirdSalesQueryKey() });
+      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
       queryClient.removeQueries({ queryKey: ["/api/customers/balance"] });
       queryClient.refetchQueries({ queryKey: ["/api/customers/balances"] });
       options?.onSuccess?.(...args);

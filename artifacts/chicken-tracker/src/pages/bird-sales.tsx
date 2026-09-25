@@ -41,6 +41,7 @@ import {
   Check,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { SaleChangeFields, validateChangeFields } from "@/components/sale-change-fields";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
 const today = () => new Date().toISOString().split("T")[0];
@@ -119,6 +120,12 @@ function printReceipt(sale: BirdSale) {
   const credit  = getCredit(sale);
   const creditUsed = getCreditUsed(sale);
   const cashPaid = sale.amountPaidUgx ?? 0;
+  const changeLine = sale.changeGivenUgx != null && sale.changeGivenUgx > 0
+    ? `<div class="divider"></div>
+       <div class="row"><span>Cash tendered:</span><span>${UGX(sale.cashTenderedUgx ?? 0)}</span></div>
+       <div class="row"><span>Change given:</span><span>− ${UGX(sale.changeGivenUgx)}</span></div>
+       <div class="row" style="color:#16a34a;font-weight:bold"><span>Cash retained:</span><span>${UGX(cashPaid)}</span></div>`
+    : "";
   const statusLine = sale.creditApplied
     ? `<div class="row" style="color:#0d9488;font-weight:bold"><span>Payment Status:</span><span>FULLY PAID</span></div>
        <div class="row" style="color:#0d9488"><span>Credit used:</span><span>${UGX(creditUsed)}</span></div>
@@ -176,6 +183,7 @@ function printReceipt(sale: BirdSale) {
   <div class="row total-row"><span>${(sale.discountUgx ?? 0) > 0 ? "NET TOTAL" : "TOTAL"}</span><span>${UGX(sale.totalUgx)}</span></div>
   <div class="divider"></div>
   ${statusLine}
+  ${changeLine}
   ${sale.notes ? `<div class="divider"></div><div class="row"><span class="label">Notes:</span><span>${sale.notes}</span></div>` : ""}
   <div class="divider"></div>
   <div class="footer">Thank you for your business!<br/>Stephens Poultry Farm · Uganda</div>
@@ -200,6 +208,9 @@ function RecordPaymentModal({ sale, onClose }: PaymentModalProps) {
   const [status, setStatus] = useState<"paid" | "partial" | "overpaid">("paid");
   const [amountPaid, setAmountPaid] = useState<number>(0);
   const [error, setError] = useState("");
+  const [giveChange, setGiveChange] = useState(false);
+  const [tendered, setTendered] = useState("");
+  const [changeGiven, setChangeGiven] = useState("");
 
   const cumulativeTotal = (sale.amountPaidUgx ?? 0) + amountPaid;
   const newBalance = status === "paid" || status === "overpaid" ? 0 : Math.max(0, balance - amountPaid);
@@ -220,11 +231,16 @@ function RecordPaymentModal({ sale, onClose }: PaymentModalProps) {
       setError("For overpayment the total paid must exceed the invoice. Use 'Fully Paid' instead.");
       return;
     }
+    if (giveChange) {
+      const changeError = validateChangeFields(tendered, changeGiven, balance);
+      if (changeError) { setError(changeError); return; }
+    }
     try {
       await updateMutation.mutateAsync({
         id: sale.id,
         paymentStatus: status,
         amountPaidUgx: status === "paid" ? sale.totalUgx : cumulativeTotal,
+        ...(giveChange ? { cashTenderedUgx: Number(tendered), changeGivenUgx: Number(changeGiven) } : {}),
       });
       onClose();
     } catch (err: unknown) {
@@ -261,11 +277,11 @@ function RecordPaymentModal({ sale, onClose }: PaymentModalProps) {
                 className={`py-2 rounded-xl text-xs font-semibold border transition-all ${status === "paid" ? "bg-green-600 text-white border-green-600" : "bg-background border-border hover:bg-muted"}`}>
                 Fully Paid
               </button>
-              <button type="button" onClick={() => setStatus("partial")}
+              <button type="button" onClick={() => { setStatus("partial"); setGiveChange(false); }}
                 className={`py-2 rounded-xl text-xs font-semibold border transition-all ${status === "partial" ? "bg-amber-500 text-white border-amber-500" : "bg-background border-border hover:bg-muted"}`}>
                 Partial
               </button>
-              <button type="button" onClick={() => setStatus("overpaid")}
+              <button type="button" onClick={() => { setStatus("overpaid"); setGiveChange(false); }}
                 className={`py-2 rounded-xl text-xs font-semibold border transition-all ${status === "overpaid" ? "bg-blue-600 text-white border-blue-600" : "bg-background border-border hover:bg-muted"}`}>
                 Overpayment
               </button>
@@ -303,6 +319,12 @@ function RecordPaymentModal({ sale, onClose }: PaymentModalProps) {
             <div className="bg-green-50 border border-green-200 rounded-xl px-4 py-3 text-sm text-green-700 font-medium">
               This will mark the sale as fully settled ({UGX(balance)} to collect).
             </div>
+          )}
+          {status === "paid" && balance > 0 && !sale.creditApplied && (
+            <SaleChangeFields enabled={giveChange} onEnabledChange={setGiveChange}
+              tendered={tendered} onTenderedChange={setTendered}
+              changeGiven={changeGiven} onChangeGivenChange={setChangeGiven}
+              amountToCollect={balance} />
           )}
 
           <div className="flex gap-3 pt-1">
@@ -348,6 +370,9 @@ function AddSaleModal({ onClose }: AddModalProps) {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
   const [creditApplied, setCreditApplied] = useState(false);
+  const [giveChange, setGiveChange] = useState(false);
+  const [tendered, setTendered] = useState("");
+  const [changeGiven, setChangeGiven] = useState("");
   const [registering, setRegistering] = useState(false);
   const [registerPhone, setRegisterPhone] = useState("");
   const [editingCustomer, setEditingCustomer] = useState(false);
@@ -419,6 +444,7 @@ function AddSaleModal({ onClose }: AddModalProps) {
   const expectedCashWithCredit = Math.max(0, total - creditUsed);
 
   function applyCredit() {
+    setGiveChange(false);
     const availableCredit = custNet;
     const netCash = Math.max(0, total - availableCredit);
     setCreditApplied(true);
@@ -448,10 +474,18 @@ function AddSaleModal({ onClose }: AddModalProps) {
       setError(`With ${UGX(creditUsed)} credit applied, enter ${UGX(expectedCashWithCredit)} as cash received.`);
       return;
     }
+    if (giveChange) {
+      if (form.paymentStatus !== "paid" || creditApplied) {
+        setError("Give change requires a fully paid cash sale without applied credit."); return;
+      }
+      const changeError = validateChangeFields(tendered, changeGiven, total);
+      if (changeError) { setError(changeError); return; }
+    }
     try {
       await createMutation.mutateAsync({
         ...form,
         creditApplied: creditApplied || undefined,
+        ...(giveChange ? { cashTenderedUgx: Number(tendered), changeGivenUgx: Number(changeGiven) } : {}),
         notes: form.notes || undefined,
       });
       if (selectedCustomer) {
@@ -754,6 +788,7 @@ function AddSaleModal({ onClose }: AddModalProps) {
                     type="button"
                     onClick={() => {
                       set("paymentStatus", s);
+                      if (s !== "paid") setGiveChange(false);
                       if (s !== "paid") setCreditApplied(false);
                     }}
                     className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
@@ -824,6 +859,12 @@ function AddSaleModal({ onClose }: AddModalProps) {
                 <div className="bg-green-50 border border-green-200 rounded-xl px-3 py-2 text-xs text-green-700 font-medium">
                   Full amount of {UGX(total)} received in cash/mobile money.
                 </div>
+              )}
+              {form.paymentStatus === "paid" && total > 0 && !creditApplied && (
+                <SaleChangeFields enabled={giveChange} onEnabledChange={setGiveChange}
+                  tendered={tendered} onTenderedChange={setTendered}
+                  changeGiven={changeGiven} onChangeGivenChange={setChangeGiven}
+                  amountToCollect={total} />
               )}
           </div>
           {creditApplied && total > 0 && (
