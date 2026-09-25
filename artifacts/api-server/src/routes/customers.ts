@@ -44,16 +44,16 @@ router.get("/customers/:id/balance", async (req, res): Promise<void> => {
 
   const balanceResult = await db.execute<{ credit: number; outstanding: number; credit_used: number }>(sql`
     SELECT
-      COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
+      COALESCE(SUM(GREATEST(amount_paid_ugx + CASE WHEN credit_applied THEN COALESCE(credit_used_ugx, GREATEST(total_ugx - amount_paid_ugx, 0)) ELSE 0 END - total_ugx, 0)), 0)
         + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${customerId} AND farm_id = ${farmId} AND flock_id = ${flockId}), 0)
         AS credit,
       COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
         THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
-      COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN GREATEST(total_ugx - amount_paid_ugx, 0) ELSE 0 END), 0) AS credit_used
+      COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN COALESCE(credit_used_ugx, GREATEST(total_ugx - amount_paid_ugx, 0)) ELSE 0 END), 0) AS credit_used
     FROM (
-       SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${customerId} AND flock_id = ${flockId}
+       SELECT amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx FROM egg_sales  WHERE customer_id = ${customerId} AND flock_id = ${flockId}
       UNION ALL
-       SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
+       SELECT amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx FROM bird_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
     ) sales
   `);
   const balance = balanceResult.rows[0];
@@ -78,20 +78,20 @@ router.get("/customers/balances", async (req, res): Promise<void> => {
     SELECT
       c.id           AS customer_id,
       c.name,
-      COALESCE(SUM(CASE WHEN s.amount_paid_ugx > s.total_ugx THEN s.amount_paid_ugx - s.total_ugx ELSE 0 END), 0)
+      COALESCE(SUM(GREATEST(s.amount_paid_ugx + CASE WHEN s.credit_applied THEN COALESCE(s.credit_used_ugx, GREATEST(s.total_ugx - s.amount_paid_ugx, 0)) ELSE 0 END - s.total_ugx, 0)), 0)
         + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id AND cc.farm_id = ${farmId} AND cc.flock_id = ${flockId}), 0)
         AS credit,
       COALESCE(SUM(CASE WHEN s.total_ugx > s.amount_paid_ugx AND (s.credit_applied IS NULL OR s.credit_applied = FALSE)
         THEN s.total_ugx - s.amount_paid_ugx ELSE 0 END), 0) AS outstanding,
-      COALESCE(SUM(CASE WHEN s.credit_applied = TRUE THEN GREATEST(s.total_ugx - s.amount_paid_ugx, 0) ELSE 0 END), 0) AS credit_used,
+      COALESCE(SUM(CASE WHEN s.credit_applied = TRUE THEN COALESCE(s.credit_used_ugx, GREATEST(s.total_ugx - s.amount_paid_ugx, 0)) ELSE 0 END), 0) AS credit_used,
       COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0)
         + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id AND cc.farm_id = ${farmId} AND cc.flock_id = ${flockId}), 0)
         AS net_balance
     FROM customers c
     LEFT JOIN (
-       SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id IS NOT NULL AND flock_id = ${flockId}
+       SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx FROM egg_sales  WHERE customer_id IS NOT NULL AND flock_id = ${flockId}
       UNION ALL
-       SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id IS NOT NULL AND flock_id = ${flockId}
+       SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx FROM bird_sales WHERE customer_id IS NOT NULL AND flock_id = ${flockId}
     ) s ON s.customer_id = c.id
     WHERE c.farm_id = ${farmId}
     GROUP BY c.id, c.name
@@ -223,15 +223,15 @@ router.post("/customers/:id/refund", async (req, res): Promise<void> => {
 
       const balResult = await tx.execute<{ credit: number; outstanding: number; credit_used: number }>(sql`
         SELECT
-          COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
+          COALESCE(SUM(GREATEST(amount_paid_ugx + CASE WHEN credit_applied THEN COALESCE(credit_used_ugx, GREATEST(total_ugx - amount_paid_ugx, 0)) ELSE 0 END - total_ugx, 0)), 0)
             + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${customerId} AND farm_id = ${farmId} AND flock_id = ${flockId}), 0) AS credit,
           COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
             THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
-          COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN GREATEST(total_ugx - amount_paid_ugx, 0) ELSE 0 END), 0) AS credit_used
+          COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN COALESCE(credit_used_ugx, GREATEST(total_ugx - amount_paid_ugx, 0)) ELSE 0 END), 0) AS credit_used
         FROM (
-          SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
+          SELECT amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx FROM egg_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
           UNION ALL
-          SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
+          SELECT amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx FROM bird_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
         ) sales
       `);
       const bal = balResult.rows[0];

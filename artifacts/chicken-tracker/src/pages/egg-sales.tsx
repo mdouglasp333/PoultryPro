@@ -64,12 +64,12 @@ function getBalance(sale: EggSale) {
 }
 
 function getCredit(sale: EggSale) {
-  return Math.max(0, (sale.amountPaidUgx ?? 0) - sale.totalUgx);
+  return Math.max(0, (sale.amountPaidUgx ?? 0) + getCreditUsed(sale) - sale.totalUgx);
 }
 
 function getCreditUsed(sale: EggSale) {
   return sale.creditApplied
-    ? Math.max(0, sale.totalUgx - (sale.amountPaidUgx ?? 0))
+    ? (sale.creditUsedUgx ?? Math.max(0, sale.totalUgx - (sale.amountPaidUgx ?? 0)))
     : 0;
 }
 
@@ -85,7 +85,7 @@ function PaymentBadge({ sale }: { sale: EggSale }) {
       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-teal-100 text-teal-700 border border-teal-200">
         <Wallet className="w-3 h-3" />
         {cashPaid > 0
-          ? `Credit ${UGX(creditUsed)} + Cash ${UGX(cashPaid)}`
+          ? `Credit ${UGX(creditUsed)} + Cash ${UGX(cashPaid)}${credit > 0 ? ` · ${UGX(credit)} new advance` : ""}`
           : `Paid via Credit · ${UGX(creditUsed)}`}
       </span>
     );
@@ -133,7 +133,8 @@ function printReceipt(sale: EggSale) {
   const statusLine = sale.creditApplied
     ? `<div class="row" style="color:#0d9488;font-weight:bold"><span>Payment Status:</span><span>FULLY PAID</span></div>
        <div class="row" style="color:#0d9488"><span>Credit used:</span><span>${UGX(creditUsed)}</span></div>
-       ${cashPaid > 0 ? `<div class="row" style="color:#16a34a"><span>Cash received:</span><span>${UGX(cashPaid)}</span></div>` : ""}
+        ${cashPaid > 0 ? `<div class="row" style="color:#16a34a"><span>Cash received:</span><span>${UGX(cashPaid)}</span></div>` : ""}
+        ${credit > 0 ? `<div class="row" style="color:#1d4ed8;font-weight:bold"><span>NEW ADVANCE HELD:</span><span>${UGX(credit)}</span></div>` : ""}
        <div class="row" style="color:#0d9488;font-size:10px"><span></span><span>${cashPaid > 0 ? "Settled with credit + cash" : "Settled from advance payment"}</span></div>`
     : sale.paymentStatus === "overpaid"
     ? `<div class="row" style="color:#16a34a;font-weight:bold"><span>Amount Paid:</span><span>${UGX(sale.amountPaidUgx ?? 0)}</span></div>
@@ -418,6 +419,7 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
 
   function selectCustomer(c: Customer) {
     setSelectedCustomer(c);
+    setGiveChange(false);
     setSearchQuery(c.name);
     set("buyerName", c.name);
     set("customerId", c.id);
@@ -456,6 +458,8 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
   const custNet = customerBalance?.netBalance ?? 0;
   const creditUsed = Math.min(Math.max(0, custNet), total);
   const expectedCashWithCredit = Math.max(0, total - creditUsed);
+  const retainedWithChange = tendered !== "" && changeGiven !== "" ? Number(tendered) - Number(changeGiven) : null;
+  const balanceAfterCreditPurchase = Math.max(0, custNet - creditUsed + Math.max(0, (retainedWithChange ?? expectedCashWithCredit) - expectedCashWithCredit));
 
   function applyCredit() {
     setGiveChange(false);
@@ -489,15 +493,15 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
       setError("For overpayment the amount must exceed the invoice total.");
       return;
     }
-    if (creditApplied && (form.amountPaidUgx ?? 0) !== expectedCashWithCredit) {
+    if (creditApplied && !giveChange && (form.amountPaidUgx ?? 0) !== expectedCashWithCredit) {
       setError(`With ${UGX(creditUsed)} credit applied, enter ${UGX(expectedCashWithCredit)} as cash received.`);
       return;
     }
     if (giveChange) {
-      if (form.paymentStatus !== "paid" || creditApplied) {
-        setError("Give change requires a fully paid cash sale without applied credit."); return;
+      if (form.paymentStatus !== "paid") {
+        setError("Give change requires a fully paid sale."); return;
       }
-      const changeError = validateChangeFields(tendered, changeGiven, total);
+      const changeError = validateChangeFields(tendered, changeGiven, creditApplied ? expectedCashWithCredit : total);
       if (changeError) { setError(changeError); return; }
     }
     const netCash = Number(tendered) - Number(changeGiven);
@@ -505,7 +509,7 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
       await createMutation.mutateAsync({
         ...form,
         ...(giveChange ? {
-          paymentStatus: netCash > total ? "overpaid" : "paid",
+          paymentStatus: netCash > (creditApplied ? expectedCashWithCredit : total) ? "overpaid" : "paid",
           amountPaidUgx: netCash,
         } : {}),
         traysSold: derivedTrays,
@@ -722,7 +726,7 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
                   <div className="mt-1.5 text-xs font-semibold flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" />
                     Credit applied — {custNet >= total ? "no cash needed" : `collect ${UGX(Math.max(0, total - custNet))} in cash`}
-                    <button type="button" onClick={() => { setCreditApplied(false); set("amountPaidUgx", 0); set("paymentStatus", "paid"); }} className="ml-auto underline text-xs">undo</button>
+                    <button type="button" onClick={() => { setCreditApplied(false); setGiveChange(false); set("amountPaidUgx", 0); set("paymentStatus", "paid"); }} className="ml-auto underline text-xs">undo</button>
                   </div>
                 )}
                 </>
@@ -891,7 +895,7 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
                   </button>
                 ))}
               </div>
-              {creditApplied && total > 0 && (
+                {creditApplied && total > 0 && !giveChange && (
                 <div>
                   <label className="block text-xs font-semibold mb-1.5 text-blue-700">
                     Cash Received After Credit (UGX)
@@ -947,11 +951,11 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
                   Full amount of {UGX(total)} received in cash/mobile money.
                 </div>
               )}
-              {form.paymentStatus === "paid" && total > 0 && !creditApplied && (
+              {form.paymentStatus === "paid" && total > 0 && (
                 <SaleChangeFields enabled={giveChange} onEnabledChange={setGiveChange}
                   tendered={tendered} onTenderedChange={setTendered}
                   changeGiven={changeGiven} onChangeGivenChange={setChangeGiven}
-                  amountToCollect={total} />
+                  amountToCollect={creditApplied ? expectedCashWithCredit : total} />
               )}
           </div>
           {creditApplied && total > 0 && (
@@ -959,10 +963,10 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
               <div className="font-semibold flex items-center gap-1.5"><Wallet className="w-4 h-4" /> Credit Applied</div>
               <div>Invoice: {UGX(total)}</div>
               <div>Credit used: {UGX(creditUsed)}</div>
-              <div className="font-bold">Cash entered: {UGX(form.amountPaidUgx ?? 0)}</div>
+              <div className="font-bold">Cash {giveChange ? "retained" : "entered"}: {giveChange && retainedWithChange === null ? "—" : UGX(giveChange ? retainedWithChange! : form.amountPaidUgx ?? 0)}</div>
               <div className="text-xs">Required cash after credit: {UGX(expectedCashWithCredit)}</div>
-              <div className={`pt-1 border-t border-blue-200 font-semibold ${Math.max(0, custNet - total) > 0 ? "text-blue-700" : "text-muted-foreground"}`}>
-                Remaining balance on account: {Math.max(0, custNet - total) > 0 ? UGX(custNet - total) : "UGX 0 — fully used"}
+              <div className={`pt-1 border-t border-blue-200 font-semibold ${balanceAfterCreditPurchase > 0 ? "text-blue-700" : "text-muted-foreground"}`}>
+                Balance after purchase: {UGX(balanceAfterCreditPurchase)}
               </div>
             </div>
           )}

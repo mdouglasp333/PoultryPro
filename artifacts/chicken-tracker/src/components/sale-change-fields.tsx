@@ -72,7 +72,7 @@ export function SaleChangeFields({
           {net !== null && (
             <div className="space-y-1 text-xs font-semibold">
               <p className={net >= Math.round(amountToCollect) ? "text-green-700" : "text-red-700"}>
-                Net retained: UGX {Number.isFinite(net) ? net.toLocaleString() : "—"} · Sale balance: UGX {Math.round(amountToCollect).toLocaleString()}
+                 Net retained: UGX {Number.isFinite(net) ? net.toLocaleString() : "—"} · Cash due: UGX {Math.round(amountToCollect).toLocaleString()}
               </p>
               {advance > 0 && <p className="text-blue-700">Customer advance: UGX {advance.toLocaleString()} — kept for their next purchase, not returned as change.</p>}
             </div>

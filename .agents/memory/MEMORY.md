@@ -1,6 +1,6 @@
 - [PoultryPro vaccination reminders](poultry-vaccination-reminders.md) — dashboard "next due" banners must be derived from the vaccinations table, never a separate hardcoded cycle.
 - [PoultryPro prod data changes](poultry-prod-data-changes.md) — dev DB writes don't carry to production; data fixes need a startup migration, not just a direct SQL update.
 - [PoultryPro flock isolation](poultry-flock-isolation.md) — operational and financial records are selected-flock data; legacy farm-level rows belong to the oldest flock.
-- [PoultryPro explicit credit use](poultry-explicit-credit-use.md) — discounts and zero-total sales must never auto-apply customer credit; only the Apply Credit control enables it.
+- [PoultryPro explicit credit use](poultry-explicit-credit-use.md) — Apply Credit is explicit; mixed cash and credit must track old credit consumed separately from new cash and advance.
 - [PoultryPro breed standards](poultry-breed-standards.md) — performance targets follow each flock's selected breed, while vaccination schedules remain shared across breeds.
 - [Workspace TypeScript references](workspace-typescript-references.md) — refresh shared-library declaration outputs before interpreting dependent-app typecheck failures.

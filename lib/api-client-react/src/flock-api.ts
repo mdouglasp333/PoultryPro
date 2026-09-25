@@ -259,6 +259,7 @@ export interface EggSale {
   cashTenderedUgx: number | null;
   changeGivenUgx: number | null;
   creditApplied: boolean;
+  creditUsedUgx: number | null;
   notes: string | null;
   isBrokenEggsSale: boolean;
   createdAt: string;
@@ -413,6 +414,7 @@ export interface BirdSale {
   cashTenderedUgx: number | null;
   changeGivenUgx: number | null;
   creditApplied: boolean;
+  creditUsedUgx: number | null;
   notes: string | null;
   createdAt: string;
 }

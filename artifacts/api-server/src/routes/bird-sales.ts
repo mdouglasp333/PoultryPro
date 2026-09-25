@@ -14,7 +14,7 @@ function generateReceiptNumber(date: string, seq: number): string {
 
 function resolvePayment(paymentStatus: string, amountPaidUgx: number, totalUgx: number, creditApplied = false) {
   if (creditApplied) {
-    return { status: "paid", amount: Math.min(Math.max(0, amountPaidUgx), totalUgx) };
+    return { status: "paid", amount: Math.max(0, amountPaidUgx) };
   }
   if (paymentStatus === "paid") return { status: "paid", amount: totalUgx };
   if (paymentStatus === "credit") return { status: "credit", amount: 0 };
@@ -67,8 +67,12 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
 
   // Existing customer credit is only applied when the user explicitly selects it.
   const effectiveCreditApplied = creditApplied === true;
+  if (effectiveCreditApplied && (!resolvedCustomerId || totalUgx <= 0)) {
+    res.status(400).json({ error: "Apply Credit requires a customer and a positive invoice." }); return;
+  }
 
   let cashAmount = amountPaidUgx ?? 0;
+  let creditUsed = 0;
   if (effectiveCreditApplied && resolvedCustomerId) {
     const availableResult = await db.execute<{ net_balance: number }>(sql`
       SELECT
@@ -89,7 +93,15 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
       res.status(400).json({ error: "This customer has no available credit to apply." });
       return;
     }
-    cashAmount = Math.max(0, totalUgx - Math.min(availableCredit, totalUgx));
+    creditUsed = Math.min(availableCredit, totalUgx);
+    const requiredCash = totalUgx - creditUsed;
+    if (cashTenderedUgx === undefined && changeGivenUgx === undefined) {
+      if (cashAmount !== requiredCash) {
+        res.status(400).json({ error: `Cash after credit must be ${requiredCash} UGX.` }); return;
+      }
+    } else if (!Number.isSafeInteger(cashAmount) || cashAmount < requiredCash) {
+      res.status(400).json({ error: `Retained cash must be at least ${requiredCash} UGX after credit.` }); return;
+    }
   }
 
   const { status: resolvedStatus, amount: resolvedAmountPaid } = resolvePayment(
@@ -100,9 +112,6 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
   );
   let cashChange: ReturnType<typeof validateSaleChange>;
   try {
-    if (effectiveCreditApplied && (cashTenderedUgx !== undefined || changeGivenUgx !== undefined)) {
-      throw new Error("Give change cannot be combined with Apply Credit.");
-    }
     cashChange = validateSaleChange(cashTenderedUgx, changeGivenUgx, resolvedAmountPaid);
     if (cashChange && resolvedStatus !== "paid" && resolvedStatus !== "overpaid") throw new Error("Give change requires a settled sale.");
   } catch (e) {
@@ -131,8 +140,9 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
           pricePerBirdUgx,
           discountUgx: discount,
           totalUgx,
-          paymentStatus: resolvedStatus,
+          paymentStatus: effectiveCreditApplied && resolvedAmountPaid > totalUgx - creditUsed ? "overpaid" : resolvedStatus,
           amountPaidUgx: resolvedAmountPaid,
+          creditUsedUgx: effectiveCreditApplied ? creditUsed : null,
           cashTenderedUgx: cashChange?.tendered ?? null,
           changeGivenUgx: cashChange?.change ?? null,
           notes: notes ?? null,
