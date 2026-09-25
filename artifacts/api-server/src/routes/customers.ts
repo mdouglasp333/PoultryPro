@@ -88,7 +88,7 @@ router.get("/customers/balances", async (req, res): Promise<void> => {
         + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id AND cc.farm_id = ${farmId} AND cc.flock_id = ${flockId}), 0)
         AS net_balance
     FROM customers c
-    JOIN (
+    LEFT JOIN (
        SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id IS NOT NULL AND flock_id = ${flockId}
       UNION ALL
        SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id IS NOT NULL AND flock_id = ${flockId}
@@ -195,10 +195,10 @@ router.post("/customers/:id/refund", async (req, res): Promise<void> => {
   const customerId = Number(req.params.id);
   if (!Number.isFinite(customerId)) { res.status(400).json({ error: "Invalid id" }); return; }
 
-  const amount = Number(req.body?.amount);
+  const amount = req.body?.amount;
   const note   = String(req.body?.note ?? "").trim() || "Change returned to customer";
-  if (!Number.isFinite(amount) || amount <= 0) {
-    res.status(400).json({ error: "amount must be a positive number" }); return;
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    res.status(400).json({ error: "amount must be a positive whole UGX number" }); return;
   }
 
   // Confirm customer belongs to this farm
@@ -208,52 +208,67 @@ router.post("/customers/:id/refund", async (req, res): Promise<void> => {
     .where(and(eq(customersTable.id, customerId), eq(customersTable.farmId, farmId)));
   if (!customer) { res.status(404).json({ error: "Customer not found" }); return; }
 
-  // Compute current net balance to cap the refund
-  const balResult = await db.execute<{ credit: number; outstanding: number; credit_used: number }>(sql`
-    SELECT
-      COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
-        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${customerId} AND farm_id = ${farmId} AND flock_id = ${flockId}), 0)
-        AS credit,
-      COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
-        THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
-      COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN GREATEST(total_ugx - amount_paid_ugx, 0) ELSE 0 END), 0) AS credit_used
-    FROM (
-      SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales  WHERE customer_id = ${customerId} AND flock_id = ${flockId}
-      UNION ALL
-      SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
-    ) sales
-  `);
-  const bal = balResult.rows[0];
-  const netBalance = Number(bal?.credit ?? 0) - Number(bal?.credit_used ?? 0) - Number(bal?.outstanding ?? 0);
-  if (amount > netBalance) {
-    res.status(400).json({ error: `Cannot refund ${amount} — available balance is only ${netBalance}` }); return;
-  }
-
   const today = new Date().toISOString().slice(0, 10);
 
-  // Wrap both writes in a single transaction so they stay in sync.
+  // Lock this customer before rechecking the balance so two simultaneous
+  // payouts cannot both spend the same credit.
   // We capture the customer_credits row ID and store it on the transaction
   // as reference_type='customer_refund' so that deleting the transaction
   // row can also reverse the credit entry.
-  await db.transaction(async (tx) => {
-    const [creditRow] = await tx
-      .insert(customerCreditsTable)
-        .values({ customerId, farmId, flockId, amountUgx: -Math.round(amount), note })
-      .returning({ id: customerCreditsTable.id });
+  let remaining = 0;
+  try {
+    await db.transaction(async (tx) => {
+      const locked = await tx.execute(sql`SELECT id FROM customers WHERE id = ${customerId} AND farm_id = ${farmId} FOR UPDATE`);
+      if (!locked.rows.length) throw Object.assign(new Error("Customer not found"), { status: 404 });
 
-    await debitFundInTx(tx, {
-      farmId, flockId,
-      fund: "cash_at_hand",
-      amountUgx: amount,
-      date: today,
-      category: "Customer refund",
-      notes: `Change to ${customer.name} — ${note}`,
-      referenceType: "customer_refund",
-      referenceId: creditRow.id,
+      const balResult = await tx.execute<{ credit: number; outstanding: number; credit_used: number }>(sql`
+        SELECT
+          COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
+            + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${customerId} AND farm_id = ${farmId} AND flock_id = ${flockId}), 0) AS credit,
+          COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
+            THEN total_ugx - amount_paid_ugx ELSE 0 END), 0) AS outstanding,
+          COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN GREATEST(total_ugx - amount_paid_ugx, 0) ELSE 0 END), 0) AS credit_used
+        FROM (
+          SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
+          UNION ALL
+          SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
+        ) sales
+      `);
+      const bal = balResult.rows[0];
+      const available = Number(bal?.credit ?? 0) - Number(bal?.credit_used ?? 0) - Number(bal?.outstanding ?? 0);
+      if (amount > available) {
+        throw Object.assign(new Error(`Cannot return ${amount} — available credit is only ${available}`), { status: 400 });
+      }
+      remaining = Math.round(available - amount);
+
+      const [creditRow] = await tx.insert(customerCreditsTable)
+        .values({ customerId, farmId, flockId, amountUgx: -amount, note })
+        .returning({ id: customerCreditsTable.id });
+
+      const { balanceBefore } = await debitFundInTx(tx, {
+        farmId, flockId,
+        fund: "cash_at_hand",
+        amountUgx: amount,
+        date: today,
+        category: "Customer refund",
+        notes: `Change to ${customer.name} — ${note}`,
+        referenceType: "customer_refund",
+        referenceId: creditRow.id,
+      });
+      if (balanceBefore < amount) {
+        throw Object.assign(new Error(`Cash at Hand has only ${balanceBefore} UGX available for this payout`), { status: 400 });
+      }
     });
-  });
+  } catch (err) {
+    const status = (err as { status?: number }).status;
+    if (status === 400 || status === 404) {
+      res.status(status).json({ error: (err as Error).message }); return;
+    }
+    req.log.error({ err }, "Customer credit payout failed");
+    res.status(500).json({ error: "Could not pay out customer credit." }); return;
+  }
 
-  res.json({ ok: true, refunded: Math.round(amount), remaining: Math.round(netBalance - amount) });
+  res.json({ ok: true, refunded: amount, remaining });
 });
 
 // ── POST /customers ────────────────────────────────────────────────────────────

@@ -34,18 +34,22 @@ function RefundModal({
   maxAmount: number;
   isPending: boolean;
   onClose: () => void;
-  onSubmit: (amount: number, note: string) => void;
+  onSubmit: (amount: number, note: string) => Promise<unknown>;
 }) {
   const [amount, setAmount]   = useState("");
   const [note, setNote]       = useState("");
   const [error, setError]     = useState("");
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setError("");
     const parsed = Number(amount);
-    if (!parsed || parsed <= 0)            { setError("Enter a valid amount."); return; }
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) { setError("Enter a positive whole UGX amount."); return; }
     if (parsed > maxAmount)                { setError(`Maximum you can return is ${UGX(maxAmount)}.`); return; }
-    onSubmit(parsed, note.trim() || "Change returned to customer");
+    try {
+      await onSubmit(parsed, note.trim() || "Change returned to customer");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not return the credit. Please try again.");
+    }
   };
 
   return (
@@ -54,9 +58,9 @@ function RefundModal({
         {/* Header */}
         <div className="flex items-start justify-between gap-2">
           <div>
-            <h2 className="font-bold text-base">Give Change</h2>
+            <h2 className="font-bold text-base">Pay Out Credit as Change</h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Return cash to {customerName} from their advance balance
+              Return cash to {customerName} from their credit balance. No purchase is recorded.
             </p>
           </div>
           <button onClick={onClose} className="p-1 rounded-lg hover:bg-muted transition-colors">
@@ -76,6 +80,7 @@ function RefundModal({
           <input
             type="number"
             min={1}
+            step={1}
             max={maxAmount}
             value={amount}
             onChange={e => { setAmount(e.target.value); setError(""); }}
@@ -83,6 +88,10 @@ function RefundModal({
             className="w-full px-3 py-2.5 rounded-xl border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
             autoFocus
           />
+          <button type="button" onClick={() => { setAmount(String(Math.round(maxAmount))); setError(""); }}
+            className="text-xs font-semibold text-primary hover:underline">
+            Return full available balance
+          </button>
         </div>
 
         {/* Optional note */}
@@ -166,7 +175,7 @@ export default function CustomerProfile() {
     },
   });
 
-  const { mutate: refundCustomer, isPending: isRefunding } = useRefundCustomer({
+  const { mutateAsync: refundCustomer, isPending: isRefunding } = useRefundCustomer({
     onSuccess: (data) => {
       setShowRefund(false);
       setRefundDone(data.refunded);
@@ -327,20 +336,26 @@ export default function CustomerProfile() {
                 <span className="text-teal-800 font-bold">{UGX(balance.creditUsed ?? 0)}</span>
               </div>
             )}
-            {/* Give Change button — only shown when there's a positive available balance */}
+            {/* Credit payout is separate from a purchase. */}
             {netBalance !== null && netBalance > 0 && (
               <button
                 onClick={() => setShowRefund(true)}
                 className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-700 text-sm font-semibold hover:bg-amber-100 transition-colors"
               >
                 <ArrowDownLeft className="w-4 h-4" />
-                Give Change Back to {customer.name}
+                Pay Out Credit as Change (No Purchase)
               </button>
             )}
           </div>
         )}
 
         <div className="flex gap-3">
+          <Link
+            href="/report"
+            className="flex-1 text-center py-2.5 rounded-xl border border-border bg-background text-sm font-medium hover:bg-muted transition-colors"
+          >
+            Customer Balances
+          </Link>
           <Link
             href="/egg-sales"
             className="flex-1 text-center py-2.5 rounded-xl border border-border bg-background text-sm font-medium hover:bg-muted transition-colors"

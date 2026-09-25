@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Link } from "wouter";
 import { formatFlockAge } from "@/lib/utils";
 import { ProfitBreakdown } from "@/components/ProfitBreakdown";
 import { FundLedger } from "@/components/FundLedger";
@@ -1625,6 +1626,11 @@ function CustomerBalancesSection({ formatUGX }: { formatUGX: (v: number) => stri
             <span className="font-bold">{formatUGX(totalNetCredit)}</span>
           </span>
         )}
+        {!isLoading && credits.length > 0 && (
+          <p className="w-full text-xs text-muted-foreground">
+            A customer can take available credit as cash change later, without making another purchase. Use “Give Change” on their account below.
+          </p>
+        )}
         {!isLoading && outstanding.length > 0 && credits.length === 0 && (
           <span className="ml-auto text-sm text-red-600 font-medium">
             {outstanding.length} {outstanding.length === 1 ? "account" : "accounts"} with outstanding balance
@@ -1642,6 +1648,7 @@ function CustomerBalancesSection({ formatUGX }: { formatUGX: (v: number) => stri
                 <th className="px-5 py-2.5 text-right">Total Overpaid</th>
                 <th className="px-5 py-2.5 text-right">Total Owed</th>
                 <th className="px-5 py-2.5 text-right">Net Balance</th>
+                <th className="px-5 py-2.5 text-right">Credit payout</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -1653,6 +1660,14 @@ function CustomerBalancesSection({ formatUGX }: { formatUGX: (v: number) => stri
                   <td className={`px-5 py-3 text-right font-bold ${b.netBalance > 0 ? "text-blue-700" : b.netBalance < 0 ? "text-red-600" : "text-muted-foreground"}`}>
                     {b.netBalance > 0 ? `+${formatUGX(b.netBalance)}` : b.netBalance < 0 ? `-${formatUGX(Math.abs(b.netBalance))}` : formatUGX(0)}
                   </td>
+                  <td className="px-5 py-3 text-right">
+                    {b.netBalance > 0 && (
+                      <Link href={`/customers/${b.customerId}`}
+                        className="inline-flex whitespace-nowrap rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100">
+                        Give Change
+                      </Link>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -1661,6 +1676,7 @@ function CustomerBalancesSection({ formatUGX }: { formatUGX: (v: number) => stri
                 <tr className="bg-muted/30 font-bold border-t border-border">
                   <td className="px-5 py-3" colSpan={3}>Total Net Credit on Account</td>
                   <td className="px-5 py-3 text-right text-blue-700">+{formatUGX(totalNetCredit)}</td>
+                  <td />
                 </tr>
               </tfoot>
             )}
