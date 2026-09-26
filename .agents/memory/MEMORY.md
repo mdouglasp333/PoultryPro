@@ -3,4 +3,5 @@
 - [PoultryPro flock isolation](poultry-flock-isolation.md) — operational and financial records are selected-flock data; legacy farm-level rows belong to the oldest flock.
 - [PoultryPro explicit credit use](poultry-explicit-credit-use.md) — Apply Credit is explicit; mixed cash and credit must track old credit consumed separately from new cash and advance.
 - [PoultryPro breed standards](poultry-breed-standards.md) — performance targets follow each flock's selected breed, while vaccination schedules remain shared across breeds.
+- [PoultryPro flock day labels](poultry-flock-day-labels.md) — placement day is Day 1 in visible age labels; elapsed days remain zero-based for calculations.
 - [Workspace TypeScript references](workspace-typescript-references.md) — refresh shared-library declaration outputs before interpreting dependent-app typecheck failures.
