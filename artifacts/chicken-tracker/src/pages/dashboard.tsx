@@ -853,7 +853,7 @@ export default function Dashboard() {
                           <td className="px-4 py-3 font-medium text-foreground">
                             {row.dateStr}{i === 0 && <span className="ml-2 text-xs font-bold text-primary">Today</span>}
                           </td>
-                          <td className="px-4 py-3 text-right text-muted-foreground">{row.dayN}</td>
+                          <td className="px-4 py-3 text-right text-muted-foreground">{row.dayN + 1}</td>
                           <td className="px-4 py-3 text-left">
                             <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${m.bg} ${m.color} border ${m.border}`}>{row.phase}</span>
                           </td>
