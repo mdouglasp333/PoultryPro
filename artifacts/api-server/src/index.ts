@@ -26,6 +26,7 @@ if (Number.isNaN(port) || port <= 0) {
     await ensureCustomersTable();
     await ensureLoansTable();
     await migrateLegacyFlockOwnership();
+    await seedTransactionBalances();
   } catch (e) {
     logger.error({ err: e }, "Transaction table setup failed — aborting startup");
     process.exit(1);

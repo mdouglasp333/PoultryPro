@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, asc } from "drizzle-orm";
+import { and, eq, asc, sql } from "drizzle-orm";
 import {
   db,
   flocksTable,
@@ -126,9 +126,8 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
 
   const isBroiler = body.birdType === "broiler";
 
-  const [flock] = await db
-    .insert(flocksTable)
-    .values({
+  const flock = await db.transaction(async (tx) => {
+    const [created] = await tx.insert(flocksTable).values({
       farmId,
       name: body.name,
       numberOfBirds: body.numberOfBirds ?? 200,
@@ -142,8 +141,15 @@ router.post("/flocks", requireRole("admin", "manager"), async (req, res): Promis
       expectedSalePriceSpentHen: body.expectedSalePriceSpentHen ?? 12000,
       endOfCycleWeek: isBroiler ? 8 : (body.endOfCycleWeek ?? 80),
       isActive: true,
-    })
-    .returning();
+    }).returning();
+
+    await tx.execute(sql`
+      INSERT INTO balances (farm_id, flock_id, fund_source, balance_ugx)
+      VALUES (${farmId}, ${created.id}, 'cash_at_hand', 0),
+             (${farmId}, ${created.id}, 'donation_fund', 0)
+    `);
+    return created;
+  });
 
   // Seed default feed ingredients for the new flock (layers only)
   if (!isBroiler) ensureDefaultFeedIngredients().catch(() => {});

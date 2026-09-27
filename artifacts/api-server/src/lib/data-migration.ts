@@ -337,25 +337,22 @@ export async function ensureTransactionReferenceColumns(): Promise<void> {
 }
 
 /**
- * Seeds balance rows for farm 1 (cash_at_hand + donation_fund).
- * Uses a SELECT from farms so the insert is a safe no-op when farm 1 does not
- * exist yet — no FK violation on a fresh database.
- * Must be called again after ensureAdminExists() on first boot so the rows
- * are actually created once the farm record is in place.
+ * Create only missing fund balances for every flock. Reconstruct missing
+ * balances from that flock's ledger so deposits saved before the balance row
+ * existed are not lost. Existing balances are never recalculated or changed.
+ * Called again after ensureAdminExists() to cover a newly seeded farm.
  */
 export async function seedTransactionBalances(): Promise<void> {
   await db.execute(sql`
     INSERT INTO balances (farm_id, flock_id, fund_source, balance_ugx)
-    SELECT f.id, fl.id, 'cash_at_hand', 0
-    FROM farms f
-    JOIN LATERAL (SELECT id FROM flocks WHERE farm_id = f.id ORDER BY id LIMIT 1) fl ON true
-    ON CONFLICT DO NOTHING
-  `);
-  await db.execute(sql`
-    INSERT INTO balances (farm_id, flock_id, fund_source, balance_ugx)
-    SELECT f.id, fl.id, 'donation_fund', 0
-    FROM farms f
-    JOIN LATERAL (SELECT id FROM flocks WHERE farm_id = f.id ORDER BY id LIMIT 1) fl ON true
+    SELECT fl.farm_id, fl.id, funds.fund_source,
+      COALESCE(SUM(CASE WHEN t.type = 'Expense' THEN -t.amount_ugx ELSE t.amount_ugx END), 0)
+    FROM flocks fl
+    CROSS JOIN (VALUES ('cash_at_hand'), ('donation_fund')) AS funds(fund_source)
+    LEFT JOIN transactions t
+      ON t.farm_id = fl.farm_id AND t.flock_id = fl.id
+      AND t.source_or_destination = funds.fund_source
+    GROUP BY fl.farm_id, fl.id, funds.fund_source
     ON CONFLICT DO NOTHING
   `);
 }

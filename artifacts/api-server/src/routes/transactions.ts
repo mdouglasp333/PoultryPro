@@ -34,12 +34,14 @@ export async function creditFundInTx(
   }
 ): Promise<void> {
   const amount = Math.round(opts.amountUgx);
-  await tx.execute(sql`
+  const balanceResult = await tx.execute(sql`
     UPDATE balances
     SET balance_ugx = balance_ugx + ${amount},
         updated_at = NOW()
     WHERE farm_id = ${opts.farmId} AND flock_id = ${opts.flockId} AND fund_source = ${opts.fund}
+    RETURNING id
   `);
+  if (getRows(balanceResult).length !== 1) throw new Error("Fund balance row is missing");
   await tx.execute(sql`
     INSERT INTO transactions (farm_id, flock_id, date, type, source_or_destination, category, amount_ugx, notes, reference_type, reference_id)
     VALUES (
@@ -90,7 +92,9 @@ export async function debitFundInTx(
     WHERE farm_id = ${opts.farmId} AND flock_id = ${opts.flockId} AND fund_source = ${opts.fund}
     FOR UPDATE
   `);
-  const balanceBefore = Number((balResult as any).rows?.[0]?.balance_ugx ?? (Array.isArray(balResult) ? (balResult as any[])[0]?.balance_ugx : 0) ?? 0);
+  const balanceRows = getRows(balResult);
+  if (balanceRows.length !== 1) throw new Error("Fund balance row is missing");
+  const balanceBefore = Number(balanceRows[0].balance_ugx);
   await tx.execute(sql`
     UPDATE balances
     SET balance_ugx = balance_ugx - ${amount},
@@ -215,7 +219,8 @@ router.post("/transactions", async (req, res): Promise<void> => {
           FOR UPDATE
         `);
         const balRows = getRows(balResult);
-        const balance = Number(balRows[0]?.balance_ugx ?? 0);
+        if (balRows.length !== 1) throw new Error("Fund balance row is missing");
+        const balance = Number(balRows[0].balance_ugx);
         if (balance < amount) {
           throw Object.assign(new Error("INSUFFICIENT_BALANCE"), { balance, fund: sourceOrDestination });
         }
@@ -225,11 +230,13 @@ router.post("/transactions", async (req, res): Promise<void> => {
           WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = ${sourceOrDestination}
         `);
       } else {
-        await tx.execute(sql`
+        const updatedBalance = await tx.execute(sql`
           UPDATE balances
           SET balance_ugx = balance_ugx + ${amount}, updated_at = NOW()
           WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = ${sourceOrDestination}
+          RETURNING id
         `);
+        if (getRows(updatedBalance).length !== 1) throw new Error("Fund balance row is missing");
       }
 
       const insertResult = await tx.execute(sql`
@@ -296,11 +303,13 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
       const delta = newAmount - oldAmount;
 
       if (delta !== 0) {
-        await tx.execute(sql`
+        const updatedBalance = await tx.execute(sql`
           UPDATE balances
           SET balance_ugx = balance_ugx + ${delta}, updated_at = NOW()
           WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = ${existing.source_or_destination}
+          RETURNING id
         `);
+        if (getRows(updatedBalance).length !== 1) throw new Error("Fund balance row is missing");
       }
 
       const updateResult = await tx.execute(sql`
@@ -346,11 +355,13 @@ router.delete("/transactions/:id", async (req, res): Promise<void> => {
         ? Number(tx_row.amount_ugx)
         : -Number(tx_row.amount_ugx);
 
-      await tx.execute(sql`
+      const updatedBalance = await tx.execute(sql`
         UPDATE balances
         SET balance_ugx = balance_ugx + ${delta}, updated_at = NOW()
         WHERE farm_id = ${farmId} AND flock_id = ${flockId} AND fund_source = ${tx_row.source_or_destination}
+        RETURNING id
       `);
+      if (getRows(updatedBalance).length !== 1) throw new Error("Fund balance row is missing");
 
       // If this transaction is linked to a customer refund credit entry,
       // delete that credit row too so the customer balance is restored.
