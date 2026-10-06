@@ -49,8 +49,14 @@ The number should match what you have on the live app.
 
 ## Step 3: Make sure GitHub has the latest code
 
-The Render setup in this project (`render.yaml` and `scripts/render-build.sh`) must be on GitHub.
-If Claude pushed it for you, skip this step. Otherwise, in Replit's **Git** tool, click **Push**.
+GitHub only has your code from March, so Render would build an old version. In Replit:
+
+1. Drag the files from Claude's zip into the Files panel, replacing the old ones:
+   - `package.json` and `render.yaml` go in the top folder
+   - `render-build.sh` goes in the `scripts` folder
+   - `MOVING-TO-RENDER.md` (this guide) goes in the top folder
+2. Open the **Git** tool, type a message such as "Move to Render", click **Commit**, then **Push**.
+3. Open https://github.com/mdouglasp333/Chicken-Tracker and check that the latest commit is from today.
 
 ## Step 4: Create the app on Render
 
