@@ -3,21 +3,20 @@ services:
     name: stephens-poultry-farm
     runtime: node
     plan: free
-    buildCommand: >-
-      pnpm install --frozen-lockfile &&
-      NODE_ENV=production pnpm --filter @workspace/chicken-tracker run build &&
-      pnpm --filter @workspace/api-server run build
+    buildCommand: bash scripts/render-build.sh
     startCommand: node --enable-source-maps artifacts/api-server/dist/index.mjs
     healthCheckPath: /api/healthz
     autoDeploy: true
     envVars:
+      - key: NODE_VERSION
+        value: "24"
       - key: NODE_ENV
         value: production
       - key: PORT
         value: "8080"
       - key: SESSION_SECRET
         generateValue: true
-      # Set DATABASE_URL to your Neon connection string in the Render dashboard.
+      # Paste your Neon connection string here when Render asks for it.
       # Format: postgresql://user:password@host/dbname?sslmode=require
       - key: DATABASE_URL
         sync: false
