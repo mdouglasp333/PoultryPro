@@ -1,0 +1,63 @@
+# Weekly backup of the farm database (Neon) — free, runs on GitHub.
+#
+# Setup (once): GitHub repo → Settings → Secrets and variables → Actions →
+#   New repository secret, name: NEON_DATABASE_URL, value: your Neon connection string.
+#
+# Find backups: GitHub repo → Actions → "Backup database" → open a run →
+#   "Artifacts" at the bottom. Each backup is kept for 90 days.
+# Run one now: Actions → "Backup database" → "Run workflow".
+
+name: Backup database
+
+on:
+  schedule:
+    - cron: "17 0 * * 0"   # Sundays 00:17 UTC (03:17 Kampala)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the database secret is set
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Add the NEON_DATABASE_URL secret first (Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+
+      - name: Dump the database
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -o pipefail
+          STAMP=$(TZ=Africa/Kampala date +%Y-%m-%d)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          # Newest pg_dump works with older Neon Postgres versions too.
+          docker run --rm -e DATABASE_URL postgres:18 \
+            sh -c 'pg_dump "$DATABASE_URL" --no-owner --no-privileges' \
+            | gzip -9 > "farm-backup-$STAMP.sql.gz"
+          SIZE=$(stat -c %s "farm-backup-$STAMP.sql.gz")
+          echo "Backup size: $SIZE bytes"
+          if [ "$SIZE" -lt 1000 ]; then
+            echo "::error::Backup looks empty — check the NEON_DATABASE_URL secret."
+            exit 1
+          fi
+          # Quick sanity check that core tables are in it
+          for t in flocks daily_records users; do
+            zcat "farm-backup-$STAMP.sql.gz" | grep -q "CREATE TABLE public.$t " \
+              || { echo "::error::Table $t missing from backup"; exit 1; }
+          done
+
+      - name: Save backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: farm-backup-${{ env.STAMP }}
+          path: farm-backup-${{ env.STAMP }}.sql.gz
+          retention-days: 90
+          compression-level: 0
