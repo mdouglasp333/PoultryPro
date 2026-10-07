@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { getUserByUsername, verifyPassword, createUser, hashPassword } from "../lib/auth";
 import { requireAuth, requireRole } from "../middlewares/authMiddleware";
 import type { UserRole } from "../lib/auth";
+import { loginBlockedFor, recordLoginFailure, recordLoginSuccess } from "../lib/login-limiter";
 
 const router: IRouter = Router();
 
@@ -14,18 +15,32 @@ router.post("/auth/login", async (req, res): Promise<void> => {
     return;
   }
 
+  const ip = req.ip ?? "unknown";
+  const waitMs = loginBlockedFor(String(username), ip);
+  if (waitMs > 0) {
+    const minutes = Math.ceil(waitMs / 60_000);
+    res.setHeader("Retry-After", String(Math.ceil(waitMs / 1000)));
+    res.status(429).json({
+      error: `Too many wrong passwords. For security, login is paused — try again in ${minutes} minute${minutes === 1 ? "" : "s"}.`,
+    });
+    return;
+  }
+
   const user = await getUserByUsername(username);
   if (!user) {
+    recordLoginFailure(String(username), ip);
     res.status(401).json({ error: "Invalid username or password" });
     return;
   }
 
   const valid = await verifyPassword(password, user.passwordHash);
   if (!valid) {
+    recordLoginFailure(String(username), ip);
     res.status(401).json({ error: "Invalid username or password" });
     return;
   }
 
+  recordLoginSuccess(String(username));
   req.session.userId = user.id;
   req.session.save((err) => {
     if (err) {

@@ -292,7 +292,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await saveCache(data, hash, token);
         setStoredTokenMemory(token ?? null);
         setUser(data);
-      } else if (res.status === 400 || res.status === 401 || res.status === 403) {
+      } else if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 429) {
         const err = await res.json().catch(() => ({}));
         throw new Error((err as any).error || "Incorrect username or password.");
       } else {

@@ -247,7 +247,10 @@ export async function runWeeklySummary(today: string): Promise<void> {
     const lines: string[] = [];
     if (Number(t.layer_flocks) > 0) lines.push(`Eggs: ${num(eggs)} (~${num(eggs / 7)}/day)`);
     lines.push(`Sales: ${ugx(Number(t.sales))}`);
-    lines.push(`Expenses recorded: ${ugx(Number(t.expenses))}`);
+    lines.push(`Expenses: ${ugx(Number(t.expenses))}`);
+    // Feed purchases are recorded under Expenses, so this is the full picture.
+    const profit = Number(t.sales) - Number(t.expenses);
+    lines.push(profit >= 0 ? `Profit: ${ugx(profit)} ✅` : `Loss: ${ugx(-profit)} 🔻`);
     lines.push(`Deaths: ${num(Number(t.deaths))}`);
     if (Number(t.owed) > 0) lines.push(`Customers owe you: ${ugx(Number(t.owed))}`);
 
