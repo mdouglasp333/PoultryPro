@@ -18,7 +18,9 @@ import {
   Loader2,
   ArrowDownLeft,
   X,
+  MessageCircle,
 } from "lucide-react";
+import { openWhatsApp, toWhatsAppNumber, FARM_NAME } from "@/lib/whatsapp";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
 
@@ -212,6 +214,19 @@ export default function CustomerProfile() {
   }
 
   const netBalance = balance ? balance.netBalance : null;
+  const amountOwed = netBalance !== null && netBalance < 0 ? Math.abs(netBalance) : 0;
+  const savedPhone = customer.phone ?? "";
+  const hasWhatsAppNumber = toWhatsAppNumber(savedPhone) !== null;
+
+  const sendDebtReminder = () => {
+    const firstName = customer.name.trim().split(/\s+/)[0] || customer.name;
+    const text =
+      `Hello ${firstName}, greetings from ${FARM_NAME}. 🐔\n\n` +
+      `This is a friendly reminder that your outstanding balance with us is *${UGX(amountOwed)}*.\n\n` +
+      `Kindly clear it at your earliest convenience. If you have already paid, please ignore this message.\n\n` +
+      `Thank you for your continued support!`;
+    openWhatsApp(text, savedPhone);
+  };
 
   return (
     <Layout>
@@ -345,6 +360,22 @@ export default function CustomerProfile() {
                 <ArrowDownLeft className="w-4 h-4" />
                 Pay Out Credit as Change (No Purchase)
               </button>
+            )}
+            {amountOwed > 0 && (
+              <div className="space-y-1.5">
+                <button
+                  onClick={sendDebtReminder}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#25D366] text-white text-sm font-semibold hover:opacity-90 transition-opacity"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Remind on WhatsApp ({UGX(amountOwed)} owed)
+                </button>
+                {!hasWhatsAppNumber && (
+                  <p className="text-xs text-muted-foreground text-center">
+                    No phone number saved — WhatsApp will ask you to pick the contact. Add their number above to send directly.
+                  </p>
+                )}
+              </div>
             )}
           </div>
         )}

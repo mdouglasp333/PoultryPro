@@ -10,6 +10,7 @@ import {
   LayoutDashboard, Calendar, Tag,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { PushReminderBar } from "@/components/push-reminder-bar";
 import { useFlock } from "@/lib/flock-context";
 
 import { format, parseISO, addDays } from "date-fns";
@@ -849,6 +850,7 @@ export default function BroilerDashboard() {
                 {vaccinations.filter(v => v.done).length}/{vaccinations.length} done
               </span>
             </div>
+            <PushReminderBar />
 
             {/* Reminder banners */}
             {(missed.length > 0 || dueSoon.length > 0) && (

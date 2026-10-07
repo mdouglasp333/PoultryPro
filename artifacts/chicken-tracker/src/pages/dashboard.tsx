@@ -21,6 +21,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useAuth } from "@/lib/auth";
+import { PushReminderBar } from "@/components/push-reminder-bar";
 import { useFlock } from "@/lib/flock-context";
 import { getLayerLightingSchedule } from "@/lib/layer-lighting";
 import BroilerDashboard from "./broiler-dashboard";
@@ -554,6 +555,7 @@ export default function Dashboard() {
           <CalendarDays className="text-primary w-6 h-6" />
           <h3 className="font-display font-bold text-lg">Vaccination Calendar</h3>
         </div>
+        <PushReminderBar />
 
         {/* Reminder banners */}
         {(() => {

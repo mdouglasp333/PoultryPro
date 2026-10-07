@@ -3,6 +3,7 @@ import App from "./App";
 import "./index.css";
 import { setAuthTokenGetter } from "@workspace/api-client-react";
 import { getStoredToken } from "./lib/auth";
+import { resyncPushSubscription } from "./lib/push-notifications";
 
 // Wire the persisted Bearer token to every API client call.
 // This makes all mutations work even when the session cookie has expired.
@@ -28,6 +29,8 @@ if ("serviceWorker" in navigator) {
       .register(swUrl, { scope })
       .then((reg) => {
         console.log("[SW] Registered, scope:", reg.scope);
+        // Re-register vaccination reminders if they were on before.
+        navigator.serviceWorker.ready.then(() => resyncPushSubscription());
       })
       .catch((err) => {
         console.warn("[SW] Registration failed:", err);

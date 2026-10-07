@@ -8,7 +8,7 @@
        the React app queues them in IndexedDB and replays on reconnect
    ───────────────────────────────────────────────────────────── */
 
-const CACHE = 'spf-v13';
+const CACHE = 'spf-v14';
 
 /* ── Install: skip waiting so new SW activates immediately ── */
 self.addEventListener('install', () => self.skipWaiting());
@@ -87,4 +87,44 @@ self.addEventListener('fetch', (e) => {
         )
       )
   );
+});
+
+
+/* ── Vaccination reminders (push notifications) ──
+   The server sends an empty push; we fetch the wording from the API
+   (using the logged-in session cookie) and show the notification. */
+self.addEventListener('push', (e) => {
+  e.waitUntil((async () => {
+    let title = 'Stephens Poultry Farm';
+    let body = 'You have vaccinations due. Open the app to see them.';
+    try {
+      const sub = await self.registration.pushManager.getSubscription();
+      const qs = sub ? '?endpoint=' + encodeURIComponent(sub.endpoint) : '';
+      const res = await fetch('/api/push/message' + qs, { credentials: 'include', cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.title) { title = data.title; body = data.body || body; }
+      }
+    } catch (_) { /* offline: show the generic text */ }
+    await self.registration.showNotification(title, {
+      body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: 'spf-vaccination',
+      renotify: true,
+      data: { url: '/' },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const target = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if ('focus' in w) { await w.focus(); if ('navigate' in w) w.navigate(target).catch(() => {}); return; }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
 });

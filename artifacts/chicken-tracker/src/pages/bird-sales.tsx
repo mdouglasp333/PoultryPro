@@ -10,6 +10,7 @@ import {
   useCreateCustomer,
   useUpdateCustomer,
   useGetCustomerBalance,
+  useGetCustomer,
   useQueryClient,
   type BirdSale,
   type CreateBirdSaleInput,
@@ -19,6 +20,7 @@ import {
   Drumstick,
   Plus,
   Printer,
+  MessageCircle,
   Trash2,
   X,
   Receipt,
@@ -41,6 +43,7 @@ import {
   Check,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { openWhatsApp, buildReceiptText } from "@/lib/whatsapp";
 import { SaleChangeFields, validateChangeFields } from "@/components/sale-change-fields";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
@@ -112,6 +115,46 @@ function PaymentBadge({ sale }: { sale: BirdSale }) {
       <AlertTriangle className="w-3 h-3" /> Credit · Owes {UGX(balance)}
     </span>
   );
+}
+
+// ── Share receipt on WhatsApp ─────────────────────────────────────────────────
+function receiptStatusLines(sale: BirdSale): string[] {
+  const balance = getBalance(sale);
+  const credit = getCredit(sale);
+  const creditUsed = getCreditUsed(sale);
+  const paid = sale.amountPaidUgx ?? 0;
+  if (sale.creditApplied) {
+    const out = ["Status: FULLY PAID ✅", `Credit used: ${UGX(creditUsed)}`];
+    if (paid > 0) out.push(`Cash received: ${UGX(paid)}`);
+    if (credit > 0) out.push(`Advance held for next purchase: ${UGX(credit)}`);
+    return out;
+  }
+  if (sale.paymentStatus === "overpaid")
+    return [`Amount paid: ${UGX(paid)}`, `Advance held for next purchase: ${UGX(credit)}`];
+  if (sale.paymentStatus === "paid") return ["Status: FULLY PAID ✅"];
+  if (sale.paymentStatus === "partial")
+    return [`Amount paid: ${UGX(paid)}`, `*BALANCE DUE: ${UGX(balance)}*`];
+  return ["Status: NOT YET PAID", `*BALANCE DUE: ${UGX(balance)}*`];
+}
+
+function shareReceiptOnWhatsApp(sale: BirdSale, phone?: string | null) {
+  const text = buildReceiptText({
+    title: "Bird Sales Receipt",
+    receiptNumber: sale.receiptNumber,
+    date: formatDate(sale.date),
+    buyer: sale.buyerName,
+    lines: [
+      ["Birds sold", sale.birdsSold.toLocaleString()],
+      ["Price / bird", UGX(sale.pricePerBirdUgx)],
+      ...((sale.discountUgx ?? 0) > 0
+        ? [["Discount", `− ${UGX(sale.discountUgx)}`] as [string, string]]
+        : []),
+    ],
+    total: sale.totalUgx,
+    statusLines: receiptStatusLines(sale),
+    notes: sale.notes,
+  });
+  openWhatsApp(text, phone);
 }
 
 // ── Print receipt ──────────────────────────────────────────────────────────────
@@ -928,6 +971,7 @@ function SaleCard({ sale, canDelete, canManage }: SaleCardProps) {
   const deleteMutation = useDeleteBirdSale();
   const [confirming, setConfirming] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
+  const { data: saleCustomer } = useGetCustomer(sale.customerId ?? null);
   const balance = getBalance(sale);
   const credit  = getCredit(sale);
   const isUnpaid = !["paid", "overpaid"].includes(sale.paymentStatus ?? "paid") && !sale.creditApplied;
@@ -967,6 +1011,14 @@ function SaleCard({ sale, canDelete, canManage }: SaleCardProps) {
             >
               <Printer className="w-3.5 h-3.5" />
               Print
+            </button>
+            <button
+              onClick={() => shareReceiptOnWhatsApp(sale, saleCustomer?.phone)}
+              title="Send this receipt on WhatsApp"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#25D366] text-white rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity"
+            >
+              <MessageCircle className="w-3.5 h-3.5" />
+              WhatsApp
             </button>
             {canDelete && !confirming && (
               <button

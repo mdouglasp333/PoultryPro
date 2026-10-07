@@ -1,5 +1,6 @@
 import app from "./app";
 import { logger } from "./lib/logger";
+import { startPushScheduler } from "./lib/push";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
@@ -39,6 +40,9 @@ if (Number.isNaN(port) || port <= 0) {
     }
 
     logger.info({ port }, "Server listening");
+
+    // Vaccination reminders as phone notifications (non-fatal if it fails).
+    startPushScheduler();
 
     // Legacy ledger correction jobs were intentionally retired: their
     // farm-wide updates cannot safely reconcile independent flock ledgers.

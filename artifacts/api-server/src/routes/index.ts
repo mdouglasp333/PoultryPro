@@ -20,12 +20,14 @@ import inventoryRouter from "./inventory";
 import customersRouter from "./customers";
 import transactionsRouter from "./transactions";
 import loansRouter from "./loans";
+import pushRouter, { publicPushRouter } from "./push";
 import { requireAuth, resolveActiveFlock } from "../middlewares/authMiddleware";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(authRouter);
+router.use(publicPushRouter);
 
 const protectedRouter: IRouter = Router();
 protectedRouter.use(requireAuth);
@@ -39,8 +41,10 @@ protectedRouter.use((req, res, next) => {
   if (req.user?.role !== "user") return next();
   const isDailyRecord = req.path.startsWith("/daily-records");
   const isExpenses = req.path.startsWith("/expenses");
+  // Every role may turn vaccination reminders on/off for their own phone.
+  const isPush = req.path.startsWith("/push");
   const isWrite = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
-  if (isExpenses || (isWrite && !isDailyRecord)) {
+  if (isExpenses || (isWrite && !isDailyRecord && !isPush)) {
     res.status(403).json({ error: "Insufficient permissions" });
     return;
   }
@@ -66,6 +70,7 @@ protectedRouter.use(inventoryRouter);
 protectedRouter.use(customersRouter);
 protectedRouter.use(transactionsRouter);
 protectedRouter.use(loansRouter);
+protectedRouter.use(pushRouter);
 router.use(protectedRouter);
 
 export default router;
