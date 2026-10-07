@@ -8,7 +8,7 @@
        the React app queues them in IndexedDB and replays on reconnect
    ───────────────────────────────────────────────────────────── */
 
-const CACHE = 'spf-v14';
+const CACHE = 'spf-v15';
 
 /* ── Install: skip waiting so new SW activates immediately ── */
 self.addEventListener('install', () => self.skipWaiting());
@@ -96,21 +96,22 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
     let title = 'Stephens Poultry Farm';
-    let body = 'You have vaccinations due. Open the app to see them.';
+    let body = 'Open the app to see what\'s new.';
+    let tag = 'spf-general';
     try {
       const sub = await self.registration.pushManager.getSubscription();
       const qs = sub ? '?endpoint=' + encodeURIComponent(sub.endpoint) : '';
       const res = await fetch('/api/push/message' + qs, { credentials: 'include', cache: 'no-store' });
       if (res.ok) {
         const data = await res.json();
-        if (data && data.title) { title = data.title; body = data.body || body; }
+        if (data && data.title) { title = data.title; body = data.body || body; if (data.tag) tag = data.tag; }
       }
     } catch (_) { /* offline: show the generic text */ }
     await self.registration.showNotification(title, {
       body,
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      tag: 'spf-vaccination',
+      tag,
       renotify: true,
       data: { url: '/' },
     });

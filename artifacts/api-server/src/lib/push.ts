@@ -1,14 +1,15 @@
 /**
- * Vaccination reminders as phone notifications (Web Push).
+ * Phone notifications (Web Push) for the farm.
  *
  * How it works:
  *  - Each phone that turns reminders on registers a push "subscription"
  *    (a URL at Google/Mozilla/Apple's push service) which we store.
- *  - Every morning from 07:00 Kampala time the scheduler checks each
- *    subscription's user for vaccinations that are overdue, due today or
- *    due tomorrow, and sends one empty "wake up" push.
- *  - The phone's service worker then calls GET /api/push/message to get
- *    the wording and shows the notification.
+ *  - To notify a phone we put the message in push_queue for that
+ *    subscription and send an empty "wake up" push. The phone's service
+ *    worker then calls GET /api/push/message, which hands over the next
+ *    queued message for that phone.
+ *  - A scheduler (every 15 min) creates the alerts — see farm-alerts.ts.
+ *    push_alert_log makes sure each alert is only ever sent once.
  *
  * Sending pushes without a payload means we only need to sign a VAPID token
  * (ES256), which Node's crypto does natively — no extra npm packages.
@@ -18,11 +19,14 @@ import crypto from "node:crypto";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { logger } from "./logger";
+import * as alerts from "./farm-alerts";
 
-const TZ = "Africa/Kampala";
-const SEND_FROM_HOUR = 7; // local time
+export const TZ = "Africa/Kampala";
 const VAPID_SUBJECT =
   process.env.VAPID_SUBJECT || "https://stephens-poultry-farm-wh2i.onrender.com";
+
+export type PushMessage = { title: string; body: string; tag?: string };
+type Recipient = { id: number; endpoint: string };
 
 // ── Tables ────────────────────────────────────────────────────────────────────
 export async function ensurePushTables(): Promise<void> {
@@ -41,6 +45,27 @@ export async function ensurePushTables(): Promise<void> {
       endpoint       TEXT NOT NULL UNIQUE,
       last_sent_date DATE,
       created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS push_queue (
+      id              SERIAL PRIMARY KEY,
+      subscription_id INTEGER NOT NULL REFERENCES push_subscriptions(id) ON DELETE CASCADE,
+      title           TEXT NOT NULL,
+      body            TEXT NOT NULL,
+      tag             TEXT,
+      created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      delivered_at    TIMESTAMPTZ
+    )
+  `);
+  await db.execute(sql`
+    CREATE INDEX IF NOT EXISTS push_queue_pending_idx
+      ON push_queue (subscription_id, id) WHERE delivered_at IS NULL
+  `);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS push_alert_log (
+      key        TEXT PRIMARY KEY,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
 }
@@ -63,14 +88,10 @@ export async function getVapidKeys(): Promise<VapidKeys> {
       Buffer.from(pubJwk.x!, "base64url"),
       Buffer.from(pubJwk.y!, "base64url"),
     ]);
-    const candidate = {
-      public_key: raw.toString("base64url"),
-      private_jwk: JSON.stringify(privateKey.export({ format: "jwk" })),
-    };
     // ON CONFLICT keeps whichever key was saved first if two starts race.
     await db.execute(sql`
       INSERT INTO push_keys (id, public_key, private_jwk)
-      VALUES (1, ${candidate.public_key}, ${candidate.private_jwk})
+      VALUES (1, ${raw.toString("base64url")}, ${JSON.stringify(privateKey.export({ format: "jwk" }))})
       ON CONFLICT (id) DO NOTHING
     `);
     const saved = await db.execute<{ public_key: string; private_jwk: string }>(
@@ -103,7 +124,7 @@ function vapidJwt(audience: string, privateKey: crypto.KeyObject): string {
 }
 
 /** Send an empty push. Returns the HTTP status from the push service. */
-export async function sendPush(endpoint: string): Promise<number> {
+async function sendPush(endpoint: string): Promise<number> {
   const { publicKey, privateKey } = await getVapidKeys();
   const jwt = vapidJwt(new URL(endpoint).origin, privateKey);
   const res = await fetch(endpoint, {
@@ -118,17 +139,19 @@ export async function sendPush(endpoint: string): Promise<number> {
   return res.status;
 }
 
-/** Push to every subscription of one user; drops subscriptions that are gone. */
-export async function pushToUser(userId: number): Promise<number> {
-  const subs = await db.execute<{ id: number; endpoint: string }>(
-    sql`SELECT id, endpoint FROM push_subscriptions WHERE user_id = ${userId}`,
-  );
+// ── Delivery ──────────────────────────────────────────────────────────────────
+/** Queue a message for each phone and wake it. Returns phones reached. */
+async function deliver(recipients: Recipient[], msg: PushMessage): Promise<number> {
   let delivered = 0;
-  for (const sub of subs.rows) {
+  for (const r of recipients) {
     try {
-      const status = await sendPush(sub.endpoint);
+      await db.execute(sql`
+        INSERT INTO push_queue (subscription_id, title, body, tag)
+        VALUES (${r.id}, ${msg.title}, ${msg.body}, ${msg.tag ?? null})
+      `);
+      const status = await sendPush(r.endpoint);
       if (status === 404 || status === 410) {
-        await db.execute(sql`DELETE FROM push_subscriptions WHERE id = ${sub.id}`);
+        await db.execute(sql`DELETE FROM push_subscriptions WHERE id = ${r.id}`);
       } else if (status >= 200 && status < 300) {
         delivered++;
       } else {
@@ -141,10 +164,66 @@ export async function pushToUser(userId: number): Promise<number> {
   return delivered;
 }
 
-// ── What is due ───────────────────────────────────────────────────────────────
+export async function notifyUser(userId: number, msg: PushMessage): Promise<number> {
+  const subs = await db.execute<Recipient>(
+    sql`SELECT id, endpoint FROM push_subscriptions WHERE user_id = ${userId}`,
+  );
+  return deliver(subs.rows, msg);
+}
+
+/**
+ * Notify everyone on a farm who has reminders on (plus the super-admin,
+ * who has no farm and oversees all). managersOnly skips the 'user' role.
+ */
+export async function notifyFarm(
+  farmId: number,
+  msg: PushMessage,
+  opts: { managersOnly?: boolean } = {},
+): Promise<number> {
+  const subs = await db.execute<Recipient>(sql`
+    SELECT s.id, s.endpoint
+    FROM push_subscriptions s
+    JOIN users u ON u.id = s.user_id
+    WHERE (u.farm_id = ${farmId} OR u.farm_id IS NULL)
+      AND (${opts.managersOnly ? 1 : 0} = 0 OR u.role <> 'user')
+  `);
+  return deliver(subs.rows, msg);
+}
+
+/** Returns true the first time a key is claimed, false ever after. */
+export async function claimAlert(key: string): Promise<boolean> {
+  const res = await db.execute<{ key: string }>(sql`
+    INSERT INTO push_alert_log (key) VALUES (${key})
+    ON CONFLICT (key) DO NOTHING
+    RETURNING key
+  `);
+  return res.rows.length > 0;
+}
+
+/** Next undelivered message for the phone with this endpoint (marks it delivered). */
+export async function popMessage(endpoint: string): Promise<PushMessage | null> {
+  const res = await db.execute<{ title: string; body: string; tag: string | null }>(sql`
+    UPDATE push_queue SET delivered_at = NOW()
+    WHERE id = (
+      SELECT q.id FROM push_queue q
+      JOIN push_subscriptions s ON s.id = q.subscription_id
+      WHERE s.endpoint = ${endpoint}
+        AND q.delivered_at IS NULL
+        AND q.created_at > NOW() - INTERVAL '2 days'
+      ORDER BY q.id
+      LIMIT 1
+      FOR UPDATE SKIP LOCKED
+    )
+    RETURNING title, body, tag
+  `);
+  const row = res.rows[0];
+  return row ? { title: row.title, body: row.body, tag: row.tag ?? undefined } : null;
+}
+
+// ── Vaccinations ──────────────────────────────────────────────────────────────
 export type DueVaccination = { flockName: string; vaccine: string; daysUntil: number };
 
-/** Not-done vaccinations from 7 days overdue up to tomorrow, for the user's farm. */
+/** Not-done vaccinations from 7 days overdue up to tomorrow (farmId null = all farms). */
 export async function dueVaccinationsFor(farmId: number | null): Promise<DueVaccination[]> {
   const result = await db.execute<{ flock_name: string; vaccine: string; days_until: number }>(sql`
     WITH today AS (SELECT (NOW() AT TIME ZONE ${TZ})::date AS d)
@@ -166,7 +245,7 @@ export async function dueVaccinationsFor(farmId: number | null): Promise<DueVacc
   }));
 }
 
-export function buildMessage(items: DueVaccination[]): { title: string; body: string } | null {
+export function buildMessage(items: DueVaccination[]): PushMessage | null {
   if (items.length === 0) return null;
   const overdue = items.filter((i) => i.daysUntil < 0);
   const today = items.filter((i) => i.daysUntil === 0);
@@ -183,11 +262,12 @@ export function buildMessage(items: DueVaccination[]): { title: string; body: st
   if (overdue.length) lines.push(`Overdue: ${overdue.map(label).join(", ")}`);
   if (today.length) lines.push(`Today: ${today.map(label).join(", ")}`);
   if (tomorrow.length) lines.push(`Tomorrow: ${tomorrow.map(label).join(", ")}`);
-  return { title, body: lines.join("\n") };
+  return { title, body: lines.join("\n"), tag: "spf-vaccination" };
 }
 
-// ── Daily scheduler ───────────────────────────────────────────────────────────
-function kampalaNow(): { date: string; hour: number } {
+// ── Scheduler ─────────────────────────────────────────────────────────────────
+export function kampalaNow(): { date: string; hour: number; weekday: number } {
+  const now = new Date();
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: TZ,
     year: "numeric",
@@ -195,36 +275,54 @@ function kampalaNow(): { date: string; hour: number } {
     day: "2-digit",
     hour: "2-digit",
     hour12: false,
-  }).formatToParts(new Date());
+  }).formatToParts(now);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  return { date: `${get("year")}-${get("month")}-${get("day")}`, hour: Number(get("hour")) % 24 };
+  const date = `${get("year")}-${get("month")}-${get("day")}`;
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay(); // 0 = Sunday, 1 = Monday
+  return { date, hour: Number(get("hour")) % 24, weekday };
 }
 
+/** Morning vaccination reminder, once per user per day. */
+async function runVaccinationReminders(date: string): Promise<void> {
+  const users = await db.execute<{ id: number; farm_id: number | null }>(sql`
+    SELECT DISTINCT u.id, u.farm_id
+    FROM users u JOIN push_subscriptions s ON s.user_id = u.id
+  `);
+  for (const u of users.rows) {
+    const message = buildMessage(await dueVaccinationsFor(u.farm_id));
+    if (!message) continue;
+    if (!(await claimAlert(`vax:${u.id}:${date}`))) continue;
+    await notifyUser(u.id, message);
+  }
+}
+
+type Task = { name: string; run: () => Promise<void> };
 let running = false;
-export async function runDailyReminders(): Promise<void> {
+
+export async function runScheduledAlerts(): Promise<void> {
   if (running) return;
-  const { date, hour } = kampalaNow();
-  if (hour < SEND_FROM_HOUR) return;
   running = true;
+  const { date, hour, weekday } = kampalaNow();
+  const tasks: Task[] = [];
+  if (hour >= 7) {
+    tasks.push({ name: "vaccinations", run: () => runVaccinationReminders(date) });
+    tasks.push({ name: "feed", run: () => alerts.runFeedAlerts(date) });
+    if (weekday === 1) tasks.push({ name: "weekly summary", run: () => alerts.runWeeklySummary(date) });
+  }
+  tasks.push({ name: "production", run: () => alerts.runProductionAlerts(date, hour) });
+  if (hour >= 19) tasks.push({ name: "missing records", run: () => alerts.runMissingRecordReminders(date) });
+
   try {
-    const pending = await db.execute<{ user_id: number; farm_id: number | null }>(sql`
-      SELECT DISTINCT s.user_id, u.farm_id
-      FROM push_subscriptions s
-      JOIN users u ON u.id = s.user_id
-      WHERE s.last_sent_date IS NULL OR s.last_sent_date < ${date}::date
-    `);
-    for (const row of pending.rows) {
-      const message = buildMessage(await dueVaccinationsFor(row.farm_id));
-      if (message) {
-        const n = await pushToUser(row.user_id);
-        logger.info({ userId: row.user_id, delivered: n }, "Sent vaccination reminder");
+    for (const t of tasks) {
+      try {
+        await t.run();
+      } catch (err) {
+        logger.warn({ err, task: t.name }, "Scheduled alert task failed");
       }
-      await db.execute(sql`
-        UPDATE push_subscriptions SET last_sent_date = ${date}::date WHERE user_id = ${row.user_id}
-      `);
     }
-  } catch (err) {
-    logger.warn({ err }, "Daily vaccination reminders failed");
+    // Housekeeping: keep the tables small.
+    await db.execute(sql`DELETE FROM push_queue WHERE created_at < NOW() - INTERVAL '7 days'`);
+    await db.execute(sql`DELETE FROM push_alert_log WHERE created_at < NOW() - INTERVAL '120 days'`);
   } finally {
     running = false;
   }
@@ -234,9 +332,9 @@ export function startPushScheduler(): void {
   ensurePushTables()
     .then(() => getVapidKeys())
     .then(() => {
-      setTimeout(() => void runDailyReminders(), 60_000);
-      setInterval(() => void runDailyReminders(), 15 * 60_000);
-      logger.info("Vaccination reminder scheduler started");
+      setTimeout(() => void runScheduledAlerts(), 60_000);
+      setInterval(() => void runScheduledAlerts(), 15 * 60_000);
+      logger.info("Farm alert scheduler started");
     })
     .catch((err) => logger.warn({ err }, "Push notifications unavailable (non-fatal)"));
 }

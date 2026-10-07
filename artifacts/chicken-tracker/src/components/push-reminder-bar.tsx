@@ -49,16 +49,16 @@ export function PushReminderBar() {
         <div className="flex items-start gap-2 flex-1 text-sm">
           <BellRing className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
           <span>
-            Get a phone notification at 7am when a vaccination is due or overdue, even when the app is closed.
+            Get phone alerts for vaccinations, egg drops, unusual deaths, low feed and missed daily records — even when the app is closed.
           </span>
         </div>
         <button
           disabled={busy}
-          onClick={() => run(enablePush, "Reminders are on. Tap “Send test” to check.")}
+          onClick={() => run(enablePush, "Alerts are on. Tap “Send test” to check.")}
           className="flex items-center justify-center gap-1.5 px-3 py-2 bg-primary text-primary-foreground rounded-lg text-xs font-semibold hover:opacity-90 disabled:opacity-60 transition-opacity whitespace-nowrap"
         >
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BellRing className="w-3.5 h-3.5" />}
-          Turn on reminders
+          Turn on alerts
         </button>
         {message && <p className="text-xs text-muted-foreground sm:basis-full">{message}</p>}
       </div>
@@ -68,7 +68,7 @@ export function PushReminderBar() {
   return (
     <div className="px-6 py-2.5 border-b border-border bg-green-50/60 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
       <span className="flex items-center gap-1.5 text-green-800 font-medium">
-        <CheckCircle2 className="w-3.5 h-3.5" /> Vaccination reminders are on for this phone
+        <CheckCircle2 className="w-3.5 h-3.5" /> Farm alerts are on for this phone
       </span>
       <button
         disabled={busy}
@@ -84,7 +84,7 @@ export function PushReminderBar() {
       </button>
       <button
         disabled={busy}
-        onClick={() => run(disablePush, "Reminders turned off for this phone.")}
+        onClick={() => run(disablePush, "Alerts turned off for this phone.")}
         className="text-muted-foreground hover:underline disabled:opacity-60"
       >
         Turn off
