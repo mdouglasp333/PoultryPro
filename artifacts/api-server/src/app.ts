@@ -56,6 +56,24 @@ app.use(
   })
 );
 
+// Digital Asset Links: lets the Android app (built with PWABuilder) open
+// full-screen without a browser address bar. Must be public, before auth.
+const ANDROID_ASSET_LINKS = [
+  {
+    relation: ["delegate_permission/common.handle_all_urls"],
+    target: {
+      namespace: "android_app",
+      package_name: "com.onrender.stephens_poultry_farm_wh2i.twa",
+      sha256_cert_fingerprints: [
+        "AF:43:DF:FD:B9:20:28:29:25:1A:0C:09:37:7C:3A:0A:E3:04:23:E9:30:02:0C:2E:F2:97:44:9A:1C:5F:B1:B1",
+      ],
+    },
+  },
+];
+app.get("/.well-known/assetlinks.json", (_req, res) => {
+  res.json(ANDROID_ASSET_LINKS);
+});
+
 app.use(authMiddleware);
 app.use("/api", router);
 
