@@ -43,7 +43,7 @@ import {
   Check,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { openWhatsApp, buildReceiptText } from "@/lib/whatsapp";
+import { shareReceiptImage } from "@/lib/receipt-image";
 import { SaleChangeFields, validateChangeFields } from "@/components/sale-change-fields";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
@@ -138,7 +138,7 @@ function receiptStatusLines(sale: BirdSale): string[] {
 }
 
 function shareReceiptOnWhatsApp(sale: BirdSale, phone?: string | null) {
-  const text = buildReceiptText({
+  void shareReceiptImage({
     title: "Bird Sales Receipt",
     receiptNumber: sale.receiptNumber,
     date: formatDate(sale.date),
@@ -153,8 +153,7 @@ function shareReceiptOnWhatsApp(sale: BirdSale, phone?: string | null) {
     total: sale.totalUgx,
     statusLines: receiptStatusLines(sale),
     notes: sale.notes,
-  });
-  openWhatsApp(text, phone);
+  }, phone);
 }
 
 // ── Print receipt ──────────────────────────────────────────────────────────────
@@ -1014,7 +1013,7 @@ function SaleCard({ sale, canDelete, canManage }: SaleCardProps) {
             </button>
             <button
               onClick={() => shareReceiptOnWhatsApp(sale, saleCustomer?.phone)}
-              title="Send this receipt on WhatsApp"
+              title="Share this receipt as a picture (WhatsApp etc.)"
               className="flex items-center gap-1.5 px-3 py-1.5 bg-[#25D366] text-white rounded-lg text-xs font-semibold hover:opacity-90 transition-opacity"
             >
               <MessageCircle className="w-3.5 h-3.5" />
