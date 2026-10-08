@@ -54,6 +54,7 @@ import {
 } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
+import { summarizeStock } from "@/lib/stock-summary";
 import {
   BarChart,
   Bar,
@@ -989,16 +990,7 @@ function ExpensesTab({
     .map(([name, value]) => ({ name, value }));
 
   // ── Inventory stock summary ──────────────────────────────────────────────────
-  const invItems = Array.from(new Set(inventory.map((e: any) => e.item)));
-  const stockSummary = invItems.map((item) => {
-    const entries = inventory.filter((e: any) => e.item === item);
-    const bought = entries.filter((e: any) => e.type === "in").reduce((s: number, e: any) => s + e.quantityKg, 0);
-    const used = entries.filter((e: any) => e.type === "out").reduce((s: number, e: any) => s + e.quantityKg, 0);
-    const remaining = Math.max(0, bought - used);
-    const unit = entries[0]?.unit ?? "kg";
-    const pctUsed = bought > 0 ? Math.min(100, (used / bought) * 100) : 0;
-    return { item, bought, used, remaining, unit, pctUsed };
-  }).sort((a, b) => b.bought - a.bought);
+  const stockSummary = summarizeStock(inventory);
 
   return (
     <div>
@@ -1024,8 +1016,7 @@ function ExpensesTab({
               </thead>
               <tbody className="divide-y divide-border/50">
                 {stockSummary.map((s) => {
-                  const low = s.pctUsed >= 80;
-                  const out = s.remaining <= 0 && s.bought > 0;
+                  const { low, out } = s;
                   return (
                     <tr key={s.item} className="hover:bg-muted/20 transition-colors">
                       <td className="px-6 py-3">

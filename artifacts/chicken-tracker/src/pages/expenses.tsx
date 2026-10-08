@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useCreateExpense, useGetExpenses, useUpdateExpense, useDeleteExpense, customFetch, ApiError } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
+import { summarizeStock } from "@/lib/stock-summary";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -306,20 +307,8 @@ export default function Expenses() {
     }
   };
 
-  // Stock summary aggregated by item
-  const allItems = Array.from(new Set(invEntries.map(e => e.item)));
-  const stockSummary = allItems.map(item => {
-    const entries = invEntries.filter(e => e.item === item);
-    const inEntries = entries.filter(e => e.type === "in");
-    const outEntries = entries.filter(e => e.type === "out");
-    const bought = inEntries.reduce((s, e) => s + e.quantityKg, 0);
-    const used = outEntries.reduce((s, e) => s + e.quantityKg, 0);
-    const remaining = Math.max(0, bought - used);
-    const costTotal = inEntries.reduce((s, e) => s + (e.costUgx ?? 0), 0);
-    const unit = entries[0]?.unit ?? "kg";
-    const pctUsed = bought > 0 ? Math.min(100, (used / bought) * 100) : 0;
-    return { item, bought, used, remaining, costTotal, unit, pctUsed };
-  }).sort((a, b) => b.bought - a.bought);
+  // Stock levels per item (shared with the Reports page).
+  const stockSummary = summarizeStock(invEntries);
 
   const filteredHistory = invFilter === "All"
     ? invEntries
@@ -376,7 +365,7 @@ export default function Expenses() {
           }`}
         >
           <Package className="w-4 h-4" /> Inventory
-          {stockSummary.some(s => s.remaining <= 0 && s.bought > 0) && (
+          {stockSummary.some(s => s.out) && (
             <span className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0" title="Some items are out of stock" />
           )}
         </button>
@@ -666,8 +655,7 @@ export default function Expenses() {
                   </thead>
                   <tbody className="divide-y divide-border/50">
                     {stockSummary.map(s => {
-                      const low = s.pctUsed >= 80;
-                      const out = s.remaining <= 0 && s.bought > 0;
+                      const { low, out } = s;
                       return (
                         <tr key={s.item} className="hover:bg-muted/20 transition-colors">
                           <td className="px-6 py-3.5">
