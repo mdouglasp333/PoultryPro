@@ -48,11 +48,15 @@ jobs:
             echo "::error::Backup looks empty — check the NEON_DATABASE_URL secret."
             exit 1
           fi
-          # Quick sanity check that core tables are in it
+          # Quick sanity check that core tables are in it.
+          # (Unzip to a file first: piping into "grep -q" makes zcat exit
+          # early, which pipefail would wrongly report as a failure.)
+          zcat "farm-backup-$STAMP.sql.gz" > /tmp/check.sql
           for t in flocks daily_records users; do
-            zcat "farm-backup-$STAMP.sql.gz" | grep -q "CREATE TABLE public.$t " \
+            grep -q "CREATE TABLE public.$t " /tmp/check.sql \
               || { echo "::error::Table $t missing from backup"; exit 1; }
           done
+          rm -f /tmp/check.sql
 
       - name: Save backup
         uses: actions/upload-artifact@v4
