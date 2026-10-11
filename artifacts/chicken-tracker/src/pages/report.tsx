@@ -1591,7 +1591,7 @@ function FinancialTab({
       )}
 
       {/* Fund Ledger */}
-      <FundLedger />
+      <div className="w-full max-w-full min-w-0"><FundLedger /></div>
     </div>
   );
 }

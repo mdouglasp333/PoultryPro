@@ -306,7 +306,10 @@ export default function DonationsPage() {
                     <p className="text-sm">No donations recorded yet</p>
                   </div>
                 ) : (
-                  <div className="divide-y divide-border/50">
+                  <>
+                  <p className="sm:hidden px-6 pt-2 text-[11px] text-muted-foreground">Swipe left or right to see the whole row →</p>
+                  <div className="overflow-x-auto overscroll-x-contain max-w-full" style={{ WebkitOverflowScrolling: "touch" }}>
+                  <div className="divide-y divide-border/50 min-w-[600px]">
                     {[...donationTxs].sort((a: any, b: any) => b.date.localeCompare(a.date)).map((tx: any) => (
                       editingDonId === tx.id ? (
                         <div key={tx.id} className="px-6 py-4 bg-blue-50/50 space-y-3">
@@ -359,7 +362,7 @@ export default function DonationsPage() {
                             <p className="text-xs text-muted-foreground">{format(new Date(tx.date + "T00:00:00"), "d MMM yyyy")}</p>
                           </div>
                           {tx.notes && (
-                            <p className="text-xs text-muted-foreground truncate max-w-[120px] hidden sm:block">{tx.notes}</p>
+                            <p className="text-xs text-muted-foreground truncate max-w-[160px]">{tx.notes}</p>
                           )}
                           <span className="text-sm font-semibold text-blue-700 whitespace-nowrap">
                             +{formatUGX(Number(tx.amount_ugx))}
@@ -413,6 +416,8 @@ export default function DonationsPage() {
                       )
                     ))}
                   </div>
+                  </div>
+                  </>
                 )
               )}
             </div>

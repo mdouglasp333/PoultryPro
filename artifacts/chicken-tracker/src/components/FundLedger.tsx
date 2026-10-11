@@ -90,7 +90,7 @@ export function FundLedger() {
   }
 
   return (
-    <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
+    <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm w-full max-w-full min-w-0">
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
@@ -150,8 +150,9 @@ export function FundLedger() {
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm min-w-[640px]">
+          <p className="sm:hidden px-4 pt-2 text-[11px] text-muted-foreground">Swipe left or right to see all columns →</p>
+          <div className="overflow-x-auto overscroll-x-contain max-w-full" style={{ WebkitOverflowScrolling: "touch" }}>
+            <table className="w-full text-sm min-w-[720px]">
               <thead>
                 <tr className="bg-muted/40 border-b border-border">
                   {["Date", "Type", "Category", "Source / Destination", "Amount (UGX)", "Notes", ...(canAdmin ? [""] : [])].map(h => (
@@ -170,7 +171,7 @@ export function FundLedger() {
                         {tx.type}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 font-medium text-foreground max-w-[160px] truncate">{tx.category}</td>
+                    <td className="px-4 py-2.5 font-medium text-foreground max-w-[200px] truncate" title={tx.category}>{tx.category}</td>
                     <td className="px-4 py-2.5">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${tx.source_or_destination === "cash_at_hand" ? "bg-green-100 text-green-700" : "bg-blue-100 text-blue-700"}`}>
                         {SOURCE_LABELS[tx.source_or_destination] ?? tx.source_or_destination}
@@ -179,7 +180,7 @@ export function FundLedger() {
                     <td className={`px-4 py-2.5 tabular-nums font-bold ${tx.type === "Expense" ? "text-red-600" : "text-green-700"}`}>
                       {tx.type === "Expense" ? "−" : "+"}{ugx(tx.amount_ugx)}
                     </td>
-                    <td className="px-4 py-2.5 text-muted-foreground text-xs max-w-[160px] truncate">{tx.notes ?? "—"}</td>
+                    <td className="px-4 py-2.5 text-muted-foreground text-xs max-w-[220px] truncate" title={tx.notes ?? ""}>{tx.notes ?? "—"}</td>
                     {canAdmin && (
                       <td className="px-4 py-2.5 text-right">
                         <button
