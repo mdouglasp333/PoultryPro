@@ -477,7 +477,7 @@ export default function Expenses() {
       {activeTab === "expenses" && (
         <div className={`grid grid-cols-1 gap-8 items-start ${!isUser ? "lg:grid-cols-5" : ""}`}>
           {/* ── Form (left) ── */}
-          {!isUser && <div className="lg:col-span-2">
+          {!isUser && <div className="lg:col-span-2 min-w-0">
             <form
               onSubmit={form.handleSubmit(onSubmit)}
               onChange={() => { userModifiedRef.current = true; }}
@@ -674,7 +674,7 @@ export default function Expenses() {
           </div>}
 
           {/* ── Records panel (right) ── */}
-          <div className={!isUser ? "lg:col-span-3" : ""}>
+          <div className={`min-w-0 ${!isUser ? "lg:col-span-3" : ""}`}>
             <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
               <div className="px-6 py-4 border-b border-border bg-muted/20 flex items-center justify-between">
                 <div>
@@ -698,7 +698,10 @@ export default function Expenses() {
                   <p className="text-sm">No previous records for this category</p>
                 </div>
               ) : (
-                <div className="divide-y divide-border/50">
+                <>
+                <p className="sm:hidden px-6 pt-2 text-[11px] text-muted-foreground">Swipe left or right to see the whole row →</p>
+                <div className="overflow-x-auto overscroll-x-contain max-w-full" style={{ WebkitOverflowScrolling: "touch" }}>
+                <div className="divide-y divide-border/50 min-w-[560px]">
                   {similarRecords.map((expense) => {
                     const isActive = editingId === expense.id;
                     const confirmDelete = deleteConfirm === expense.id;
@@ -728,7 +731,7 @@ export default function Expenses() {
                             )}
                           </p>
                           {expense.notes && (
-                            <p className="text-xs text-muted-foreground truncate mt-0.5">{expense.notes}</p>
+                            <p className="text-xs text-muted-foreground truncate mt-0.5 max-w-[360px]" title={expense.notes}>{expense.notes}</p>
                           )}
                         </div>
                         {!isUser && (
@@ -738,7 +741,7 @@ export default function Expenses() {
                             ) : (
                               <button
                                 onClick={() => loadForEdit(expense)}
-                                className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors opacity-0 group-hover:opacity-100"
+                                className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors sm:opacity-0 sm:group-hover:opacity-100"
                                 title="Edit"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -749,7 +752,7 @@ export default function Expenses() {
                               className={`p-1.5 rounded-lg transition-colors ${
                                 confirmDelete
                                   ? "bg-red-100 text-red-600 opacity-100"
-                                  : "text-muted-foreground hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100"
+                                  : "text-muted-foreground hover:text-red-500 hover:bg-red-50 sm:opacity-0 sm:group-hover:opacity-100"
                               }`}
                               title={confirmDelete ? "Click again to confirm delete" : "Delete"}
                             >
@@ -764,6 +767,8 @@ export default function Expenses() {
                     );
                   })}
                 </div>
+                </div>
+                </>
               )}
             </div>
           </div>

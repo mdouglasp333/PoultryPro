@@ -402,12 +402,12 @@ export default function DonationsPage() {
                             )
                           ) : (<>
                           <button type="button" onClick={() => startEditDonation(tx)}
-                            className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
+                            className="sm:opacity-0 sm:group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
                             title="Edit donation">
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                           <button type="button" onClick={() => handleDonationDelete(tx.id)} disabled={deletingDonId === tx.id}
-                            className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all disabled:opacity-40"
+                            className="sm:opacity-0 sm:group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all disabled:opacity-40"
                             title="Delete donation">
                             {deletingDonId === tx.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                           </button>
