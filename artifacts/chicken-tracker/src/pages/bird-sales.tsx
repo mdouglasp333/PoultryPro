@@ -1089,7 +1089,7 @@ function SaleCard({ sale, canDelete, canManage }: SaleCardProps) {
 
 // ── Debtors Board ─────────────────────────────────────────────────────────────
 function DebtorsPanel({ sales, canManage }: { sales: BirdSale[]; canManage: boolean }) {
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const debtors = sales.filter(s => (s.paymentStatus === "partial" || s.paymentStatus === "credit") && !s.creditApplied);
   const totalOutstanding = debtors.reduce((sum, s) => sum + getBalance(s), 0);
   const [payingId, setPayingId] = useState<number | null>(null);

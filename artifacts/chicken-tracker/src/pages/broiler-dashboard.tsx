@@ -1,3 +1,4 @@
+import { ListBox, ScrollX } from "@/components/list-box";
 import { useEffect, useState, useCallback } from "react";
 import { customFetch } from "@workspace/api-client-react";
 import {
@@ -425,7 +426,7 @@ export default function BroilerDashboard() {
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <ListBox id="broiler-dashboard-1" label="feed schedule"><table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/30">
                       <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Date</th>
@@ -459,7 +460,7 @@ export default function BroilerDashboard() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </table></ListBox>
               </div>
             </div>
 
@@ -776,7 +777,7 @@ export default function BroilerDashboard() {
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <ListBox id="broiler-dashboard-2" label="weight targets"><table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
                 <th className="text-left py-2 pr-4 text-xs font-semibold text-muted-foreground uppercase tracking-wide">Week</th>
@@ -815,7 +816,7 @@ export default function BroilerDashboard() {
                 );
               })}
             </tbody>
-          </table>
+          </table></ListBox>
         </div>
         <p className="text-xs text-muted-foreground/60 mt-3 italic">
           Source: Ugachick Poultry Breeders Ltd — Broiler Program 2023
@@ -890,7 +891,7 @@ export default function BroilerDashboard() {
 
             {/* Table */}
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <ListBox id="broiler-dashboard-3" label="vaccinations"><table className="w-full text-sm">
                 <thead>
                   <tr className="bg-muted/40 text-muted-foreground">
                     <th className="px-6 py-3 text-left font-medium">Age Label</th>
@@ -962,7 +963,7 @@ export default function BroilerDashboard() {
                     );
                   })}
                 </tbody>
-              </table>
+              </table></ListBox>
             </div>
           </div>
         );

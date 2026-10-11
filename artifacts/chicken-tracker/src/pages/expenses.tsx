@@ -1,3 +1,4 @@
+import { ListBox, ScrollX } from "@/components/list-box";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useCreateExpense, useGetExpenses, useUpdateExpense, useDeleteExpense, customFetch, ApiError } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
@@ -698,9 +699,7 @@ export default function Expenses() {
                   <p className="text-sm">No previous records for this category</p>
                 </div>
               ) : (
-                <>
-                <p className="sm:hidden px-6 pt-2 text-[11px] text-muted-foreground">Swipe left or right to see the whole row →</p>
-                <div className="overflow-x-auto overscroll-x-contain max-w-full" style={{ WebkitOverflowScrolling: "touch" }}>
+                <ListBox id="expenses-records" label="records">
                 <div className="divide-y divide-border/50 min-w-[560px]">
                   {similarRecords.map((expense) => {
                     const isActive = editingId === expense.id;
@@ -767,8 +766,7 @@ export default function Expenses() {
                     );
                   })}
                 </div>
-                </div>
-                </>
+                </ListBox>
               )}
             </div>
           </div>
@@ -787,7 +785,7 @@ export default function Expenses() {
                 <p className="text-xs text-muted-foreground mt-0.5">Current stock levels for all tracked items</p>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <ListBox id="expenses-1" label="stock"><table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/10">
                       <th className="text-left px-6 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Item</th>
@@ -829,7 +827,7 @@ export default function Expenses() {
                       );
                     })}
                   </tbody>
-                </table>
+                </table></ListBox>
               </div>
             </div>
           )}
@@ -995,7 +993,7 @@ export default function Expenses() {
                     <p className="text-sm">No entries yet</p>
                   </div>
                 ) : (
-                  <div className="divide-y divide-border/50">
+                  <ListBox id="expenses-2" label="entries"><div className="divide-y divide-border/50">
                     {filteredHistory.map(entry => {
                       const isIn = entry.type === "in";
                       const confirmDel = invDeleteConfirm === entry.id;
@@ -1046,7 +1044,7 @@ export default function Expenses() {
                         </div>
                       );
                     })}
-                  </div>
+                  </div></ListBox>
                 )}
               </div>
             </div>

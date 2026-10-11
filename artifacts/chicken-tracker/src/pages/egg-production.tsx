@@ -1,3 +1,4 @@
+import { ListBox, ScrollX } from "@/components/list-box";
 import { 
   useGetEggProduction, 
   useUpdateEggProductionWeek,
@@ -454,7 +455,7 @@ export default function EggProductionPage() {
           <div className="p-8 text-center text-muted-foreground">Loading production data...</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <ScrollX><table className="w-full text-sm">
               <thead>
                 <tr className="bg-muted/30 text-muted-foreground text-xs uppercase tracking-wide">
                   <th className="px-6 py-3 text-center font-medium">Week</th>
@@ -555,7 +556,7 @@ export default function EggProductionPage() {
                   );
                 })}
               </tbody>
-            </table>
+            </table></ScrollX>
           </div>
         ))}
       </div>

@@ -1,3 +1,4 @@
+import { ListBox, ScrollX } from "@/components/list-box";
 import React, { useState } from "react";
 import { Link } from "wouter";
 import { formatFlockAge } from "@/lib/utils";
@@ -826,7 +827,7 @@ function DailyTab({
         {records.length === 0 ? (
           <div className="p-10 text-center text-muted-foreground">No daily records yet.</div>
         ) : (
-          <table className="w-full text-sm">
+          <ListBox id="report-1" label="daily records"><table className="w-full text-sm">
             <thead>
               <tr>
                 {["Date", "Feed (kg)", "Feed Cost", "Collected", "Manure Rev.", "Deaths", "Notes", ""].map((h) => (
@@ -959,7 +960,7 @@ function DailyTab({
                 );
               })}
             </tbody>
-          </table>
+          </table></ListBox>
         )}
       </div>
     </div>
@@ -1005,7 +1006,7 @@ function ExpensesTab({
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <ListBox id="report-2" label="stock"><table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/10">
                   <th className="text-left px-6 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Item</th>
@@ -1048,7 +1049,7 @@ function ExpensesTab({
                   );
                 })}
               </tbody>
-            </table>
+            </table></ListBox>
           </div>
         </div>
       )}
@@ -1084,7 +1085,7 @@ function ExpensesTab({
         {expenses.length === 0 ? (
           <div className="p-10 text-center text-muted-foreground">No expenses recorded yet.</div>
         ) : (
-          <table className="w-full text-sm">
+          <ListBox id="report-3" label="expenses"><table className="w-full text-sm">
             <thead>
               <tr>
                 {["Date", "Category", "Amount (UGX)", "Notes", ""].map((h) => (
@@ -1124,7 +1125,7 @@ function ExpensesTab({
                 <td colSpan={2} />
               </tr>
             </tfoot>
-          </table>
+          </table></ListBox>
         )}
       </div>
     </div>
@@ -1185,7 +1186,7 @@ function EggsTab({ production, viewMode }: { production: any[] | undefined; view
       )}
 
       <div className="table-container max-w-3xl">
-        <table className="w-full text-sm">
+        <ListBox id="report-4" label="weeks"><table className="w-full text-sm">
           <thead>
             <tr>
               {["Week", "Lay Rate", "Projected Eggs", "Actual Eggs", "Trays", "Variance"].map((h) => (
@@ -1215,7 +1216,7 @@ function EggsTab({ production, viewMode }: { production: any[] | undefined; view
               );
             })}
           </tbody>
-        </table>
+        </table></ListBox>
       </div>
     </div>
   );
@@ -1296,7 +1297,7 @@ function FinancialTab({
             <BarChart3 className="w-5 h-5 text-primary" />
             <h3 className="font-display font-bold text-base">Per-Flock Breakdown</h3>
           </div>
-          <table className="w-full text-sm">
+          <ListBox id="report-5" label="flocks"><table className="w-full text-sm">
             <thead>
               <tr className="bg-muted/40">
                 <th className="px-5 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">Flock</th>
@@ -1337,7 +1338,7 @@ function FinancialTab({
                 </td>
               </tr>
             </tfoot>
-          </table>
+          </table></ListBox>
         </div>
       </div>
     );
@@ -1465,7 +1466,7 @@ function FinancialTab({
         <div className="p-5 border-b border-border">
           <h3 className="font-display font-bold text-base">Expense Breakdown</h3>
         </div>
-        <table className="w-full text-sm">
+        <ListBox id="report-6" label="expenses"><table className="w-full text-sm">
           <tbody className="divide-y divide-border">
             <tr className="hover:bg-muted/20">
               <td className="px-5 py-3 font-medium">Total Expenses</td>
@@ -1554,7 +1555,7 @@ function FinancialTab({
               </td>
             </tr>
           </tbody>
-        </table>
+        </table></ListBox>
       </div>
 
       {/* Customer Account Balances */}
@@ -1632,7 +1633,7 @@ function CustomerBalancesSection({ formatUGX }: { formatUGX: (v: number) => stri
         <div className="px-5 py-4 text-sm text-muted-foreground">Loading balances…</div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <ListBox id="report-7" label="customers"><table className="w-full text-sm">
             <thead>
               <tr className="bg-muted/30 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 <th className="px-5 py-2.5 text-left">Customer</th>
@@ -1671,7 +1672,7 @@ function CustomerBalancesSection({ formatUGX }: { formatUGX: (v: number) => stri
                 </tr>
               </tfoot>
             )}
-          </table>
+          </table></ListBox>
         </div>
       )}
     </div>
@@ -1737,7 +1738,7 @@ function AgeingSummarySection({
         </span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <ListBox id="report-8" label="overdue accounts"><table className="w-full text-sm">
           <thead>
             <tr className="bg-muted/30 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               <th className="px-5 py-2.5 text-left">Customer</th>
@@ -1789,7 +1790,7 @@ function AgeingSummarySection({
               <td />
             </tr>
           </tfoot>
-        </table>
+        </table></ListBox>
       </div>
     </div>
   );
@@ -2098,7 +2099,7 @@ function EggSalesTab({
               </span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-[800px]">
+              <ListBox id="report-9" label="egg sales"><table className="w-full text-sm min-w-[800px]">
                 <thead>
                   <tr className="bg-muted/40 border-b border-border">
                     {["Date", "Receipt #", "Type", "Eggs", "Trays", "Price/Tray", "Total", "Paid", "Balance", "Status", ...(canAdmin ? [""] : [])].map((h) => (
@@ -2192,7 +2193,7 @@ function EggSalesTab({
                     <td className="px-3 py-3" />{canAdmin && <td />}
                   </tr>
                 </tfoot>
-              </table>
+              </table></ListBox>
             </div>
           </div>
         );
@@ -2356,7 +2357,7 @@ function BirdSalesTab({
               </span>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm min-w-[750px]">
+              <ListBox id="report-10" label="bird sales"><table className="w-full text-sm min-w-[750px]">
                 <thead>
                   <tr className="bg-muted/40 border-b border-border">
                     {["Date", "Receipt #", "Birds", "Price/Bird", "Total", "Paid", "Balance", "Status", ...(canAdmin ? [""] : [])].map((h) => (
@@ -2443,7 +2444,7 @@ function BirdSalesTab({
                     <td className="px-3 py-3" />{canAdmin && <td />}
                   </tr>
                 </tfoot>
-              </table>
+              </table></ListBox>
             </div>
           </div>
         );

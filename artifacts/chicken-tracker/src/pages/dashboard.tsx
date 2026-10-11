@@ -1,3 +1,4 @@
+import { ListBox, ScrollX } from "@/components/list-box";
 import { useState, useEffect, useRef } from "react";
 import { formatFlockAge, getFlockWeeks } from "@/lib/utils";
 import { 
@@ -665,7 +666,7 @@ export default function Dashboard() {
         })()}
 
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <ListBox id="dashboard-1" label="vaccinations"><table className="w-full text-sm">
             <thead>
               <tr className="bg-muted/40 text-muted-foreground">
                 <th className="px-6 py-3 text-left font-medium">Age Label</th>
@@ -736,7 +737,7 @@ export default function Dashboard() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </table></ListBox>
         </div>
       </div>
 
@@ -839,7 +840,7 @@ export default function Dashboard() {
                 <h3 className="font-display font-bold text-base">7-Day Feed Schedule</h3>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <ListBox id="dashboard-2" label="feed schedule"><table className="w-full text-sm">
                   <thead>
                     <tr className="bg-muted/40">
                       {["Date", "Day", "Phase", "Feed Type", "g/bird", "Total (kg)", "Bags (50kg)"].map(h => (
@@ -869,7 +870,7 @@ export default function Dashboard() {
                       );
                     })}
                   </tbody>
-                </table>
+                </table></ListBox>
               </div>
             </div>
 

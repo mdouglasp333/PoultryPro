@@ -1,3 +1,4 @@
+import { ListBox, ScrollX } from "@/components/list-box";
 import { useEffect, useState } from "react";
 import { customFetch } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
@@ -358,7 +359,7 @@ export default function BroilerReport() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <ListBox id="broiler-report-1" label="records"><table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/50">
                     {["Date", "Birds Alive", "Deaths", "Feed (kg)", "Feed Cost", "Avg Weight", "FCR"].map(h => (
@@ -404,7 +405,7 @@ export default function BroilerReport() {
                     <td className="px-4 py-3">{data.fcr > 0 ? data.fcr.toFixed(2) : "—"}</td>
                   </tr>
                 </tfoot>
-              </table>
+              </table></ListBox>
             </div>
           )}
         </div>
@@ -455,7 +456,7 @@ export default function BroilerReport() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <ListBox id="broiler-report-2" label="expenses"><table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/30">
                       <th className="px-4 py-3 text-left font-semibold text-muted-foreground">Date</th>
@@ -483,7 +484,7 @@ export default function BroilerReport() {
                       <td className="hidden sm:table-cell" />
                     </tr>
                   </tfoot>
-                </table>
+                </table></ListBox>
               </div>
             )}
           </div>
@@ -523,7 +524,7 @@ export default function BroilerReport() {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <ListBox id="broiler-report-3" label="sales"><table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/30">
                       <th className="px-4 py-3 text-left font-semibold text-muted-foreground">Date</th>
@@ -568,7 +569,7 @@ export default function BroilerReport() {
                       {canAdmin && <td />}
                     </tr>
                   </tfoot>
-                </table>
+                </table></ListBox>
               </div>
             )}
           </div>
@@ -625,7 +626,7 @@ export default function BroilerReport() {
                       <CircleDollarSign className="w-5 h-5 text-primary" />
                       <h3 className="font-display font-bold text-base">Per-Flock Breakdown</h3>
                     </div>
-                    <table className="w-full text-sm">
+                    <ListBox id="broiler-report-4" label="flocks"><table className="w-full text-sm">
                       <thead>
                         <tr className="bg-muted/40">
                           {["Flock", "Type", "Revenue", "Expenses", "Net Profit"].map(h => (
@@ -656,7 +657,7 @@ export default function BroilerReport() {
                           <td className={`px-5 py-3 text-right ${farmData.farmTotal.netProfit >= 0 ? "text-emerald-600" : "text-red-600"}`}>{formatUGX(farmData.farmTotal.netProfit)}</td>
                         </tr>
                       </tfoot>
-                    </table>
+                    </table></ListBox>
                   </div>
                 </>
               )

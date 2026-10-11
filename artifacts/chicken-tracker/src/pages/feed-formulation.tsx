@@ -1,3 +1,4 @@
+import { ListBox, ScrollX } from "@/components/list-box";
 import { 
   useGetFeedFormulation, 
   useUpdateFeedFormulation,
@@ -512,7 +513,7 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
 
                 {/* Koudijs formula table */}
                 <div className="overflow-x-auto rounded-2xl border border-border shadow-sm mb-6">
-                  <table className="w-full min-w-[600px] border-collapse text-sm">
+                  <ScrollX><table className="w-full min-w-[600px] border-collapse text-sm">
                     <thead>
                       <tr className="border-b-2 border-border">
                         <th className="sticky left-0 z-[35] bg-card text-left px-4 py-3 font-bold text-foreground" style={{ boxShadow: '1px 0 6px 0 hsl(var(--border))' }}>
@@ -616,7 +617,7 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                         })}
                       </tr>
                     </tfoot>
-                  </table>
+                  </table></ScrollX>
                 </div>
               </>
             );
@@ -661,7 +662,7 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
 
               {/* Single unified table */}
               <div className="overflow-x-auto rounded-2xl border border-border shadow-sm">
-                <table className="w-full min-w-[700px] border-collapse text-sm">
+                <ScrollX><table className="w-full min-w-[700px] border-collapse text-sm">
                   <thead>
                     {/* Group header row */}
                     <tr>
@@ -805,7 +806,7 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                       ))}
                     </tr>
                   </tfoot>
-                </table>
+                </table></ScrollX>
               </div>
             </>
           );
@@ -1131,7 +1132,7 @@ export default function FeedFormulationPage() {
 
         return (
           <div className="overflow-x-auto rounded-2xl border border-border shadow-sm">
-            <table className="w-full min-w-[1000px] border-collapse text-sm">
+            <ScrollX><table className="w-full min-w-[1000px] border-collapse text-sm">
               <thead>
                 {/* ── Group header row – sticky at top ── */}
                 <tr>
@@ -1316,7 +1317,7 @@ export default function FeedFormulationPage() {
                 </tr>
 
               </tbody>
-            </table>
+            </table></ScrollX>
           </div>
         );
       })()}
@@ -1374,7 +1375,7 @@ export default function FeedFormulationPage() {
           </div>
         ) : (
           <div className="overflow-x-auto rounded-2xl border border-border shadow-sm">
-            <table className="w-full min-w-[900px] text-sm border-collapse">
+            <ListBox id="feed-formulation-4" label="requirements"><table className="w-full min-w-[900px] text-sm border-collapse">
               <thead>
                 <tr className="border-b-2 border-border">
                   {/* Sticky corner: left + top */}
@@ -1597,7 +1598,7 @@ export default function FeedFormulationPage() {
                   })}
                 </tr>
               </tbody>
-            </table>
+            </table></ListBox>
           </div>
         )}
 

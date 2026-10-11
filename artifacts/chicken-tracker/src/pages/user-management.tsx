@@ -1,3 +1,4 @@
+import { ListBox, ScrollX } from "@/components/list-box";
 import { useState, useEffect } from "react";
 import { Layout } from "@/components/layout";
 import { useAuth } from "@/lib/auth";
@@ -209,7 +210,7 @@ export default function UserManagement() {
         <div className="text-destructive text-center py-8">{error}</div>
       ) : (
         <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
-          <table className="w-full text-sm">
+          <ScrollX><table className="w-full text-sm">
             <thead>
               <tr className="bg-muted/40">
                 {["Display Name", "Username", "Role", "Joined", "Actions"].map(h => (
@@ -292,7 +293,7 @@ export default function UserManagement() {
                 );
               })}
             </tbody>
-          </table>
+          </table></ScrollX>
         </div>
       )}
     </Layout>

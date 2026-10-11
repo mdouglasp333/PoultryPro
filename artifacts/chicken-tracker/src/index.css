@@ -214,3 +214,11 @@
 .table-container tr:hover td {
   @apply bg-muted/20;
 }
+
+/* Lists & tables inside ListBox / ScrollX: scroll sideways instead of squashing */
+.spf-scroll-x > table:not([class*="min-w-"]) {
+  min-width: 600px;
+}
+.spf-scroll-x > div {
+  min-width: 520px;
+}

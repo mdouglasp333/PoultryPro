@@ -1,3 +1,4 @@
+import { ListBox, ScrollX } from "@/components/list-box";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { Layout } from "@/components/layout";
 import { useFlock } from "@/lib/flock-context";
@@ -510,7 +511,7 @@ export default function BroilerDailyPage() {
         <div className="mt-6">
           <h2 className="font-display font-bold text-lg mb-3 text-foreground">Records History</h2>
           <div className="bg-card border border-border rounded-2xl shadow-sm overflow-auto">
-            <table className="w-full text-sm">
+            <ListBox id="broiler-daily-1" label="daily records"><table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
                   <th className="px-4 py-3 text-left font-semibold text-muted-foreground">Date</th>
@@ -550,7 +551,7 @@ export default function BroilerDailyPage() {
                   );
                 })}
               </tbody>
-            </table>
+            </table></ListBox>
           </div>
         </div>
       )}
