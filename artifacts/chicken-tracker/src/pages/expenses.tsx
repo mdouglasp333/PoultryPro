@@ -143,7 +143,8 @@ export default function Expenses() {
   // Older expenses that look like donations to another flock but aren't linked yet.
   const legacyDonations = (allExpenses ?? [])
     .filter(e => e.category !== TRANSFER_CATEGORY && !outgoingByExpense.has(e.id))
-    .filter(e => /donat|flock/i.test(`${e.category} ${e.notes ?? ""}`))
+    // "donation fund" just means it was paid from that fund — not a donation.
+    .filter(e => /donat|flock/i.test(`${e.category} ${e.notes ?? ""}`.replace(/donation\s*fund/gi, "")))
     .sort((a, b) => b.date.localeCompare(a.date));
   const [legacyOpen, setLegacyOpen] = useState(true);
 
@@ -445,8 +446,9 @@ export default function Expenses() {
                 {legacyDonations.length} older expense{legacyDonations.length === 1 ? "" : "s"} look like donations to another flock
               </h2>
               <p className="text-sm text-blue-800 mt-1">
-                Tap <strong>Convert</strong>, then choose the receiving flock. If you already typed the same donation into that
-                flock by hand (same amount, within 7 days), the app links to it instead of adding the money again.
+                Only convert money that really went to another flock. Tap <strong>Convert</strong>, then choose the receiving flock.
+                If that flock already has the same donation typed in by hand with the giving flock's name as donor (same amount,
+                within 7 days), the app links to it instead of adding the money again.
                 Converted donations are left out of farm-wide expenses and profit.
               </p>
             </div>

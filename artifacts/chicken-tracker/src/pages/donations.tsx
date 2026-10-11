@@ -42,6 +42,41 @@ export default function DonationsPage() {
   const [editDonError, setEditDonError] = useState("");
   const [deletingDonId, setDeletingDonId] = useState<number | null>(null);
 
+  // ── Undo a wrong "from another flock" link ───────────────────────────────────
+  const [unlinkId, setUnlinkId] = useState<number | null>(null);
+  const [unlinkDonor, setUnlinkDonor] = useState("");
+  const [unlinkBusy, setUnlinkBusy] = useState(false);
+  const [unlinkMsg, setUnlinkMsg] = useState("");
+  const startUnlink = (txId: number) => {
+    setUnlinkId(txId);
+    setUnlinkDonor(user?.displayName || user?.username || "");
+    setUnlinkMsg("");
+  };
+  const confirmUnlink = async () => {
+    if (!unlinkId || !unlinkDonor.trim()) { setUnlinkMsg("Enter who gave this money."); return; }
+    setUnlinkBusy(true);
+    try {
+      const r = await customFetch<{ fromFlockName: string; removedDuplicate: boolean }>("/api/flock-transfers/unlink", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ donationTxId: unlinkId, donorName: unlinkDonor.trim() }),
+      });
+      setUnlinkId(null);
+      setUnlinkMsg((r.removedDuplicate
+        ? `Removed — it was a duplicate of the donation you'd already typed in, so the balance went down by that amount.`
+        : `Fixed — now shown as a donation from ${unlinkDonor.trim()}.`)
+        + ` In ${r.fromFlockName}'s expenses, the matching entry is now under "Other" — set its correct category, or delete it if it wasn't a real expense.`);
+      queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/flock-transfers"] });
+      refetchDonations();
+    } catch (e: any) {
+      setUnlinkMsg(e?.message || "Could not fix it. Please try again.");
+    } finally {
+      setUnlinkBusy(false);
+    }
+  };
+
   // ── Queries ───────────────────────────────────────────────────────────────────
   const { data: balances } = useQuery({
     queryKey: ["/api/balances", activeFlock?.id],
@@ -242,6 +277,14 @@ export default function DonationsPage() {
             </form>
           </div>
 
+          {unlinkMsg && (
+            <div className="rounded-xl border border-blue-200 bg-blue-50 text-blue-800 px-4 py-3 text-sm flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span className="flex-1">{unlinkMsg}</span>
+              <button type="button" onClick={() => setUnlinkMsg("")} className="p-0.5 rounded hover:bg-blue-100"><X className="w-3.5 h-3.5" /></button>
+            </div>
+          )}
+
           {/* ── History ── */}
           <div className="lg:col-span-3">
             <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
@@ -322,12 +365,38 @@ export default function DonationsPage() {
                             +{formatUGX(Number(tx.amount_ugx))}
                           </span>
                           {tx.reference_type === "flock_transfer" ? (
-                            <span
-                              className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full whitespace-nowrap"
-                              title={`Recorded automatically from ${tx.category}'s expenses. Edit or delete it there.`}
-                            >
-                              Automatic · from {tx.category}
-                            </span>
+                            unlinkId === tx.id ? (
+                              <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                                <input
+                                  value={unlinkDonor}
+                                  onChange={(e) => setUnlinkDonor(e.target.value)}
+                                  placeholder="Who gave it?"
+                                  className="w-32 px-2 py-1 text-xs rounded-lg border border-border bg-background"
+                                />
+                                <button type="button" onClick={confirmUnlink} disabled={unlinkBusy}
+                                  className="px-2 py-1 text-xs font-semibold rounded-lg bg-primary text-primary-foreground disabled:opacity-50">
+                                  {unlinkBusy ? "…" : "Save"}
+                                </button>
+                                <button type="button" onClick={() => setUnlinkId(null)} className="p-1 rounded-lg hover:bg-muted">
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="flex flex-col items-end gap-0.5">
+                                <span
+                                  className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full whitespace-nowrap"
+                                  title={`Recorded automatically from ${tx.category}'s expenses. Edit or delete it there.`}
+                                >
+                                  Automatic · from {tx.category}
+                                </span>
+                                {!isUser && (
+                                  <button type="button" onClick={() => startUnlink(tx.id)}
+                                    className="text-[10px] text-muted-foreground hover:text-primary underline">
+                                    Not from a flock? Fix
+                                  </button>
+                                )}
+                              </div>
+                            )
                           ) : (<>
                           <button type="button" onClick={() => startEditDonation(tx)}
                             className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"

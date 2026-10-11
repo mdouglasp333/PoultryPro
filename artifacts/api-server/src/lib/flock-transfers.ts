@@ -35,6 +35,11 @@ export async function ensureFlockTransfersTable(): Promise<void> {
       created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `);
+  // What a hand-entered donation looked like before it was linked, so an
+  // unlink can put it back exactly.
+  await db.execute(sql`ALTER TABLE flock_transfers ADD COLUMN IF NOT EXISTS orig_category TEXT`);
+  await db.execute(sql`ALTER TABLE flock_transfers ADD COLUMN IF NOT EXISTS orig_notes TEXT`);
+  await db.execute(sql`ALTER TABLE flock_transfers ADD COLUMN IF NOT EXISTS orig_date DATE`);
 }
 
 /** Returns the receiving flock if it's valid (same farm, different flock), else null. */
@@ -70,11 +75,14 @@ async function adjustBalance(tx: DrizzleTx, farmId: number, flockId: number, del
  * Used when converting old expenses so the money isn't added twice.
  */
 async function findManualDonation(
-  tx: DrizzleTx, farmId: number, toFlockId: number, amount: number, date: string,
-): Promise<number | null> {
+  tx: DrizzleTx, farmId: number, toFlockId: number, amount: number, date: string, fromName: string,
+): Promise<{ id: number; category: string; notes: string | null; date: string } | null> {
+  // Only donations whose donor name points at the giving flock — never a
+  // personal donation that merely has the same amount.
   const r = rows(await tx.execute(sql`
-    SELECT t.id FROM transactions t
+    SELECT t.id, t.category, t.notes, t.date::text AS date FROM transactions t
     WHERE t.farm_id = ${farmId} AND t.flock_id = ${toFlockId}
+      AND (t.category ILIKE ${"%" + fromName + "%"} OR t.category ILIKE '%flock%')
       AND t.type = 'Donation' AND t.source_or_destination = 'donation_fund'
       AND t.reference_type IS NULL
       AND ROUND(t.amount_ugx) = ${Math.round(amount)}
@@ -83,7 +91,7 @@ async function findManualDonation(
     ORDER BY ABS(t.date - ${date}::date), t.id
     LIMIT 1
   `))[0];
-  return r ? Number(r.id) : null;
+  return r ? { id: Number(r.id), category: String(r.category), notes: r.notes ?? null, date: String(r.date) } : null;
 }
 
 export type TransferResult = { toFlockName: string; linkedExisting: boolean };
@@ -103,9 +111,12 @@ export async function createTransferInTx(tx: DrizzleTx, opts: {
 
   let donationId: number | null = null;
   let linkedExisting = false;
+  let orig: { category: string; notes: string | null; date: string } | null = null;
   if (opts.linkExisting) {
-    donationId = await findManualDonation(tx, opts.farmId, opts.toFlock.id, amount, opts.date);
-    if (donationId) {
+    const match = await findManualDonation(tx, opts.farmId, opts.toFlock.id, amount, opts.date, fromName);
+    if (match) {
+      donationId = match.id;
+      orig = match;
       linkedExisting = true;
       // Already counted in the receiver's balance — just link and label it.
       await tx.execute(sql`
@@ -127,29 +138,40 @@ export async function createTransferInTx(tx: DrizzleTx, opts: {
     donationId = Number(ins.id);
   }
   await tx.execute(sql`
-    INSERT INTO flock_transfers (farm_id, from_flock_id, to_flock_id, expense_id, donation_tx_id, amount_ugx, date, linked_existing)
-    VALUES (${opts.farmId}, ${opts.fromFlockId}, ${opts.toFlock.id}, ${opts.expenseId}, ${donationId}, ${amount}, ${opts.date}, ${linkedExisting})
+    INSERT INTO flock_transfers (farm_id, from_flock_id, to_flock_id, expense_id, donation_tx_id, amount_ugx, date, linked_existing, orig_category, orig_notes, orig_date)
+    VALUES (${opts.farmId}, ${opts.fromFlockId}, ${opts.toFlock.id}, ${opts.expenseId}, ${donationId}, ${amount}, ${opts.date}, ${linkedExisting},
+            ${orig?.category ?? null}, ${orig?.notes ?? null}, ${orig?.date ?? null})
   `);
   return { toFlockName: opts.toFlock.name, linkedExisting };
 }
 
 export type TransferRow = {
   id: number; to_flock_id: number; donation_tx_id: number | null; amount_ugx: number; date: string;
+  linked_existing: boolean; orig_category: string | null; orig_notes: string | null; orig_date: string | null;
 };
 
 export async function getTransferForExpense(tx: DrizzleTx, expenseId: number): Promise<TransferRow | null> {
   const r = rows(await tx.execute(sql`
-    SELECT id, to_flock_id, donation_tx_id, amount_ugx, date::text AS date
+    SELECT id, to_flock_id, donation_tx_id, amount_ugx, date::text AS date,
+           linked_existing, orig_category, orig_notes, orig_date::text AS orig_date
     FROM flock_transfers WHERE expense_id = ${expenseId}
   `))[0];
   return r ? { ...r, id: Number(r.id), to_flock_id: Number(r.to_flock_id),
-    donation_tx_id: r.donation_tx_id == null ? null : Number(r.donation_tx_id), amount_ugx: Number(r.amount_ugx) } : null;
+    donation_tx_id: r.donation_tx_id == null ? null : Number(r.donation_tx_id), amount_ugx: Number(r.amount_ugx),
+    linked_existing: r.linked_existing === true || r.linked_existing === "t" } : null;
 }
 
 /** Remove the receiver's donation (and its money) for an expense. */
 export async function removeTransferInTx(tx: DrizzleTx, farmId: number, expenseId: number): Promise<void> {
   const t = await getTransferForExpense(tx, expenseId);
   if (!t) return;
+  if (t.linked_existing && t.donation_tx_id) {
+    // This donation was typed in by hand before it was linked: give it back
+    // its own details and keep the money — never remove it.
+    await restoreDonation(tx, t, null);
+    await tx.execute(sql`DELETE FROM flock_transfers WHERE id = ${t.id}`);
+    return;
+  }
   if (t.donation_tx_id) {
     const d = rows(await tx.execute(sql`
       SELECT amount_ugx FROM transactions WHERE id = ${t.donation_tx_id}
@@ -181,4 +203,66 @@ export async function updateTransferInTx(tx: DrizzleTx, farmId: number, t: Trans
   await tx.execute(sql`
     UPDATE flock_transfers SET amount_ugx = ${amount}, date = ${opts.date} WHERE id = ${t.id}
   `);
+}
+
+/** Turn a linked donation back into an ordinary donation (money unchanged). */
+async function restoreDonation(tx: DrizzleTx, t: TransferRow, donorName: string | null): Promise<void> {
+  if (!t.donation_tx_id) return;
+  const donor = donorName?.trim() || t.orig_category || "Unknown donor";
+  const notes = t.linked_existing ? t.orig_notes : null;
+  const date = t.orig_date ?? t.date;
+  await tx.execute(sql`
+    UPDATE transactions
+    SET reference_type = NULL, reference_id = NULL, category = ${donor}, notes = ${notes}, date = ${date}
+    WHERE id = ${t.donation_tx_id}
+  `);
+}
+
+/**
+ * Undo a wrong link from the receiving flock's side: the donation stays (with
+ * the donor's real name) and the giving flock's expense goes back to an
+ * ordinary expense ("Other"), so neither flock's money changes.
+ */
+export async function unlinkDonationInTx(tx: DrizzleTx, opts: {
+  farmId: number; receiverFlockId: number; donationTxId: number; donorName: string;
+}): Promise<{ expenseId: number; fromFlockName: string; removedDuplicate: boolean } | null> {
+  const r = rows(await tx.execute(sql`
+    SELECT ft.expense_id, ff.name AS from_name FROM flock_transfers ft
+    JOIN flocks ff ON ff.id = ft.from_flock_id
+    WHERE ft.farm_id = ${opts.farmId} AND ft.to_flock_id = ${opts.receiverFlockId}
+      AND ft.donation_tx_id = ${opts.donationTxId}
+  `))[0];
+  if (!r) return null;
+  const expenseId = Number(r.expense_id);
+  const t = await getTransferForExpense(tx, expenseId);
+  if (!t) return null;
+
+  // If the app created this donation and the same money is already typed in
+  // by hand (same amount, within 7 days), the automatic one is a duplicate:
+  // remove it and its money. Otherwise keep the money under the real donor.
+  let removedDuplicate = false;
+  if (!t.linked_existing && t.donation_tx_id) {
+    const dup = rows(await tx.execute(sql`
+      SELECT t.id FROM transactions t
+      WHERE t.farm_id = ${opts.farmId} AND t.flock_id = ${opts.receiverFlockId}
+        AND t.type = 'Donation' AND t.reference_type IS NULL AND t.id <> ${t.donation_tx_id}
+        AND ROUND(t.amount_ugx) = ${Math.round(t.amount_ugx)}
+        AND ABS(t.date - ${t.date}::date) <= 7
+      LIMIT 1
+    `))[0];
+    if (dup) {
+      await adjustBalance(tx, opts.farmId, opts.receiverFlockId, -Math.round(t.amount_ugx));
+      await tx.execute(sql`DELETE FROM transactions WHERE id = ${t.donation_tx_id}`);
+      removedDuplicate = true;
+    }
+  }
+  if (!removedDuplicate) await restoreDonation(tx, t, opts.donorName);
+  await tx.execute(sql`DELETE FROM flock_transfers WHERE id = ${t.id}`);
+  await tx.execute(sql`
+    UPDATE expenses
+    SET category = 'Other',
+        notes = TRIM(COALESCE(notes, '') || ' (was wrongly marked as a donation to another flock — check the category)')
+    WHERE id = ${expenseId} AND category = ${TRANSFER_CATEGORY}
+  `);
+  return { expenseId, fromFlockName: String(r.from_name), removedDuplicate };
 }

@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
+import { unlinkDonationInTx } from "../lib/flock-transfers";
 
 const router: IRouter = Router();
 
@@ -167,6 +168,33 @@ router.get("/flock-transfers", async (req, res): Promise<void> => {
       expenseId: Number(r.expense_id), fromFlockName: r.from_flock_name,
     })),
   });
+});
+
+// ── POST /api/flock-transfers/unlink ─────────────────────────────────────────
+// From the receiving flock: "this donation didn't come from a flock".
+// Keeps the money, restores the real donor, and turns the giving flock's
+// expense back into an ordinary expense.
+router.post("/flock-transfers/unlink", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId, flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
+  if (req.user?.role === "user") { res.status(403).json({ error: "Insufficient permissions" }); return; }
+  const donationTxId = Number(req.body?.donationTxId);
+  const donorName = typeof req.body?.donorName === "string" ? req.body.donorName.trim() : "";
+  if (!Number.isInteger(donationTxId) || !donorName) {
+    res.status(400).json({ error: "Provide the donation and who gave it." });
+    return;
+  }
+  try {
+    let result: Awaited<ReturnType<typeof unlinkDonationInTx>> = null;
+    await db.transaction(async (tx) => {
+      result = await unlinkDonationInTx(tx, { farmId, receiverFlockId: flockId, donationTxId, donorName });
+    });
+    if (!result) { res.status(404).json({ error: "That donation isn't linked to another flock." }); return; }
+    res.json({ ok: true, ...(result as object) });
+  } catch (err) {
+    console.error("[flock-transfers] unlink error:", err);
+    res.status(500).json({ error: "Could not unlink the donation." });
+  }
 });
 
 // ── GET /api/transactions ─────────────────────────────────────────────────────
