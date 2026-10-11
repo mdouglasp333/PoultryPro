@@ -144,6 +144,31 @@ router.get("/balances", async (req, res): Promise<void> => {
   });
 });
 
+// ── GET /api/flock-transfers ──────────────────────────────────────────────────
+// Donations between flocks that involve the active flock (both directions).
+router.get("/flock-transfers", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId, flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
+  const result = await db.execute(sql`
+    SELECT ft.expense_id, ft.donation_tx_id, ft.from_flock_id, ft.to_flock_id,
+           ff.name AS from_flock_name, tf.name AS to_flock_name, ft.linked_existing
+    FROM flock_transfers ft
+    JOIN flocks ff ON ff.id = ft.from_flock_id
+    JOIN flocks tf ON tf.id = ft.to_flock_id
+    WHERE ft.farm_id = ${farmId} AND (ft.from_flock_id = ${flockId} OR ft.to_flock_id = ${flockId})
+  `);
+  const all = getRows(result);
+  res.json({
+    outgoing: all.filter((r: any) => Number(r.from_flock_id) === flockId).map((r: any) => ({
+      expenseId: Number(r.expense_id), toFlockId: Number(r.to_flock_id), toFlockName: r.to_flock_name,
+    })),
+    incoming: all.filter((r: any) => Number(r.to_flock_id) === flockId).map((r: any) => ({
+      donationTxId: r.donation_tx_id == null ? null : Number(r.donation_tx_id),
+      expenseId: Number(r.expense_id), fromFlockName: r.from_flock_name,
+    })),
+  });
+});
+
 // ── GET /api/transactions ─────────────────────────────────────────────────────
 router.get("/transactions", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId, flockId = req.activeFlockId;
@@ -298,6 +323,9 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
       if (existing.type !== "Donation") {
         throw Object.assign(new Error("NOT_DONATION"), {});
       }
+      if (existing.reference_type === "flock_transfer") {
+        throw Object.assign(new Error("FROM_OTHER_FLOCK"), {});
+      }
 
       const oldAmount = Number(existing.amount_ugx);
       const delta = newAmount - oldAmount;
@@ -328,6 +356,8 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
       res.status(404).json({ error: "Transaction not found" });
     } else if (err.message === "NOT_DONATION") {
       res.status(400).json({ error: "Only Donation transactions can be edited here." });
+    } else if (err.message === "FROM_OTHER_FLOCK") {
+      res.status(400).json({ error: "This donation came from another flock. Edit it from that flock's expenses." });
     } else {
       console.error("[transactions] PUT error:", err);
       res.status(500).json({ error: "Failed to update transaction." });
@@ -350,6 +380,9 @@ router.delete("/transactions/:id", async (req, res): Promise<void> => {
       const rows = getRows(fetchResult);
       if (!rows.length) throw Object.assign(new Error("NOT_FOUND"), {});
       const tx_row = rows[0];
+      if (tx_row.reference_type === "flock_transfer") {
+        throw Object.assign(new Error("FROM_OTHER_FLOCK"), {});
+      }
 
       const delta = tx_row.type === "Expense"
         ? Number(tx_row.amount_ugx)
@@ -380,6 +413,8 @@ router.delete("/transactions/:id", async (req, res): Promise<void> => {
   } catch (err: any) {
     if (err.message === "NOT_FOUND") {
       res.status(404).json({ error: "Transaction not found" });
+    } else if (err.message === "FROM_OTHER_FLOCK") {
+      res.status(400).json({ error: "This donation came from another flock. Delete it from that flock's expenses." });
     } else {
       console.error("[transactions] DELETE error:", err);
       res.status(500).json({ error: "Failed to delete transaction." });

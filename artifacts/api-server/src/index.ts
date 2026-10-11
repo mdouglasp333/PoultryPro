@@ -1,6 +1,7 @@
 import app from "./app";
 import { logger } from "./lib/logger";
 import { startPushScheduler } from "./lib/push";
+import { ensureFlockTransfersTable } from "./lib/flock-transfers";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
@@ -24,6 +25,7 @@ if (Number.isNaN(port) || port <= 0) {
   try {
     await ensureTransactionTables();
     await ensureTransactionReferenceColumns();
+    await ensureFlockTransfersTable();
     await ensureCustomersTable();
     await ensureLoansTable();
     await migrateLegacyFlockOwnership();

@@ -28,7 +28,11 @@ function handleApiError(err: unknown): string {
 
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
+// Must match TRANSFER_CATEGORY on the server (lib/flock-transfers.ts).
+const TRANSFER_CATEGORY = "Donation to another flock";
+
 const CATEGORIES = [
+  TRANSFER_CATEGORY,
   "Dewormers", "Disinfectants", "Electricity", "Galdus Layer",
   "KBC 30/35", "KLC 5", "Labor", "Limestone/Shells", "Maize Bran",
   "Maize Broken", "Other", "Soya Cake", "Sunflower Cake",
@@ -76,7 +80,23 @@ export default function Expenses() {
   const { user } = useAuth();
   const isUser = user?.role === "user";
   const { isOnline, queueMutation } = useOffline();
-  const { activeFlock } = useFlock();
+  const { activeFlock, flocks } = useFlock();
+  const otherFlocks = (flocks ?? []).filter((f: any) => f.id !== activeFlock?.id);
+
+  // ── Donations to other flocks ────────────────────────────────────────────────
+  const [transferTo, setTransferTo] = useState<number | null>(null);
+  const [transferError, setTransferError] = useState("");
+  const [transferNotice, setTransferNotice] = useState<string | null>(null);
+  const { data: transfers } = useQuery({
+    queryKey: ["/api/flock-transfers", activeFlock?.id],
+    queryFn: () => customFetch<{
+      outgoing: { expenseId: number; toFlockId: number; toFlockName: string }[];
+      incoming: { donationTxId: number | null; expenseId: number; fromFlockName: string }[];
+    }>("/api/flock-transfers"),
+    staleTime: 15_000,
+    enabled: !!activeFlock?.id,
+  });
+  const outgoingByExpense = new Map((transfers?.outgoing ?? []).map(t => [t.expenseId, t]));
 
   const [activeTab, setActiveTab] = useState<"expenses" | "inventory">("expenses");
   const [fundSource, setFundSource] = useState<"cash_at_hand" | "donation_fund">("cash_at_hand");
@@ -120,8 +140,19 @@ export default function Expenses() {
 
   const isEditing = editingId !== null;
 
+  // Older expenses that look like donations to another flock but aren't linked yet.
+  const legacyDonations = (allExpenses ?? [])
+    .filter(e => e.category !== TRANSFER_CATEGORY && !outgoingByExpense.has(e.id))
+    .filter(e => /donat|flock/i.test(`${e.category} ${e.notes ?? ""}`))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const [legacyOpen, setLegacyOpen] = useState(true);
+
+  const isTransfer = watchedCategory === TRANSFER_CATEGORY;
+
   useEffect(() => {
     if (!isEditing || !userModifiedRef.current) return;
+    // A donation needs its receiving flock before it can be saved.
+    if (isTransfer && !transferTo) { setAutoSaveStatus("idle"); return; }
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     setAutoSaveStatus("pending");
     autoSaveTimerRef.current = setTimeout(() => {
@@ -131,7 +162,7 @@ export default function Expenses() {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(allWatchedValues), isEditing]);
+  }, [JSON.stringify(allWatchedValues), isEditing, transferTo]);
 
   const loadForEdit = (expense: { id: number; date: string; category: string; amountUgx: number; notes?: string | null }) => {
     setEditingId(expense.id);
@@ -139,10 +170,22 @@ export default function Expenses() {
     setAutoSaveStatus("idle");
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     form.reset({ date: expense.date, category: expense.category, amountUgx: expense.amountUgx, notes: expense.notes ?? "" });
+    setTransferTo(outgoingByExpense.get(expense.id)?.toFlockId ?? null);
+    setTransferError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  /** Open an older expense and switch it to a linked donation to another flock. */
+  const convertToTransfer = (expense: { id: number; date: string; category: string; amountUgx: number; notes?: string | null }) => {
+    loadForEdit(expense);
+    form.setValue("category", TRANSFER_CATEGORY);
+    userModifiedRef.current = true;
+    setTransferNotice(null);
+  };
+
   const cancelEdit = () => {
+    setTransferTo(null);
+    setTransferError("");
     setEditingId(null);
     userModifiedRef.current = false;
     setAutoSaveStatus("idle");
@@ -154,16 +197,35 @@ export default function Expenses() {
     queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
     queryClient.invalidateQueries({ queryKey: ["/api/summary"] });
     queryClient.invalidateQueries({ queryKey: ["/api/balances"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/flock-transfers"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/transactions"] });
+  };
+
+  const showTransferResult = (rd: any) => {
+    const t = rd?.transfer as { toFlockName: string; linkedExisting: boolean } | undefined;
+    if (!t) return;
+    setTransferNotice(t.linkedExisting
+      ? `Linked to the donation already recorded in ${t.toFlockName} — it was not added twice.`
+      : `${t.toFlockName} received this automatically in its Donation Fund.`);
+    setTimeout(() => setTransferNotice(null), 8000);
   };
 
   function onSubmit(data: ExpenseFormValues) {
+    const sendingTransfer = data.category === TRANSFER_CATEGORY;
+    if (sendingTransfer && !transferTo) {
+      setTransferError("Choose the flock that receives this donation.");
+      setAutoSaveStatus("idle");
+      return;
+    }
+    setTransferError("");
+    const extra = { fundSource, transferToFlockId: sendingTransfer ? transferTo : null };
     setAutoSaveStatus("saving");
 
     const handleQueuedCreate = async () => {
       await queueMutation({
         method: "POST",
         url: "/api/expenses",
-        body: data,
+        body: { ...data, ...extra },
         label: `Expense — ${data.category} (${format(new Date(data.date), "MMM d, yyyy")})`,
       });
       form.reset({ date: today, category: "", amountUgx: 0, notes: "" });
@@ -179,10 +241,11 @@ export default function Expenses() {
         return;
       }
       updateMutation.mutate(
-        { id: editingId!, data: { ...data, fundSource } as any },
+        { id: editingId!, data: { ...data, ...extra } as any },
         {
-          onSuccess: () => {
+          onSuccess: (responseData) => {
             invalidate();
+            showTransferResult(responseData);
             setAutoSaveStatus("saved");
             userModifiedRef.current = false;
             setSaved("updated");
@@ -194,10 +257,12 @@ export default function Expenses() {
     } else {
       if (!isOnline) { handleQueuedCreate(); return; }
       createMutation.mutate(
-        { data: { ...data, fundSource } as any },
+        { data: { ...data, ...extra } as any },
         {
           onSuccess: (responseData) => {
             invalidate();
+            showTransferResult(responseData);
+            setTransferTo(null);
             form.reset({ date: today, category: "", amountUgx: 0, notes: "" });
             setSaved("created");
             setAutoSaveStatus("saved");
@@ -372,6 +437,41 @@ export default function Expenses() {
       </div>
 
       {/* ════════════════════════ EXPENSES TAB ════════════════════════ */}
+      {activeTab === "expenses" && !isUser && legacyDonations.length > 0 && legacyOpen && (
+        <div className="mb-6 rounded-2xl border border-blue-200 bg-blue-50/60 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="font-semibold text-blue-900">
+                {legacyDonations.length} older expense{legacyDonations.length === 1 ? "" : "s"} look like donations to another flock
+              </h2>
+              <p className="text-sm text-blue-800 mt-1">
+                Tap <strong>Convert</strong>, then choose the receiving flock. If you already typed the same donation into that
+                flock by hand (same amount, within 7 days), the app links to it instead of adding the money again.
+                Converted donations are left out of farm-wide expenses and profit.
+              </p>
+            </div>
+            <button onClick={() => setLegacyOpen(false)} className="p-1 rounded-lg text-blue-700 hover:bg-blue-100" title="Hide">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <div className="mt-3 divide-y divide-blue-100 rounded-xl bg-white border border-blue-100">
+            {legacyDonations.slice(0, 15).map(e => (
+              <div key={e.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                <span className="w-24 flex-shrink-0 text-muted-foreground">{format(new Date(e.date), "MMM dd, yyyy")}</span>
+                <span className="font-semibold w-32 flex-shrink-0">{formatUGX(e.amountUgx)}</span>
+                <span className="flex-1 min-w-0 truncate text-muted-foreground">{e.category}{e.notes ? ` · ${e.notes}` : ""}</span>
+                <button
+                  onClick={() => convertToTransfer(e)}
+                  className="px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-semibold hover:bg-blue-700 flex-shrink-0"
+                >
+                  Convert
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {activeTab === "expenses" && (
         <div className={`grid grid-cols-1 gap-8 items-start ${!isUser ? "lg:grid-cols-5" : ""}`}>
           {/* ── Form (left) ── */}
@@ -417,6 +517,29 @@ export default function Expenses() {
                     )}
                   </div>
                 </div>
+
+                {isTransfer && (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-2">
+                    <label className="block text-sm font-medium text-blue-900">Receiving flock</label>
+                    {otherFlocks.length === 0 ? (
+                      <p className="text-sm text-blue-800">There's no other flock on this farm to donate to.</p>
+                    ) : (
+                      <select
+                        value={transferTo ?? ""}
+                        onChange={(e) => { userModifiedRef.current = true; setTransferTo(e.target.value ? Number(e.target.value) : null); setTransferError(""); }}
+                        className="w-full px-4 py-2.5 rounded-xl border border-blue-200 focus:ring-2 focus:ring-blue-300 outline-none bg-white"
+                      >
+                        <option value="">— Choose the flock receiving the money —</option>
+                        {otherFlocks.map((f: any) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                      </select>
+                    )}
+                    <p className="text-xs text-blue-800">
+                      The money leaves {activeFlock?.name ?? "this flock"} and is added automatically to the receiving flock's
+                      Donation Fund. It isn't counted in farm-wide expenses or profit.
+                    </p>
+                    {transferError && <p className="text-destructive text-xs">{transferError}</p>}
+                  </div>
+                )}
               </div>
 
               <div className="bg-card border border-border rounded-2xl p-6 shadow-sm">
@@ -533,6 +656,13 @@ export default function Expenses() {
               </div>
             </form>
 
+            {transferNotice && (
+              <div className="mt-4 flex items-start gap-3 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl px-4 py-3 text-sm">
+                <CheckCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>{transferNotice}</span>
+              </div>
+            )}
+
             {overdraftWarning && (
               <div className="mt-4 flex items-start gap-3 bg-amber-50 border border-amber-300 text-amber-800 rounded-xl px-4 py-3 text-sm">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -587,7 +717,14 @@ export default function Expenses() {
                           <p className="text-[10px] text-muted-foreground">{format(new Date(expense.date), "yyyy")}</p>
                         </div>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-foreground truncate">{formatUGX(expense.amountUgx)}</p>
+                          <p className="text-sm font-semibold text-foreground truncate">
+                            {formatUGX(expense.amountUgx)}
+                            {outgoingByExpense.has(expense.id) && (
+                              <span className="ml-2 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full align-middle">
+                                → {outgoingByExpense.get(expense.id)!.toFlockName}
+                              </span>
+                            )}
+                          </p>
                           {expense.notes && (
                             <p className="text-xs text-muted-foreground truncate mt-0.5">{expense.notes}</p>
                           )}

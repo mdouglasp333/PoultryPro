@@ -233,7 +233,8 @@ export async function runWeeklySummary(today: string): Promise<void> {
         + (SELECT COALESCE(SUM(total_revenue_ugx), 0) FROM broiler_sales
            WHERE flock_id IN (SELECT id FROM fl) AND date BETWEEN ${from}::date AND ${to}::date) AS sales,
         (SELECT COALESCE(SUM(amount_ugx), 0) FROM expenses
-           WHERE flock_id IN (SELECT id FROM fl) AND date BETWEEN ${from}::date AND ${to}::date) AS expenses,
+           WHERE flock_id IN (SELECT id FROM fl) AND date BETWEEN ${from}::date AND ${to}::date
+             AND category <> 'Donation to another flock') AS expenses,
         (SELECT COALESCE(SUM(total_ugx - amount_paid_ugx), 0) FROM (
            SELECT total_ugx, amount_paid_ugx, credit_applied FROM egg_sales WHERE flock_id IN (SELECT id FROM fl)
            UNION ALL

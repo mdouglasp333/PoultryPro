@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   db,
   flocksTable,
@@ -11,6 +11,7 @@ import {
   balancesTable,
 } from "@workspace/db";
 import { sql } from "drizzle-orm";
+import { TRANSFER_CATEGORY } from "../lib/flock-transfers";
 
 const router: IRouter = Router();
 
@@ -70,6 +71,12 @@ router.get("/farm-financial-summary", async (req, res): Promise<void> => {
         .from(expensesTable)
         .where(eq(expensesTable.flockId, flock.id));
       const totalExpenses = Number(exp?.total ?? 0);
+      // Donations this flock gave to other flocks (internal moves of money).
+      const [tr] = await db
+        .select({ total: sql<number>`COALESCE(SUM(amount_ugx),0)` })
+        .from(expensesTable)
+        .where(and(eq(expensesTable.flockId, flock.id), eq(expensesTable.category, TRANSFER_CATEGORY)));
+      const transfersOutUgx = Number(tr?.total ?? 0);
 
       return {
         flockId: flock.id,
@@ -80,15 +87,20 @@ router.get("/farm-financial-summary", async (req, res): Promise<void> => {
         numberOfBirds: flock.numberOfBirds,
         totalRevenue,
         totalExpenses,
+        transfersOutUgx,
         netProfit: totalRevenue - totalExpenses,
       };
     })
   );
 
+  // Farm-wide totals leave out donations between flocks — the money is still
+  // on the farm, and it's counted when the receiving flock spends it.
+  const farmRevenue = results.reduce((s, r) => s + r.totalRevenue, 0);
+  const farmExpenses = results.reduce((s, r) => s + r.totalExpenses - r.transfersOutUgx, 0);
   const farmTotal = {
-    totalRevenue: results.reduce((s, r) => s + r.totalRevenue, 0),
-    totalExpenses: results.reduce((s, r) => s + r.totalExpenses, 0),
-    netProfit: results.reduce((s, r) => s + r.netProfit, 0),
+    totalRevenue: farmRevenue,
+    totalExpenses: farmExpenses,
+    netProfit: farmRevenue - farmExpenses,
   };
 
   const [cashBalance] = await db

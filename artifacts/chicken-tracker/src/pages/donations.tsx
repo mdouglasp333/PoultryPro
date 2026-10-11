@@ -321,6 +321,14 @@ export default function DonationsPage() {
                           <span className="text-sm font-semibold text-blue-700 whitespace-nowrap">
                             +{formatUGX(Number(tx.amount_ugx))}
                           </span>
+                          {tx.reference_type === "flock_transfer" ? (
+                            <span
+                              className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full whitespace-nowrap"
+                              title={`Recorded automatically from ${tx.category}'s expenses. Edit or delete it there.`}
+                            >
+                              Automatic · from {tx.category}
+                            </span>
+                          ) : (<>
                           <button type="button" onClick={() => startEditDonation(tx)}
                             className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all"
                             title="Edit donation">
@@ -331,6 +339,7 @@ export default function DonationsPage() {
                             title="Delete donation">
                             {deletingDonId === tx.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
                           </button>
+                          </>)}
                         </div>
                       )
                     ))}

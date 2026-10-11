@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { db, flocksTable, dailyRecordsTable, expensesTable, feedIngredientsTable, eggProductionTable, eggSalesTable, birdSalesTable, vaccinationsTable, customerCreditsTable } from "@workspace/db";
 import { GetSummaryResponse } from "@workspace/api-zod";
-import { and, asc, eq, lt, sum, sql } from "drizzle-orm";
+import { and, asc, eq, lt, sum, sql, ne } from "drizzle-orm";
 import { TtlCache } from "../lib/cache";
+import { TRANSFER_CATEGORY } from "../lib/flock-transfers";
 import {
   getLayerBodyWeightG,
   getLayerProductionPct,
@@ -92,7 +93,8 @@ router.get("/summary", async (req, res): Promise<void> => {
       : db.select().from(dailyRecordsTable).orderBy(asc(dailyRecordsTable.date)),
     flockId
       ? db.select().from(expensesTable).where(eq(expensesTable.flockId, flockId))
-      : db.select().from(expensesTable),
+      // All-flocks view: leave out donations between flocks (internal transfers).
+      : db.select().from(expensesTable).where(ne(expensesTable.category, TRANSFER_CATEGORY)),
     flockId
       ? db.select().from(feedIngredientsTable).where(eq(feedIngredientsTable.flockId, flockId))
       : db.select().from(feedIngredientsTable),

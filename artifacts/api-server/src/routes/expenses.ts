@@ -11,6 +11,10 @@ import {
   DeleteExpenseParams,
 } from "@workspace/api-zod";
 import { debitFundInTx, creditFundInTx } from "./transactions";
+import {
+  TRANSFER_CATEGORY, validReceiver, createTransferInTx, getTransferForExpense,
+  removeTransferInTx, updateTransferInTx, type TransferResult,
+} from "../lib/flock-transfers";
 
 const router: IRouter = Router();
 
@@ -36,7 +40,12 @@ router.get("/expenses", async (req, res): Promise<void> => {
   if (req.query.scope === "farm" && farmId) {
     const fls = await db.select({ id: flocksTable.id }).from(flocksTable).where(eq(flocksTable.farmId, farmId));
     if (fls.length === 0) { res.json([]); return; }
-    filter = inArray(expensesTable.flockId, fls.map(f => f.id));
+    // Donations between flocks are internal moves of money — leave them out
+    // of farm-wide totals so the same money isn't counted twice.
+    filter = and(
+      inArray(expensesTable.flockId, fls.map(f => f.id)),
+      sql`${expensesTable.category} <> ${TRANSFER_CATEGORY}`,
+    );
   } else if (req.query.flockId) {
     const id = parseInt(String(req.query.flockId));
     filter = !isNaN(id) ? eq(expensesTable.flockId, id) : eq(expensesTable.flockId, activeFlockId);
@@ -65,9 +74,16 @@ router.post("/expenses", async (req, res): Promise<void> => {
   let row: typeof expensesTable.$inferSelect;
   let overdraft = false;
   let balanceBefore = 0;
+  let transfer: TransferResult | null = null;
+  const isTransfer = parsed.data.category === TRANSFER_CATEGORY;
 
   try {
     await db.transaction(async (tx) => {
+      const receiver = isTransfer
+        ? await validReceiver(tx, farmId, flockId, rawBody.transferToFlockId)
+        : null;
+      if (isTransfer && !receiver) throw Object.assign(new Error("BAD_RECEIVER"), {});
+
       const [inserted] = await tx
         .insert(expensesTable)
         .values({ ...parsed.data, flockId })
@@ -87,8 +103,19 @@ router.post("/expenses", async (req, res): Promise<void> => {
 
       balanceBefore = result.balanceBefore;
       overdraft = parsed.data.amountUgx > balanceBefore;
+
+      if (receiver) {
+        transfer = await createTransferInTx(tx, {
+          farmId, fromFlockId: flockId, toFlock: receiver,
+          expenseId: row!.id, amountUgx: parsed.data.amountUgx, date: parsed.data.date,
+        });
+      }
     });
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.message === "BAD_RECEIVER") {
+      res.status(400).json({ error: "Choose the flock that receives this donation (a different flock on this farm)." });
+      return;
+    }
     req.log.error({ err }, "Failed to save expense");
     res.status(500).json({ error: "Failed to save expense." });
     return;
@@ -96,6 +123,7 @@ router.post("/expenses", async (req, res): Promise<void> => {
 
   const fundLabel = fund === "donation_fund" ? "Donation Fund" : "Cash at Hand";
   const responseBody: Record<string, unknown> = { ...CreateExpenseResponse.parse(row!) };
+  if (transfer) responseBody.transfer = transfer;
   if (overdraft) {
     responseBody.warning = `${fundLabel} balance was ${balanceBefore.toLocaleString()} UGX — insufficient to cover this expense of ${Math.round(parsed.data.amountUgx).toLocaleString()} UGX. Balance is now negative.`;
     responseBody.overdraft = true;
@@ -116,7 +144,7 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
   }
 
   const rawBody = unwrapLegacy(req.body) as Record<string, unknown>;
-  const fund: "cash_at_hand" | "donation_fund" =
+  let fund: "cash_at_hand" | "donation_fund" =
     rawBody.fundSource === "donation_fund" ? "donation_fund" : "cash_at_hand";
 
   const parsed = UpdateExpenseBody.safeParse(rawBody);
@@ -127,6 +155,8 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
   }
 
   let updatedRow: typeof expensesTable.$inferSelect | undefined;
+  let transfer: TransferResult | null = null;
+  let transferRemoved = false;
 
   try {
     await db.transaction(async (tx) => {
@@ -137,6 +167,41 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
 
       if (!oldRow) {
         throw Object.assign(new Error("NOT_FOUND"), {});
+      }
+
+      // Use the fund the expense was actually paid from (not whatever the
+      // form toggle shows), so amount changes adjust the right balance.
+      const paidFrom = (await tx.execute(sql`
+        SELECT source_or_destination FROM transactions
+        WHERE reference_type = 'expense' AND reference_id = ${params.data.id}
+          AND farm_id = ${farmId} AND flock_id = ${flockId}
+        LIMIT 1
+      `) as any).rows?.[0]?.source_or_destination;
+      if (paidFrom === "cash_at_hand" || paidFrom === "donation_fund") fund = paidFrom;
+
+      // ── Flock-to-flock donation bookkeeping ────────────────────────────
+      const newCategory = parsed.data.category ?? oldRow.category;
+      const newAmount = parsed.data.amountUgx ?? Number(oldRow.amountUgx);
+      const newDate = parsed.data.date ?? oldRow.date;
+      const existing = await getTransferForExpense(tx, params.data.id);
+      if (newCategory === TRANSFER_CATEGORY) {
+        const wanted = rawBody.transferToFlockId ?? existing?.to_flock_id;
+        const receiver = await validReceiver(tx, farmId, flockId, wanted);
+        if (!receiver) throw Object.assign(new Error("BAD_RECEIVER"), {});
+        if (existing && existing.to_flock_id === receiver.id) {
+          await updateTransferInTx(tx, farmId, existing, { amountUgx: newAmount, date: newDate });
+        } else {
+          if (existing) await removeTransferInTx(tx, farmId, params.data.id);
+          // Converting an older expense: reuse a donation typed in by hand on
+          // the receiver's side if there is one, so it isn't counted twice.
+          transfer = await createTransferInTx(tx, {
+            farmId, fromFlockId: flockId, toFlock: receiver, expenseId: params.data.id,
+            amountUgx: newAmount, date: newDate, linkExisting: !existing,
+          });
+        }
+      } else if (existing) {
+        await removeTransferInTx(tx, farmId, params.data.id);
+        transferRemoved = true;
       }
 
       const [row] = await tx
@@ -183,6 +248,8 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
   } catch (err: any) {
     if (err.message === "NOT_FOUND") {
       res.status(404).json({ error: "Expense not found" });
+    } else if (err.message === "BAD_RECEIVER") {
+      res.status(400).json({ error: "Choose the flock that receives this donation (a different flock on this farm)." });
     } else {
       req.log.error({ err }, "Failed to update expense");
       res.status(500).json({ error: "Failed to update expense." });
@@ -190,7 +257,10 @@ router.put("/expenses/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(UpdateExpenseResponse.parse(updatedRow!));
+  const body: Record<string, unknown> = { ...UpdateExpenseResponse.parse(updatedRow!) };
+  if (transfer) body.transfer = transfer;
+  if (transferRemoved) body.transferRemoved = true;
+  res.json(body);
 });
 
 router.delete("/expenses/:id", async (req, res): Promise<void> => {
@@ -228,6 +298,12 @@ router.delete("/expenses/:id", async (req, res): Promise<void> => {
           DELETE FROM transactions WHERE id = ${Number(linked.id)} AND farm_id = ${farmId} AND flock_id = ${flockId}
         `);
       }
+
+      // A donation to another flock disappears from the receiver too
+      // (only for an expense that really belongs to this flock).
+      const [own] = await tx.select({ id: expensesTable.id }).from(expensesTable)
+        .where(and(eq(expensesTable.id, params.data.id), eq(expensesTable.flockId, flockId)));
+      if (own) await removeTransferInTx(tx, farmId, params.data.id);
 
       await tx.delete(expensesTable).where(and(eq(expensesTable.id, params.data.id), eq(expensesTable.flockId, flockId)));
     });
