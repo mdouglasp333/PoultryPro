@@ -217,7 +217,7 @@ export async function runWeeklySummary(today: string): Promise<void> {
   `);
 
   for (const { farm_id: farmId } of farms.rows) {
-    if (!(await claimAlert(`summary:${farmId}:${today}`))) continue;
+    if (!(await claimAlert(`weekly:${farmId}:${today}`))) continue;
     const r = await db.execute<{
       eggs: number; deaths: number; sales: number; expenses: number; owed: number; layer_flocks: number;
     }>(sql`
@@ -269,6 +269,6 @@ export async function runWeeklySummary(today: string): Promise<void> {
     );
     // Nobody received it (no manager phone signed up yet, or the push service
     // refused) — release the key so the next check tries again.
-    if (delivered === 0) await releaseAlert(`summary:${farmId}:${today}`);
+    if (delivered === 0) await releaseAlert(`weekly:${farmId}:${today}`);
   }
 }
