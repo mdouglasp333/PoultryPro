@@ -200,6 +200,11 @@ export async function claimAlert(key: string): Promise<boolean> {
   return res.rows.length > 0;
 }
 
+/** Undo a claim so the alert can be tried again later. */
+export async function releaseAlert(key: string): Promise<void> {
+  await db.execute(sql`DELETE FROM push_alert_log WHERE key = ${key}`);
+}
+
 /** Next undelivered message for the phone with this endpoint (marks it delivered). */
 export async function popMessage(endpoint: string): Promise<PushMessage | null> {
   const res = await db.execute<{ title: string; body: string; tag: string | null }>(sql`
@@ -308,6 +313,13 @@ export async function runScheduledAlerts(): Promise<void> {
     tasks.push({ name: "vaccinations", run: () => runVaccinationReminders(date) });
     tasks.push({ name: "feed", run: () => alerts.runFeedAlerts(date) });
     if (weekday === 1) tasks.push({ name: "weekly summary", run: () => alerts.runWeeklySummary(date) });
+    // Tuesday catch-up for a Monday the server slept through.
+    if (weekday === 2) {
+      const monday = new Date(`${date}T00:00:00Z`);
+      monday.setUTCDate(monday.getUTCDate() - 1);
+      const mondayDate = monday.toISOString().slice(0, 10);
+      tasks.push({ name: "weekly summary (catch-up)", run: () => alerts.runWeeklySummary(mondayDate) });
+    }
   }
   tasks.push({ name: "production", run: () => alerts.runProductionAlerts(date, hour) });
   if (hour >= 19) tasks.push({ name: "missing records", run: () => alerts.runMissingRecordReminders(date) });

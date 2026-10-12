@@ -12,7 +12,7 @@
  */
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
-import { claimAlert, notifyFarm } from "./push";
+import { claimAlert, notifyFarm, releaseAlert } from "./push";
 
 // Feed ingredients as named in the Inventory screen.
 const FEED_ITEMS = [
@@ -205,10 +205,13 @@ export async function runFeedAlerts(today: string): Promise<void> {
 }
 
 // ── 4. Monday summary (managers and admins) ──────────────────────────────────
+// `today` is the Monday the summary belongs to. On Tuesday the scheduler calls
+// this again with Monday's date as a catch-up, in case the server was asleep or
+// no phone could be reached on Monday — the alert key stops a second copy.
 export async function runWeeklySummary(today: string): Promise<void> {
   if (!(await anyoneSubscribed())) return;
   const from = addDays(today, -7); // last Monday
-  const to = addDays(today, -1);   // yesterday (Sunday)
+  const to = addDays(today, -1);   // Sunday
   const farms = await db.execute<{ farm_id: number }>(sql`
     SELECT DISTINCT farm_id FROM flocks WHERE is_active = TRUE
   `);
@@ -255,7 +258,7 @@ export async function runWeeklySummary(today: string): Promise<void> {
     lines.push(`Deaths: ${num(Number(t.deaths))}`);
     if (Number(t.owed) > 0) lines.push(`Customers owe you: ${ugx(Number(t.owed))}`);
 
-    await notifyFarm(
+    const delivered = await notifyFarm(
       farmId,
       {
         title: `📊 Last week: ${fmtDate(from)} – ${fmtDate(to)}`,
@@ -264,5 +267,8 @@ export async function runWeeklySummary(today: string): Promise<void> {
       },
       { managersOnly: true },
     );
+    // Nobody received it (no manager phone signed up yet, or the push service
+    // refused) — release the key so the next check tries again.
+    if (delivered === 0) await releaseAlert(`summary:${farmId}:${today}`);
   }
 }
