@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 
 /**
- * Background sound of chicks peeping in the brooder, with a rooster crowing now and then, looping
+ * Faint background sound of chicks peeping in the brooder, looping
  * while the app is open.
  *
  *  - Phones and browsers block sound until the person touches the screen, so it
@@ -13,8 +13,8 @@ import { Volume2, VolumeX } from "lucide-react";
  * Web Audio (not an <audio> tag) is used so the loop is seamless, with no gap.
  */
 const STORAGE_KEY = "spf-farm-sound";
-const SRC = `${import.meta.env.BASE_URL}sounds/chicks-rooster-loop.mp3`;
-const VOLUME = 0.3;
+const SRC = `${import.meta.env.BASE_URL}sounds/chicks-soft-loop.mp3`;
+const VOLUME = 0.12; // faint but audible
 
 type Ctx = {
   ctx: AudioContext;
