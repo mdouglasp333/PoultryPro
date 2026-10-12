@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 
 /**
- * Farmyard background sound (soft guitar, hens clucking, birds) that loops
+ * Background sound of chicks peeping in the brooder, looping
  * while the app is open.
  *
  *  - Phones and browsers block sound until the person touches the screen, so it
@@ -13,8 +13,8 @@ import { Volume2, VolumeX } from "lucide-react";
  * Web Audio (not an <audio> tag) is used so the loop is seamless, with no gap.
  */
 const STORAGE_KEY = "spf-farm-sound";
-const SRC = `${import.meta.env.BASE_URL}sounds/farm-loop.mp3`;
-const VOLUME = 0.35;
+const SRC = `${import.meta.env.BASE_URL}sounds/chicks-loop.mp3`;
+const VOLUME = 0.3;
 
 type Ctx = {
   ctx: AudioContext;
@@ -128,8 +128,8 @@ export function FarmAmbience() {
     <button
       type="button"
       onClick={toggle}
-      aria-label={on ? "Turn farm sounds off" : "Turn farm sounds on"}
-      title={on ? "Farm sounds: on" : "Farm sounds: off"}
+      aria-label={on ? "Turn chick sounds off" : "Turn chick sounds on"}
+      title={on ? "Chick sounds: on" : "Chick sounds: off"}
       className="fixed left-3 bottom-3 z-40 w-10 h-10 rounded-full flex items-center justify-center shadow-md border border-border bg-background/90 backdrop-blur text-primary hover:bg-background transition-colors print:hidden"
       style={{ marginBottom: "env(safe-area-inset-bottom)" }}
     >
