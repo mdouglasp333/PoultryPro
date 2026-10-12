@@ -19,6 +19,7 @@ import CustomerProfile from "./pages/customer-profile";
 import LoansPage from "./pages/loans";
 import DonationsPage from "./pages/donations";
 import LoginPage from "./pages/login";
+import { FarmAmbience } from "./components/farm-ambience";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { FlockProvider, useFlock } from "./lib/flock-context";
 import { OfflineProvider } from "./lib/offline-context";
@@ -157,6 +158,7 @@ function App() {
         <AuthProvider>
           <AppContent />
         </AuthProvider>
+        <FarmAmbience />
       </WouterRouter>
     </QueryClientProvider>
   );

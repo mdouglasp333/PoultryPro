@@ -8,7 +8,7 @@
        the React app queues them in IndexedDB and replays on reconnect
    ───────────────────────────────────────────────────────────── */
 
-const CACHE = 'spf-v15';
+const CACHE = 'spf-v16';
 
 /* ── Install: skip waiting so new SW activates immediately ── */
 self.addEventListener('install', () => self.skipWaiting());
@@ -33,6 +33,9 @@ self.addEventListener('fetch', (e) => {
 
   /* Skip chrome-extension, devtools, etc. */
   if (!url.protocol.startsWith('http')) return;
+
+  /* Sound files: let the browser fetch them directly (media uses range requests) */
+  if (/\.(mp3|ogg|m4a|wav)$/.test(url.pathname)) return;
 
   /* Hashed JS/CSS bundles (immutable): cache-first once fetched */
   const isHashedAsset = /\.(js|css)$/.test(url.pathname) &&
