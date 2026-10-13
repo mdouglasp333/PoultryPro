@@ -19,6 +19,7 @@ export interface FarmBranding {
   daysLeft: number | null;   // trial only; 0 = last day, negative = ended
   readOnly: boolean;         // trial ended or paused: view only
   contact: string;           // PoultryPro sales WhatsApp number
+  canManageClients?: boolean; // this signed-in person may open Client Farms
 }
 
 export const APP_NAME = "PoultryPro";

@@ -35,7 +35,7 @@ router.get("/farm-branding", async (req, res): Promise<void> => {
   if (!farmId) { res.status(404).json({ error: "No farm" }); return; }
   const status = await getFarmStatus(farmId);
   if (!status) { res.status(404).json({ error: "Farm not found" }); return; }
-  res.json({ ...status, contact: SALES_CONTACT });
+  res.json({ ...status, contact: SALES_CONTACT, canManageClients: await canManageClients(req) });
 });
 
 router.put("/farm-branding", async (req, res): Promise<void> => {
@@ -59,16 +59,28 @@ router.put("/farm-branding", async (req, res): Promise<void> => {
   `);
   invalidateFarmStatus(farmId);
   const status = await getFarmStatus(farmId);
-  res.json({ ...status, contact: SALES_CONTACT });
+  res.json({ ...status, contact: SALES_CONTACT, canManageClients: await canManageClients(req) });
 });
 
 // ── Client farms: owner farm admins only ─────────────────────────────────────
 
-async function requireOwner(req: Request, res: Response, next: NextFunction): Promise<void> {
+/**
+ * Who may manage client farms: admins of the owner farm — and, when
+ * CLIENT_FARMS_USERNAMES is set (comma-separated), only those usernames.
+ */
+const CLIENT_FARMS_USERNAMES = (process.env.CLIENT_FARMS_USERNAMES ?? "")
+  .split(",").map((u) => u.trim().toLowerCase()).filter(Boolean);
+
+async function canManageClients(req: Request): Promise<boolean> {
   const farmId = req.user?.farmId;
-  if (!farmId || req.user?.role !== "admin") { res.status(403).json({ error: "Insufficient permissions" }); return; }
+  if (!farmId || req.user?.role !== "admin") return false;
+  if (CLIENT_FARMS_USERNAMES.length > 0 && !CLIENT_FARMS_USERNAMES.includes(String(req.user.username).toLowerCase())) return false;
   const status = await getFarmStatus(farmId);
-  if (!status?.isOwner) { res.status(403).json({ error: "Insufficient permissions" }); return; }
+  return !!status?.isOwner;
+}
+
+async function requireOwner(req: Request, res: Response, next: NextFunction): Promise<void> {
+  if (!(await canManageClients(req))) { res.status(403).json({ error: "Insufficient permissions" }); return; }
   next();
 }
 

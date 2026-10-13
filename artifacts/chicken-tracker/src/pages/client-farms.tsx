@@ -133,7 +133,7 @@ export default function ClientFarmsPage() {
   const { user } = useAuth();
   const branding = useFarmBranding();
   const qc = useQueryClient();
-  const isOwnerAdmin = user?.role === "admin" && !!branding?.isOwner;
+  const isOwnerAdmin = user?.role === "admin" && !!branding?.canManageClients;
 
   const { data: farms = [], isLoading } = useQuery({
     queryKey: KEY,

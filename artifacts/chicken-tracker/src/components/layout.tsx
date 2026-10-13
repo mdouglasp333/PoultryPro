@@ -307,7 +307,7 @@ export function Layout({ children }: { children: ReactNode }) {
     navItems = [...visibleBaseItems,
       { href: "/flocks", label: "Manage Flocks", icon: Layers },
       { href: "/users", label: "Users", icon: Users },
-      ...(branding?.isOwner ? [{ href: "/clients", label: "Client Farms", icon: Building2 }] : []),
+      ...(branding?.canManageClients ? [{ href: "/clients", label: "Client Farms", icon: Building2 }] : []),
     ];
   } else if (user?.role === "manager") {
     navItems = [...visibleBaseItems,
