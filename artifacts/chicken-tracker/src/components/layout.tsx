@@ -35,11 +35,13 @@ import {
   Heart,
   MessageCircle,
   Clock,
+  UserRound,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useAuth } from "@/lib/auth";
 import { useQueryClient } from "@tanstack/react-query";
+import { ChangeUsernameModal } from "@/components/change-username-modal";
 import { useFarmBranding, POULTRYPRO_LOGO, SALES_CONTACT, BRANDING_KEY } from "@/lib/farm-branding";
 import { useFlock } from "@/lib/flock-context";
 import { useOffline } from "@/lib/offline-context";
@@ -245,6 +247,7 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [nameModalOpen, setNameModalOpen] = useState(false);
   const [pwCurrent, setPwCurrent] = useState("");
   const [pwNew, setPwNew] = useState("");
   const [pwConfirm, setPwConfirm] = useState("");
@@ -403,6 +406,13 @@ export function Layout({ children }: { children: ReactNode }) {
         >
           <KeyRound className="w-4 h-4" />
           Change Password
+        </button>
+        <button
+          onClick={() => { setDrawerOpen(false); setNameModalOpen(true); }}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm text-sidebar-foreground/80 hover:text-sidebar-foreground hover:bg-sidebar-accent transition-all"
+        >
+          <UserRound className="w-4 h-4" />
+          Change Username
         </button>
         <button
           onClick={handleSoundToggle}
@@ -627,6 +637,8 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
+
+      {nameModalOpen && <ChangeUsernameModal onClose={() => setNameModalOpen(false)} />}
 
       {/* ── Change Password Modal ── */}
       {pwModalOpen && (

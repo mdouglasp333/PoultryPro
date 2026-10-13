@@ -199,6 +199,44 @@ router.post("/auth/change-password", requireAuth, async (req, res): Promise<void
   res.json({ success: true });
 });
 
+/** Change your own username (confirmed with your password). */
+router.post("/auth/change-username", requireAuth, async (req, res): Promise<void> => {
+  const { currentPassword, newUsername } = req.body ?? {};
+  const wanted = typeof newUsername === "string" ? newUsername.trim() : "";
+  if (!/^[A-Za-z0-9._-]{3,30}$/.test(wanted)) {
+    res.status(400).json({ error: "Username: 3–30 letters or numbers (dots, dashes and underscores allowed, no spaces)." });
+    return;
+  }
+  if (typeof currentPassword !== "string" || !currentPassword) {
+    res.status(400).json({ error: "Enter your current password to confirm." });
+    return;
+  }
+  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.user!.id));
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+  // 400 (not 401) so a typo doesn't sign the person out of the app.
+  if (!(await verifyPassword(currentPassword, user.passwordHash))) {
+    res.status(400).json({ error: "Current password is incorrect." });
+    return;
+  }
+  if (wanted === user.username) { res.json({ success: true, username: wanted }); return; }
+  const taken = await getUserByUsername(wanted);
+  if (taken && taken.id !== user.id) {
+    res.status(409).json({ error: "That username is already taken — choose another." });
+    return;
+  }
+  try {
+    await db.update(usersTable).set({ username: wanted }).where(eq(usersTable.id, user.id));
+  } catch (err) {
+    if (String((err as Error)?.message ?? err).includes("users_username_key")) {
+      res.status(409).json({ error: "That username is already taken — choose another." });
+      return;
+    }
+    throw err;
+  }
+  invalidateUserCache(user.id);
+  res.json({ success: true, username: wanted });
+});
+
 router.delete("/auth/users/:id", requireAuth, requireRole("admin"), async (req, res): Promise<void> => {
   const id = parseInt(req.params.id);
   if (req.user!.id === id) {
