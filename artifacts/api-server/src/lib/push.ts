@@ -23,7 +23,7 @@ import * as alerts from "./farm-alerts";
 
 export const TZ = "Africa/Kampala";
 const VAPID_SUBJECT =
-  process.env.VAPID_SUBJECT || "https://stephens-poultry-farm-wh2i.onrender.com";
+  process.env.VAPID_SUBJECT || "https://poultrypro-guy2.onrender.com";
 
 export type PushMessage = { title: string; body: string; tag?: string };
 type Recipient = { id: number; endpoint: string };
