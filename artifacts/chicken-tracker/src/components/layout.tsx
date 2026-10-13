@@ -360,8 +360,11 @@ export function Layout({ children }: { children: ReactNode }) {
         </div>
       )}
 
+      {/* Menu + account section scroll together, with a visible scroll bar,
+          so every item down to Sign Out is reachable on small phones. */}
+      <div className="spf-sidebar-scroll flex-1 min-h-0 overflow-y-scroll flex flex-col">
       {/* Nav */}
-      <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
+      <nav className="flex-1 py-4 px-3 space-y-1">
         {navItems.map((item) => {
           const isActive = location === item.href;
           return (
@@ -450,6 +453,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <LogOut className="w-4 h-4" />
           Sign Out
         </button>
+      </div>
       </div>
     </div>
   );

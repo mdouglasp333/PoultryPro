@@ -193,6 +193,26 @@
   background: hsl(var(--muted-foreground) / 0.5);
 }
 
+/* Left menu: always-visible scroll bar (light on the green sidebar) */
+.spf-sidebar-scroll {
+  -webkit-overflow-scrolling: touch;
+  /* Shadow at the top/bottom edge while there is more menu to scroll to. */
+  background:
+    linear-gradient(hsl(var(--sidebar)) 30%, hsl(var(--sidebar) / 0)) center top / 100% 36px no-repeat local,
+    linear-gradient(hsl(var(--sidebar) / 0), hsl(var(--sidebar)) 70%) center bottom / 100% 36px no-repeat local,
+    radial-gradient(farthest-side at 50% 0, rgb(0 0 0 / 0.35), transparent) center top / 100% 14px no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, rgb(0 0 0 / 0.35), transparent) center bottom / 100% 14px no-repeat scroll;
+  background-color: hsl(var(--sidebar));
+}
+/* Firefox (no ::-webkit-scrollbar support) */
+@supports not selector(::-webkit-scrollbar) {
+  .spf-sidebar-scroll { scrollbar-width: auto; scrollbar-color: hsl(0 0% 100% / 0.55) hsl(0 0% 100% / 0.12); }
+}
+.spf-sidebar-scroll::-webkit-scrollbar { width: 8px; }
+.spf-sidebar-scroll::-webkit-scrollbar-track { background: hsl(0 0% 100% / 0.12); border-radius: 4px; }
+.spf-sidebar-scroll::-webkit-scrollbar-thumb { background: hsl(0 0% 100% / 0.55); border-radius: 4px; min-height: 40px; }
+.spf-sidebar-scroll::-webkit-scrollbar-thumb:hover { background: hsl(0 0% 100% / 0.75); }
+
 /* Polished Table Styling */
 .table-container {
   @apply rounded-xl border border-border bg-card shadow-sm shadow-black/5 overflow-hidden;
