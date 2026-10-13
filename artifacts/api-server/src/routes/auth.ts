@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db, usersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { getUserByUsername, verifyPassword, createUser, hashPassword } from "../lib/auth";
-import { requireAuth, requireRole } from "../middlewares/authMiddleware";
+import { invalidateUserCache, requireAuth, requireRole } from "../middlewares/authMiddleware";
 import type { UserRole } from "../lib/auth";
 import { loginBlockedFor, recordLoginFailure, recordLoginSuccess } from "../lib/login-limiter";
 
@@ -73,16 +73,24 @@ router.get("/auth/me", requireAuth, (req, res): void => {
   });
 });
 
-router.get("/auth/users", requireAuth, requireRole("admin"), async (_req, res): Promise<void> => {
+// Admins only ever see and manage the accounts of their own farm.
+router.get("/auth/users", requireAuth, requireRole("admin"), async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  if (!farmId) { res.json([]); return; }
   const rows = await db.select({
     id: usersTable.id,
     username: usersTable.username,
     role: usersTable.role,
     displayName: usersTable.displayName,
     createdAt: usersTable.createdAt,
-  }).from(usersTable).orderBy(usersTable.createdAt);
+  }).from(usersTable).where(eq(usersTable.farmId, farmId)).orderBy(usersTable.createdAt);
   res.json(rows);
 });
+
+/** Condition matching a user the current admin is allowed to change. */
+function sameFarmUser(id: number, farmId: number) {
+  return and(eq(usersTable.id, id), eq(usersTable.farmId, farmId), ne(usersTable.role, "superadmin"));
+}
 
 router.post("/auth/users", requireAuth, requireRole("admin"), async (req, res): Promise<void> => {
   const { username, password, role, displayName } = req.body;
@@ -96,6 +104,10 @@ router.post("/auth/users", requireAuth, requireRole("admin"), async (req, res): 
   }
   if (password.length < 6) {
     res.status(400).json({ error: "Password must be at least 6 characters" });
+    return;
+  }
+  if (!req.user?.farmId) {
+    res.status(400).json({ error: "No farm associated with this account" });
     return;
   }
 
@@ -117,6 +129,8 @@ router.post("/auth/users", requireAuth, requireRole("admin"), async (req, res): 
 
 router.put("/auth/users/:id", requireAuth, requireRole("admin"), async (req, res): Promise<void> => {
   const id = parseInt(req.params.id);
+  const farmId = req.user?.farmId;
+  if (!farmId || isNaN(id)) { res.status(404).json({ error: "User not found" }); return; }
   const { role, displayName, password } = req.body;
 
   const updates: Record<string, any> = {};
@@ -141,7 +155,7 @@ router.put("/auth/users/:id", requireAuth, requireRole("admin"), async (req, res
     return;
   }
 
-  const [updated] = await db.update(usersTable).set(updates).where(eq(usersTable.id, id)).returning({
+  const [updated] = await db.update(usersTable).set(updates).where(sameFarmUser(id, farmId)).returning({
     id: usersTable.id,
     username: usersTable.username,
     role: usersTable.role,
@@ -152,6 +166,7 @@ router.put("/auth/users/:id", requireAuth, requireRole("admin"), async (req, res
     res.status(404).json({ error: "User not found" });
     return;
   }
+  invalidateUserCache(updated.id);
   res.json(updated);
 });
 
@@ -190,7 +205,11 @@ router.delete("/auth/users/:id", requireAuth, requireRole("admin"), async (req, 
     res.status(400).json({ error: "Cannot delete your own account" });
     return;
   }
-  await db.delete(usersTable).where(eq(usersTable.id, id));
+  const farmId = req.user?.farmId;
+  if (!farmId || isNaN(id)) { res.status(404).json({ error: "User not found" }); return; }
+  const deleted = await db.delete(usersTable).where(sameFarmUser(id, farmId)).returning({ id: usersTable.id });
+  if (deleted.length === 0) { res.status(404).json({ error: "User not found" }); return; }
+  invalidateUserCache(id);
   res.json({ success: true });
 });
 

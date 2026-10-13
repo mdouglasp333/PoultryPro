@@ -1,3 +1,4 @@
+import { farmName } from "./farm-branding";
 // Helpers for sending messages through WhatsApp (wa.me links).
 // Works in the browser, the installed web app and the Android app:
 // Android hands wa.me links straight to the WhatsApp app.
@@ -40,7 +41,8 @@ export function openWhatsApp(text: string, phone?: string | null): void {
 /** "UGX 45,000" */
 export const ugx = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
 
-export const FARM_NAME = "Stephens Poultry Farm";
+/** The signed-in farm's own name (falls back to PoultryPro). */
+export { farmName };
 
 /** Text receipt for WhatsApp. `lines` are label/value pairs. */
 export function buildReceiptText(opts: {
@@ -54,7 +56,7 @@ export function buildReceiptText(opts: {
   notes?: string | null;
 }): string {
   const out: string[] = [
-    `*${FARM_NAME.toUpperCase()}*`,
+    `*${farmName().toUpperCase()}*`,
     `${opts.title} · ${opts.receiptNumber}`,
     "",
     `Date: ${opts.date}`,

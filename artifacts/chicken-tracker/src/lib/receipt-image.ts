@@ -1,6 +1,7 @@
 // Draws a sale receipt as a PNG image and shares it (WhatsApp etc.).
 // Uses a plain <canvas>, so no extra libraries are needed.
-import { FARM_NAME, buildReceiptText, openWhatsApp, ugx } from "./whatsapp";
+import { buildReceiptText, openWhatsApp, ugx } from "./whatsapp";
+import { farmName } from "./farm-branding";
 
 export type ReceiptData = {
   title: string;                 // "Egg Sales Receipt"
@@ -73,7 +74,7 @@ export function drawReceipt(data: ReceiptData): HTMLCanvasElement {
   ctx.fillStyle = "#ffffff";
   ctx.textAlign = "center";
   ctx.font = `bold 26px ${FONT}`;
-  ctx.fillText(FARM_NAME.toUpperCase(), W / 2, 50);
+  ctx.fillText(farmName().toUpperCase(), W / 2, 50);
   ctx.font = `16px ${FONT}`;
   ctx.fillText(data.title, W / 2, 78);
   ctx.font = `bold 15px ${FONT}`;
@@ -153,7 +154,7 @@ export function drawReceipt(data: ReceiptData): HTMLCanvasElement {
   ctx.font = `15px ${FONT}`;
   ctx.fillText("Thank you for your business!", W / 2, y + 14);
   ctx.font = `13px ${FONT}`;
-  ctx.fillText(`${FARM_NAME} · Uganda`, W / 2, y + 38);
+  ctx.fillText(`${farmName()} · Uganda`, W / 2, y + 38);
 
   return canvas;
 }
@@ -187,7 +188,7 @@ function download(file: File) {
 export async function shareReceiptImage(data: ReceiptData, phone?: string | null): Promise<void> {
   const safeName = data.receiptNumber.replace(/[^\w-]+/g, "_");
   const file = canvasToFile(drawReceipt(data), `Receipt-${safeName}.png`);
-  const caption = `${FARM_NAME} receipt ${data.receiptNumber} — ${ugx(data.total)}`;
+  const caption = `${farmName()} receipt ${data.receiptNumber} — ${ugx(data.total)}`;
 
   if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
     try {

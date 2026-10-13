@@ -135,6 +135,12 @@ export async function runDataMigration(): Promise<void> {
  * Safe to run every startup — exits immediately if schedule is already current.
  */
 export async function resetStaleVaccinationSchedule(): Promise<void> {
+  // Retired. This one-time fix deleted EVERY farm's vaccination rows whenever
+  // any Day-1 vaccine wasn't named "Mareks" — unsafe once several farms (or
+  // broiler flocks, or edited schedules) share the server. Kept as a no-op so
+  // the startup sequence doesn't change.
+  return;
+  // eslint-disable-next-line no-unreachable
   // Stale: any Day-1 row whose vaccine is not the current "Mareks" text.
   const staleRows = await db
     .select({ id: vaccinationsTable.id })

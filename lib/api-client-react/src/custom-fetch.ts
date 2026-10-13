@@ -361,6 +361,10 @@ export async function customFetch<T = unknown>(
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);
+    // 402 = the farm's free trial ended (or it was paused): let the app explain.
+    if (response.status === 402 && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("spf:trial-ended", { detail: errorData }));
+    }
     throw new ApiError(response, errorData, requestInfo);
   }
 

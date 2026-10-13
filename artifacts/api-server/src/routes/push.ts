@@ -61,7 +61,7 @@ export const publicPushRouter: IRouter = Router();
 publicPushRouter.get("/push/message", async (req, res): Promise<void> => {
   res.setHeader("Cache-Control", "no-store");
   const generic = {
-    title: "Stephens Poultry Farm",
+    title: "PoultryPro",
     body: "Open the app to see what's new.",
     tag: "spf-general",
   };

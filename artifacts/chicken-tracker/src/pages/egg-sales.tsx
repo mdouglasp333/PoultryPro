@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { escapeHtml, farmName } from "@/lib/farm-branding";
 import { Redirect, Link } from "wouter";
 import { Layout } from "@/components/layout";
 import {
@@ -215,7 +216,7 @@ function printReceipt(sale: EggSale) {
 </head>
 <body>
   <div class="center">
-    <div class="farm-logo">STEPHENS POULTRY FARM</div>
+    <div class="farm-logo">${escapeHtml(farmName().toUpperCase())}</div>
     <div class="subtitle">Egg Sales Receipt</div>
     <div class="receipt-num">${sale.receiptNumber}</div>
   </div>
@@ -235,7 +236,7 @@ function printReceipt(sale: EggSale) {
   ${changeLine}
   ${sale.notes ? `<div class="divider"></div><div class="row"><span class="label">Notes:</span><span>${sale.notes}</span></div>` : ""}
   <div class="divider"></div>
-  <div class="footer">Thank you for your business!<br/>Stephens Poultry Farm · Uganda</div>
+  <div class="footer">Thank you for your business!<br/>${escapeHtml(farmName())} · Uganda</div>
 </body>
 </html>`;
 

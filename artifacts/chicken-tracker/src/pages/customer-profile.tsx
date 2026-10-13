@@ -20,7 +20,8 @@ import {
   X,
   MessageCircle,
 } from "lucide-react";
-import { openWhatsApp, toWhatsAppNumber, FARM_NAME } from "@/lib/whatsapp";
+import { openWhatsApp, toWhatsAppNumber } from "@/lib/whatsapp";
+import { farmName } from "@/lib/farm-branding";
 
 const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
 
@@ -221,7 +222,7 @@ export default function CustomerProfile() {
   const sendDebtReminder = () => {
     const firstName = customer.name.trim().split(/\s+/)[0] || customer.name;
     const text =
-      `Hello ${firstName}, greetings from ${FARM_NAME}. 🐔\n\n` +
+      `Hello ${firstName}, greetings from ${farmName()}. 🐔\n\n` +
       `This is a friendly reminder that your outstanding balance with us is *${UGX(amountOwed)}*.\n\n` +
       `Kindly clear it at your earliest convenience. If you have already paid, please ignore this message.\n\n` +
       `Thank you for your continued support!`;

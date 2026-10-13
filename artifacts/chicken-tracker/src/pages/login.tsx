@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/lib/auth";
 import { Eye, EyeOff, Loader2, AlertCircle, WifiOff } from "lucide-react";
-const spfLogo = `${import.meta.env.BASE_URL}images/spf-logo.png`;
+import { APP_NAME, POULTRYPRO_LOGO, lastFarmOnThisPhone } from "@/lib/farm-branding";
+
+// The farm this phone last signed in to, so people see their own farm here.
+const lastFarm = lastFarmOnThisPhone();
 
 async function gatherDebugInfo(): Promise<string> {
   const lines: string[] = [];
@@ -110,10 +113,12 @@ export default function LoginPage() {
         {/* Logo / Header */}
         <div className="text-center mb-8">
           <div className="w-20 h-20 rounded-full overflow-hidden mx-auto mb-4 shadow-lg shadow-primary/20">
-            <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-cover" />
+            <img src={lastFarm?.logo ?? POULTRYPRO_LOGO} alt={`${lastFarm?.name ?? APP_NAME} logo`} className="w-full h-full object-cover" />
           </div>
-          <h1 className="text-2xl font-display font-bold text-foreground">STEPHENS POULTRY FARM</h1>
-          <p className="text-muted-foreground text-sm mt-1">Farm Management System</p>
+          <h1 className="text-2xl font-display font-bold text-foreground uppercase">{lastFarm?.name ?? APP_NAME}</h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            {lastFarm ? `Farm management by ${APP_NAME}` : "Poultry farm management"}
+          </p>
         </div>
 
         {/* Offline notice */}

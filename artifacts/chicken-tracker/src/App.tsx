@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
+import { Switch, Route, Router as WouterRouter, useLocation, Link } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import { QueryClient, QueryClientProvider, useQueryClient, QueryCache, MutationCache } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
@@ -18,8 +18,10 @@ import BirdSalesPage from "./pages/bird-sales";
 import CustomerProfile from "./pages/customer-profile";
 import LoansPage from "./pages/loans";
 import DonationsPage from "./pages/donations";
+import ClientFarmsPage from "./pages/client-farms";
 import LoginPage from "./pages/login";
 import { FarmAmbience } from "./components/farm-ambience";
+import { Layout } from "./components/layout";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { FlockProvider, useFlock } from "./lib/flock-context";
 import { OfflineProvider } from "./lib/offline-context";
@@ -89,6 +91,7 @@ function Router() {
           <Route path="/customers/:id" component={CustomerProfile} />
           <Route path="/loans" component={LoansPage} />
           <Route path="/donations" component={DonationsPage} />
+          <Route path="/clients" component={ClientFarmsPage} />
           <Route component={NotFound} />
         </Switch>
       </motion.div>
@@ -133,14 +136,48 @@ function AppContent() {
   );
 }
 
+// Pages that work before a farm has any flock (setting up a brand-new farm).
+const NO_FLOCK_PAGES = ["/flocks", "/settings", "/users", "/clients", "/farms"];
+
 function FlockDataBoundary({ children }: { children: ReactNode }) {
-  const { isLoading, isSwitching } = useFlock();
+  const { isLoading, isSwitching, flocks, activeFlock } = useFlock();
+  const [location] = useLocation();
+  const { user } = useAuth();
   if (isLoading || isSwitching) {
     return <div className="min-h-screen flex items-center justify-center bg-white">
       <div className="w-10 h-10 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
     </div>;
   }
+  if (user?.farmId && !activeFlock && flocks.length === 0 && !NO_FLOCK_PAGES.some(p => location.startsWith(p))) {
+    return <NoFlockWelcome canCreate={user.role === "admin" || user.role === "manager"} />;
+  }
   return <>{children}</>;
+}
+
+function NoFlockWelcome({ canCreate }: { canCreate: boolean }) {
+  return (
+    <Layout>
+      <div className="max-w-lg mx-auto text-center py-12">
+        <div className="w-16 h-16 mx-auto rounded-full bg-primary/10 text-primary flex items-center justify-center text-3xl mb-4">🐣</div>
+        <h1 className="text-2xl font-display font-bold text-foreground">Welcome to your farm</h1>
+        <p className="text-muted-foreground mt-2">
+          {canCreate
+            ? "Start by adding your first flock — the number of birds and the day they arrived. Everything else (feed plan, vaccination calendar, reports) is set up from there."
+            : "Your farm has no flocks yet. Ask the farm's admin or manager to add the first flock."}
+        </p>
+        {canCreate && (
+          <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
+            <Link href="/flocks" className="px-5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold shadow-md">
+              Add your first flock
+            </Link>
+            <Link href="/settings" className="px-5 py-2.5 border border-border rounded-xl font-semibold text-foreground hover:bg-muted">
+              Add your farm's logo
+            </Link>
+          </div>
+        )}
+      </div>
+    </Layout>
+  );
 }
 
 function App() {

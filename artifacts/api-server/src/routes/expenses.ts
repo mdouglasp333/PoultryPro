@@ -47,8 +47,12 @@ router.get("/expenses", async (req, res): Promise<void> => {
       sql`${expensesTable.category} <> ${TRANSFER_CATEGORY}`,
     );
   } else if (req.query.flockId) {
+    // Only flocks that belong to this farm may be viewed.
     const id = parseInt(String(req.query.flockId));
-    filter = !isNaN(id) ? eq(expensesTable.flockId, id) : eq(expensesTable.flockId, activeFlockId);
+    const [flock] = !isNaN(id) && farmId
+      ? await db.select({ id: flocksTable.id }).from(flocksTable).where(and(eq(flocksTable.id, id), eq(flocksTable.farmId, farmId))).limit(1)
+      : [];
+    filter = flock ? eq(expensesTable.flockId, flock.id) : eq(expensesTable.flockId, activeFlockId);
   } else {
     filter = eq(expensesTable.flockId, activeFlockId);
   }

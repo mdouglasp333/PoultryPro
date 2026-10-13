@@ -76,7 +76,10 @@ function getIsaFeedPerBirdKg(ageWeeks: number): number {
 
 router.get("/summary", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
-  const cacheKey = String(flockId ?? "none");
+  // Never fall back to "all rows": with several farms on one server that would
+  // add up other farms' records (e.g. a brand-new farm with no flock yet).
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+  const cacheKey = String(flockId);
 
   const hit = summaryCache.get(cacheKey);
   if (hit) {

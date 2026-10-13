@@ -21,6 +21,8 @@ import customersRouter from "./customers";
 import transactionsRouter from "./transactions";
 import loansRouter from "./loans";
 import pushRouter, { publicPushRouter } from "./push";
+import farmAdminRouter from "./farm-admin";
+import { farmAccessGuard } from "../lib/farm-plans";
 import { requireAuth, resolveActiveFlock } from "../middlewares/authMiddleware";
 
 const router: IRouter = Router();
@@ -34,6 +36,9 @@ protectedRouter.use(requireAuth);
 
 // Resolve the active flock for the user (populates req.activeFlockId from session)
 protectedRouter.use(resolveActiveFlock);
+
+// Farms whose free trial ended (or that were paused) can read but not save.
+protectedRouter.use(farmAccessGuard);
 
 // 'user' role can only read+write daily-records; block everything else for writes,
 // and block expenses entirely (read + write)
@@ -71,6 +76,7 @@ protectedRouter.use(customersRouter);
 protectedRouter.use(transactionsRouter);
 protectedRouter.use(loansRouter);
 protectedRouter.use(pushRouter);
+protectedRouter.use(farmAdminRouter);
 router.use(protectedRouter);
 
 export default router;

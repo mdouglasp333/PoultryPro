@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import { db, usersTable, farmsTable } from "@workspace/db";
-import { eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { ensureDefaultFarmAndFlock } from "./seed";
 
 const SESSION_SECRET = process.env.SESSION_SECRET || "farm-secret-change-in-prod-32chars!";
@@ -50,10 +50,11 @@ export async function ensureAdminExists() {
     // Ensure existing users without farmId get assigned to the default farm
     const [farm] = await db.select().from(farmsTable).limit(1);
     if (farm) {
+      // Superadmins are deliberately farm-less; never fold them into a farm.
       await db
         .update(usersTable)
         .set({ farmId: farm.id })
-        .where(isNull(usersTable.farmId));
+        .where(and(isNull(usersTable.farmId), ne(usersTable.role, "superadmin")));
     }
   }
 }

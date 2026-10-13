@@ -4,6 +4,7 @@ import { startPushScheduler } from "./lib/push";
 import { ensureFlockTransfersTable } from "./lib/flock-transfers";
 import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-records";
 import { ensureAdminExists } from "./lib/auth";
+import { ensureFarmPlanColumns } from "./lib/farm-plans";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
 import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership, settleConfirmedUsedCustomerCredits, repairAuntDdukaMixedPayment } from "./lib/data-migration";
 
@@ -30,6 +31,7 @@ if (Number.isNaN(port) || port <= 0) {
     await ensureLoansTable();
     await migrateLegacyFlockOwnership();
     await seedTransactionBalances();
+    await ensureFarmPlanColumns();
   } catch (e) {
     logger.error({ err: e }, "Transaction table setup failed — aborting startup");
     process.exit(1);
@@ -55,6 +57,7 @@ if (Number.isNaN(port) || port <= 0) {
       .then(() => settleConfirmedUsedCustomerCredits())
       .then(() => repairAuntDdukaMixedPayment())
       .then(() => ensureAdminExists())
+      .then(() => ensureFarmPlanColumns()) // marks the owner farm on a brand-new database
       .then(() => seedTransactionBalances())
       .catch((e) =>
         logger.warn({ err: e }, "Sales table / balance backfill failed (non-fatal)")

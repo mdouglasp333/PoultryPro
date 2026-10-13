@@ -1,5 +1,5 @@
 /* ─────────────────────────────────────────────────────────────
-   Stephens Poultry Farm — Service Worker
+   PoultryPro — Service Worker
    Strategy:
      • App shell (JS/CSS/HTML/images): network-first, cache fallback
        (ensures fresh bundles are always used after a deployment)
@@ -8,7 +8,7 @@
        the React app queues them in IndexedDB and replays on reconnect
    ───────────────────────────────────────────────────────────── */
 
-const CACHE = 'spf-v16';
+const CACHE = 'spf-v17';
 
 /* ── Install: skip waiting so new SW activates immediately ── */
 self.addEventListener('install', () => self.skipWaiting());
@@ -98,7 +98,7 @@ self.addEventListener('fetch', (e) => {
    (using the logged-in session cookie) and show the notification. */
 self.addEventListener('push', (e) => {
   e.waitUntil((async () => {
-    let title = 'Stephens Poultry Farm';
+    let title = 'PoultryPro';
     let body = 'Open the app to see what\'s new.';
     let tag = 'spf-general';
     try {

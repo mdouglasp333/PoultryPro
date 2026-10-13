@@ -33,10 +33,14 @@ import {
   Sun,
   Landmark,
   Heart,
+  MessageCircle,
+  Clock,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { useAuth } from "@/lib/auth";
+import { useQueryClient } from "@tanstack/react-query";
+import { useFarmBranding, POULTRYPRO_LOGO, SALES_CONTACT, BRANDING_KEY } from "@/lib/farm-branding";
 import { useFlock } from "@/lib/flock-context";
 import { useOffline } from "@/lib/offline-context";
 import { isSoundMuted, toggleSoundMuted, unlockAudio } from "@/lib/sounds";
@@ -180,6 +184,23 @@ export function Layout({ children }: { children: ReactNode }) {
   const { isOnline, pendingCount, isSyncing, lastSyncedAt, failedCount, discardFailed, discardAll, syncNow } = useOffline();
 
   const isBroilerFlock = (activeFlock as any)?.birdType === "broiler";
+  const branding = useFarmBranding();
+  const queryClient = useQueryClient();
+  // The owner farm keeps its own seal until it uploads a logo; client farms
+  // show PoultryPro's logo until they add theirs.
+  const logoSrc = branding?.logo ?? (branding?.isOwner ? spfLogo : POULTRYPRO_LOGO);
+  const farmTitle = branding?.name ?? "";
+  const salesWa = `https://wa.me/256${SALES_CONTACT.replace(/\D/g, "").replace(/^0/, "")}`;
+  const [blockedMsg, setBlockedMsg] = useState<string | null>(null);
+  useEffect(() => {
+    const onBlocked = (e: Event) => {
+      const detail = (e as CustomEvent<{ error?: string } | null>).detail;
+      setBlockedMsg(detail?.error ?? "Your free trial has ended. You can still view your records.");
+      void queryClient.invalidateQueries({ queryKey: BRANDING_KEY });
+    };
+    window.addEventListener("spf:trial-ended", onBlocked);
+    return () => window.removeEventListener("spf:trial-ended", onBlocked);
+  }, [queryClient]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [soundMuted, setSoundMuted] = useState(() => isSoundMuted());
   const [isDark, setIsDark] = useState(() =>
@@ -286,6 +307,7 @@ export function Layout({ children }: { children: ReactNode }) {
     navItems = [...visibleBaseItems,
       { href: "/flocks", label: "Manage Flocks", icon: Layers },
       { href: "/users", label: "Users", icon: Users },
+      ...(branding?.isOwner ? [{ href: "/clients", label: "Client Farms", icon: Building2 }] : []),
     ];
   } else if (user?.role === "manager") {
     navItems = [...visibleBaseItems,
@@ -315,10 +337,10 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Logo */}
       <div className="h-16 flex items-center px-6 border-b border-sidebar-border gap-3 flex-shrink-0">
         <div className="w-9 h-9 rounded-full overflow-hidden flex-shrink-0 shadow-sm ring-2 ring-sidebar-foreground/20">
-          <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-cover" />
+          <img src={logoSrc} alt={`${farmTitle} logo`} className="w-full h-full object-cover" />
         </div>
-        <span className="font-display font-bold text-base text-sidebar-foreground tracking-tight leading-tight">
-          STEPHENS<br />POULTRY FARM
+        <span className="font-display font-bold text-base text-sidebar-foreground tracking-tight leading-tight uppercase line-clamp-2 break-words min-w-0">
+          {farmTitle}
         </span>
         <button
           onClick={() => setDrawerOpen(false)}
@@ -459,10 +481,10 @@ export function Layout({ children }: { children: ReactNode }) {
           </button>
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <div className="w-7 h-7 rounded-full overflow-hidden flex-shrink-0 ring-2 ring-sidebar-foreground/20">
-              <img src={spfLogo} alt="Stephens Poultry Farm Logo" className="w-full h-full object-cover" />
+              <img src={logoSrc} alt={`${farmTitle} logo`} className="w-full h-full object-cover" />
             </div>
-            <span className="font-display font-bold text-sm text-sidebar-foreground tracking-tight truncate">
-              STEPHENS POULTRY FARM
+            <span className="font-display font-bold text-sm text-sidebar-foreground tracking-tight truncate uppercase">
+              {farmTitle}
             </span>
           </div>
           <button
@@ -544,6 +566,36 @@ export function Layout({ children }: { children: ReactNode }) {
             </div>
           )}
 
+          {/* ── Free trial / paused status ── */}
+          {branding && !branding.isOwner && branding.readOnly && (
+            <div className="flex items-center gap-2 px-4 py-2.5 bg-red-50 border-b border-red-200 text-red-800 text-sm flex-shrink-0 z-10 flex-wrap">
+              <AlertTriangle className="w-4 h-4 flex-shrink-0 text-red-600" />
+              <span className="flex-1 min-w-0">
+                {branding.plan === "paused"
+                  ? <><strong>This account is paused.</strong> You can still view your records, but new entries can't be saved.</>
+                  : <><strong>Your free trial has ended.</strong> You can still view your records, but new entries can't be saved.</>}
+              </span>
+              <a href={salesWa} target="_blank" rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-[#25D366] text-white rounded-full whitespace-nowrap">
+                <MessageCircle className="w-3.5 h-3.5" /> WhatsApp {SALES_CONTACT}
+              </a>
+            </div>
+          )}
+          {branding && !branding.isOwner && !branding.readOnly && branding.plan === "trial" && branding.daysLeft !== null && (
+            <div className="flex items-center gap-2 px-4 py-2 bg-amber-50 border-b border-amber-200 text-amber-900 text-sm flex-shrink-0 z-10 flex-wrap">
+              <Clock className="w-4 h-4 flex-shrink-0 text-amber-600" />
+              <span className="flex-1 min-w-0">
+                <strong>Free trial:</strong>{" "}
+                {branding.daysLeft === 0 ? "today is the last day" : `${branding.daysLeft} day${branding.daysLeft === 1 ? "" : "s"} left`}.
+                {" "}To keep using PoultryPro after the trial, WhatsApp {SALES_CONTACT}.
+              </span>
+              <a href={salesWa} target="_blank" rel="noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 bg-[#25D366] text-white rounded-full whitespace-nowrap">
+                <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+              </a>
+            </div>
+          )}
+
           <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 z-0">
             <div className="max-w-6xl mx-auto">
               {children}
@@ -551,6 +603,30 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </main>
       </div>
+
+      {/* ── Saving blocked (trial ended / paused) ── */}
+      {blockedMsg && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/50" onClick={() => setBlockedMsg(null)} />
+          <div className="relative w-full max-w-sm bg-card rounded-2xl shadow-2xl border border-border p-6 text-center">
+            <div className="mx-auto w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mb-3">
+              <Clock className="w-6 h-6" />
+            </div>
+            <h2 className="text-lg font-display font-bold text-foreground mb-2">Not saved</h2>
+            <p className="text-sm text-muted-foreground mb-5">{blockedMsg}</p>
+            <div className="flex flex-col gap-2">
+              <a href={salesWa} target="_blank" rel="noreferrer"
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#25D366] text-white text-sm font-semibold">
+                <MessageCircle className="w-4 h-4" /> WhatsApp {SALES_CONTACT}
+              </a>
+              <button onClick={() => setBlockedMsg(null)}
+                className="w-full py-2.5 rounded-xl border border-border text-sm font-medium text-foreground hover:bg-muted">
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Change Password Modal ── */}
       {pwModalOpen && (

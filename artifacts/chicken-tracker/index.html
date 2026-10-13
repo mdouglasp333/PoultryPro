@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
-    <title>Stephens Poultry Farm Planner</title>
+    <title>PoultryPro</title>
 
     <!-- Favicon — SVG (circular clip, preferred by modern browsers) -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -23,7 +23,7 @@
     <meta name="theme-color" content="#3d6b50" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="SPF Planner" />
+    <meta name="apple-mobile-web-app-title" content="PoultryPro" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -141,9 +141,16 @@
       </div>
 
       <div id="splash-label">
-        <h1>Stephens Poultry Farm</h1>
+        <h1 id="splash-farm">PoultryPro</h1>
         <p>Farm Management System</p>
       </div>
+      <script>
+        // Show the farm this phone last used (set by the app after sign-in).
+        try {
+          var f = JSON.parse(localStorage.getItem("spf-last-farm") || "null");
+          if (f && f.name) document.getElementById("splash-farm").textContent = f.name;
+        } catch (e) {}
+      </script>
       <div id="splash-dots">
         <span></span><span></span><span></span>
       </div>
