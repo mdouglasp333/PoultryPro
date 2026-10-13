@@ -102,19 +102,26 @@ if (fs.existsSync(staticDir)) {
   });
 
   // index.html: always fresh so the latest hashed bundle URL is used.
-  app.get("/", (_req, res) => {
+  // "__ORIGIN__" is replaced with this site's own address, so link previews
+  // (WhatsApp, Facebook) get a full image URL whatever domain the app runs on.
+  const indexPath = path.join(staticDir, "index.html");
+  const sendIndex = (req: express.Request, res: express.Response) => {
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-    res.sendFile(path.join(staticDir, "index.html"));
-  });
+    let html: string;
+    try { html = fs.readFileSync(indexPath, "utf8"); } catch { res.sendFile(indexPath); return; }
+    const host = req.get("host") ?? "";
+    const local = /^(localhost|127\.|0\.0\.0\.0)/.test(host);
+    const proto = String(req.headers["x-forwarded-proto"] ?? "").split(",")[0] || (local ? req.protocol : "https");
+    res.type("html").send(html.split("__ORIGIN__").join(`${proto}://${host}`));
+  };
+  app.get("/", sendIndex);
+  app.get("/index.html", sendIndex);
 
-  app.use(express.static(staticDir));
+  app.use(express.static(staticDir, { index: false }));
 
   // SPA catch-all: return index.html for any unmatched route so that
   // client-side routing (Wouter) works after a hard refresh.
-  app.get("/{*path}", (_req, res) => {
-    res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
-    res.sendFile(path.join(staticDir, "index.html"));
-  });
+  app.get("/{*path}", sendIndex);
 } else {
   logger.warn({ staticDir }, "Static dir not found — frontend not served");
 }
