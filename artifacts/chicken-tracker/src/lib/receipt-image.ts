@@ -16,7 +16,7 @@ export type ReceiptData = {
 
 const W = 600;                   // logical width (drawn at 2x for sharpness)
 const PAD = 36;
-const GREEN = "#3d6b50";
+const GREEN = "#08544a";
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif";
 
 const clean = (s: string) => s.replace(/\*/g, "").replace(/\s*✅/g, "").trim();

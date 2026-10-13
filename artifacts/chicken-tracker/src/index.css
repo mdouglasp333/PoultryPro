@@ -84,10 +84,11 @@
   --input: 40 20% 88%;
   --ring: 106 25% 38%;
 
-  --sidebar: 145 27% 33%;
+  /* #08544a — matches the phone status bar colour of the Android app */
+  --sidebar: 172 83% 18%;
   --sidebar-foreground: 0 0% 97%;
-  --sidebar-border: 145 27% 23%;
-  --sidebar-accent: 145 27% 41%;
+  --sidebar-border: 172 83% 13%;
+  --sidebar-accent: 172 60% 25%;
   --sidebar-accent-foreground: 0 0% 98%;
 
   --radius: 0.75rem; /* 12px */
