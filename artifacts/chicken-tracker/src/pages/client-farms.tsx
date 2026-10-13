@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
 import { Redirect } from "wouter";
@@ -42,6 +42,7 @@ interface LoginDetails {
   password: string;
   trialEndsAt: string | null;
   isReset?: boolean;
+  resend?: boolean;   // full welcome message again, with a fresh password
 }
 
 const KEY = ["/api/client-farms"];
@@ -66,7 +67,7 @@ function welcomeText(d: LoginDetails): string {
   const lines = [
     hello,
     "",
-    d.isReset
+    d.isReset && !d.resend
       ? `Here are your new ${APP_NAME} sign-in details for *${d.farmName}*:`
       : `Welcome to *${APP_NAME}*! Your farm *${d.farmName}* is ready.`,
     "",
@@ -74,7 +75,7 @@ function welcomeText(d: LoginDetails): string {
     `Username: *${d.username}*`,
     `Password: *${d.password}*`,
   ];
-  if (!d.isReset && d.trialEndsAt) lines.push(`Free trial until: *${fmtDate(d.trialEndsAt)}*`);
+  if (d.trialEndsAt && (!d.isReset || d.resend)) lines.push(`Free trial until: *${fmtDate(d.trialEndsAt)}*`);
   lines.push(
     "",
     "Tip: after signing in, open Manage Flocks to add your first flock — your farm's name and logo are already set up.",
@@ -151,6 +152,10 @@ export default function ClientFarmsPage() {
   const [details, setDetails] = useState<LoginDetails | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const detailsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (details) detailsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [details]);
 
   if (branding && !isOwnerAdmin) return <Redirect to="/" />;
 
@@ -218,9 +223,12 @@ export default function ClientFarmsPage() {
     }
   };
 
-  const resetPassword = async (f: ClientFarm) => {
+  const resetPassword = async (f: ClientFarm, resend = false) => {
     const password = makePassword();
-    if (!window.confirm(`Give ${f.name}'s admin (${f.adminUsername ?? "admin"}) a new password?\n\nNew password: ${password}`)) return;
+    const question = resend
+      ? `Send ${f.name} their sign-in details?\n\nFor safety, passwords can't be shown again, so ${f.adminUsername ?? "their admin"} gets a NEW password: ${password}\n(the old one stops working).`
+      : `Give ${f.name}'s admin (${f.adminUsername ?? "admin"}) a new password?\n\nNew password: ${password}`;
+    if (!window.confirm(question)) return;
     setBusyId(f.id);
     try {
       const res = await customFetch<{ username: string }>(`/api/client-farms/${f.id}/reset-password`, {
@@ -228,7 +236,8 @@ export default function ClientFarmsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),
       });
-      setDetails({ farmName: f.name, ownerName: f.ownerName, phone: f.phone, username: res.username, password, trialEndsAt: f.trialEndsAt, isReset: true });
+      setDetails({ farmName: f.name, ownerName: f.ownerName, phone: f.phone, username: res.username, password,
+        trialEndsAt: f.plan === "trial" ? f.trialEndsAt : null, isReset: true, resend });
     } catch (e) {
       window.alert((e as Error).message || "Could not reset the password.");
     } finally {
@@ -337,19 +346,20 @@ export default function ClientFarmsPage() {
 
         {/* ── Login details to send ── */}
         {details && (
-          <div className="bg-green-50 border border-green-200 rounded-2xl p-5 max-w-3xl">
+          <div ref={detailsRef} className="bg-green-50 border border-green-200 rounded-2xl p-5 max-w-3xl">
             <div className="flex items-start justify-between gap-3">
               <h2 className="font-display font-bold text-green-900">
-                {details.isReset ? `New password for ${details.farmName}` : `${details.farmName} is ready`}
+                {details.resend ? `Sign-in details for ${details.farmName}` : details.isReset ? `New password for ${details.farmName}` : `${details.farmName} is ready`}
               </h2>
               <button onClick={() => setDetails(null)} className="p-1 text-green-800 hover:bg-green-100 rounded-lg" aria-label="Close"><X className="w-4 h-4" /></button>
             </div>
             <div className="mt-3 grid sm:grid-cols-3 gap-3 text-sm">
               <div><div className="text-green-800/70 text-xs">Username</div><div className="font-mono font-bold text-green-950">{details.username}</div></div>
               <div><div className="text-green-800/70 text-xs">Password</div><div className="font-mono font-bold text-green-950">{details.password}</div></div>
-              {!details.isReset && <div><div className="text-green-800/70 text-xs">Trial ends</div><div className="font-bold text-green-950">{fmtDate(details.trialEndsAt)}</div></div>}
+              {details.trialEndsAt && (!details.isReset || details.resend) && <div><div className="text-green-800/70 text-xs">Trial ends</div><div className="font-bold text-green-950">{fmtDate(details.trialEndsAt)}</div></div>}
             </div>
             <p className="text-xs text-green-800/80 mt-3">Send these to the farmer now — the password isn't shown again.</p>
+            <pre className="mt-3 whitespace-pre-wrap text-xs bg-white/70 border border-green-200 rounded-xl p-3 text-green-950 font-sans max-h-60 overflow-auto">{welcomeText(details).replace(/\*/g, "")}</pre>
             <div className="flex gap-2 mt-3 flex-wrap">
               <button onClick={() => openWhatsApp(welcomeText(details), details.phone)}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#25D366] text-white text-sm font-semibold">
@@ -450,12 +460,10 @@ export default function ClientFarmsPage() {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold hover:bg-muted disabled:opacity-50">
                         <KeyRound className="w-3.5 h-3.5" /> New password
                       </button>
-                      {f.phone && (
-                        <button onClick={() => openWhatsApp(`Hello${f.ownerName ? ` ${f.ownerName.split(" ")[0]}` : ""}, this is ${APP_NAME}. `, f.phone)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold hover:bg-muted">
-                          <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
-                        </button>
-                      )}
+                      <button disabled={busyId === f.id} onClick={() => resetPassword(f, true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] text-white text-xs font-semibold disabled:opacity-50">
+                        <MessageCircle className="w-3.5 h-3.5" /> Send login details
+                      </button>
                     </div>
                   </div>
                 ))}
