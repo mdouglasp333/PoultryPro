@@ -1,14 +1,14 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { customFetch } from "@workspace/api-client-react";
 import { Redirect } from "wouter";
 import {
-  Building2, CalendarPlus, CheckCircle2, Copy, KeyRound, Loader2, MessageCircle, PauseCircle, PlayCircle, Plus, X,
+  Building2, CalendarPlus, CheckCircle2, Copy, ImagePlus, KeyRound, Loader2, MessageCircle, PauseCircle, PencilLine, PlayCircle, Plus, Trash2, X,
 } from "lucide-react";
 import { Layout } from "@/components/layout";
 import { ListBox } from "@/components/list-box";
 import { useAuth } from "@/lib/auth";
-import { APP_NAME, SALES_CONTACT, useFarmBranding } from "@/lib/farm-branding";
+import { APP_NAME, POULTRYPRO_LOGO, SALES_CONTACT, imageFileToLogo, useFarmBranding } from "@/lib/farm-branding";
 import { openWhatsApp } from "@/lib/whatsapp";
 
 /**
@@ -26,6 +26,7 @@ interface ClientFarm {
   daysLeft: number | null;
   readOnly: boolean;
   createdAt: string;
+  hasLogo: boolean;
   adminUsername: string | null;
   users: number;
   flocks: number;
@@ -76,7 +77,7 @@ function welcomeText(d: LoginDetails): string {
   if (!d.isReset && d.trialEndsAt) lines.push(`Free trial until: *${fmtDate(d.trialEndsAt)}*`);
   lines.push(
     "",
-    "Tip: after signing in, go to Flock Settings to add your farm's logo, and Manage Flocks to add your first flock.",
+    "Tip: after signing in, open Manage Flocks to add your first flock — your farm's name and logo are already set up.",
     `Need help? WhatsApp ${SALES_CONTACT}.`,
   );
   return lines.join("\n");
@@ -94,6 +95,39 @@ function StatusPill({ f }: { f: ClientFarm }) {
   );
 }
 
+/** Round logo preview with pick / remove buttons. `value` is a data URL. */
+function LogoPicker({ value, fallback, onChange }: { value: string | null; fallback: string; onChange: (v: string | null) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <div className="flex items-center gap-4">
+      <img src={value ?? fallback} alt="Farm logo"
+        onError={e => { if (!e.currentTarget.src.endsWith(fallback)) e.currentTarget.src = fallback; }}
+        className="w-20 h-20 rounded-full object-cover border-2 border-border bg-white flex-shrink-0" />
+      <div className="flex flex-col gap-2">
+        <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp" className="hidden"
+          onChange={async e => {
+            const f = e.target.files?.[0]; e.target.value = "";
+            if (!f) return;
+            setErr(null);
+            try { onChange(await imageFileToLogo(f)); } catch (x) { setErr((x as Error).message); }
+          }} />
+        <button type="button" onClick={() => ref.current?.click()}
+          className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-border text-xs font-semibold hover:bg-muted">
+          <ImagePlus className="w-3.5 h-3.5" /> {value ? "Change logo" : "Add farm logo"}
+        </button>
+        {value && (
+          <button type="button" onClick={() => onChange(null)}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50">
+            <Trash2 className="w-3.5 h-3.5" /> Remove
+          </button>
+        )}
+        {err && <span className="text-xs text-red-600">{err}</span>}
+      </div>
+    </div>
+  );
+}
+
 export default function ClientFarmsPage() {
   const { user } = useAuth();
   const branding = useFarmBranding();
@@ -107,7 +141,11 @@ export default function ClientFarmsPage() {
   });
 
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ farmName: "", ownerName: "", phone: "", username: "", password: makePassword(), trialDays: 30 });
+  const emptyForm = () => ({ farmName: "", ownerName: "", phone: "", username: "", password: makePassword(), trialDays: 30, logo: null as string | null });
+  const [form, setForm] = useState(emptyForm);
+  const [editing, setEditing] = useState<{ id: number; farmName: string; ownerName: string; phone: string; logo: string | null | undefined; hadLogo: boolean } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [logoVersion, setLogoVersion] = useState(() => Date.now());
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [details, setDetails] = useState<LoginDetails | null>(null);
@@ -133,7 +171,7 @@ export default function ClientFarmsPage() {
         username: res.username, password: form.password, trialEndsAt: res.trialEndsAt,
       });
       setShowForm(false);
-      setForm({ farmName: "", ownerName: "", phone: "", username: "", password: makePassword(), trialDays: 30 });
+      setForm(emptyForm());
       await qc.invalidateQueries({ queryKey: KEY });
     } catch (e) {
       setError((e as Error).message || "Could not create the farm.");
@@ -155,6 +193,28 @@ export default function ClientFarmsPage() {
       window.alert((e as Error).message || "Something went wrong.");
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    if (!editing.farmName.trim()) { window.alert("Farm name can't be empty."); return; }
+    setSavingEdit(true);
+    try {
+      const body: Record<string, unknown> = {
+        action: "details", farmName: editing.farmName.trim(), ownerName: editing.ownerName.trim(), phone: editing.phone.trim(),
+      };
+      if (editing.logo !== undefined) body.logo = editing.logo;
+      await customFetch(`/api/client-farms/${editing.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      setEditing(null);
+      setLogoVersion(Date.now());
+      await qc.invalidateQueries({ queryKey: KEY });
+    } catch (e) {
+      window.alert((e as Error).message || "Could not save.");
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -260,8 +320,12 @@ export default function ClientFarmsPage() {
                 </div>
               </label>
             </div>
+            <div className="mt-4">
+              <span className="block text-sm font-medium mb-1.5">Farm logo (optional)</span>
+              <LogoPicker value={form.logo} fallback={POULTRYPRO_LOGO} onChange={logo => setForm(f => ({ ...f, logo }))} />
+            </div>
             <p className="text-xs text-muted-foreground mt-3">
-              This creates the farm and its admin login. The farmer can then add their logo, flocks and workers themselves.
+              This creates the farm, with its name and logo already set, and its admin login. The farmer can change these later and add their flocks and workers.
             </p>
             {error && <p className="text-sm text-red-600 mt-3">{error}</p>}
             <button onClick={create} disabled={creating || !form.farmName.trim() || !form.username || form.password.length < 6}
@@ -314,7 +378,12 @@ export default function ClientFarmsPage() {
                 {farms.map(f => (
                   <div key={f.id} className="px-5 py-4 flex flex-col gap-3">
                     <div className="flex items-start justify-between gap-3 flex-wrap">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex items-start gap-3">
+                        <img
+                          src={f.hasLogo ? `${import.meta.env.BASE_URL}api/client-farms/${f.id}/logo?v=${logoVersion}` : POULTRYPRO_LOGO}
+                          onError={e => { if (!e.currentTarget.src.endsWith(POULTRYPRO_LOGO)) e.currentTarget.src = POULTRYPRO_LOGO; }}
+                          alt="" className="w-11 h-11 rounded-full object-cover border border-border bg-white flex-shrink-0" />
+                        <div className="min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-semibold text-foreground">{f.name}</span>
                           <StatusPill f={f} />
@@ -327,10 +396,38 @@ export default function ClientFarmsPage() {
                           last record {f.lastActivity ? fmtDate(f.lastActivity) : "never"}
                           {f.plan === "trial" && ` · trial ends ${fmtDate(f.trialEndsAt)}`}
                         </div>
+                        </div>
                       </div>
                       {busyId === f.id && <Loader2 className="w-4 h-4 animate-spin text-primary" />}
                     </div>
+                    {editing?.id === f.id && (
+                      <div className="rounded-xl border border-border bg-muted/30 p-4 grid gap-3">
+                        <LogoPicker
+                          value={editing.logo === undefined ? (editing.hadLogo ? `${import.meta.env.BASE_URL}api/client-farms/${f.id}/logo?v=${logoVersion}` : null) : editing.logo}
+                          fallback={POULTRYPRO_LOGO}
+                          onChange={logo => setEditing(ed => ed && { ...ed, logo, hadLogo: false })} />
+                        <div className="grid sm:grid-cols-3 gap-3">
+                          <label className="block"><span className="block text-xs font-medium mb-1">Farm name</span>
+                            <input className={input} value={editing.farmName} maxLength={60} onChange={e => setEditing(ed => ed && { ...ed, farmName: e.target.value })} /></label>
+                          <label className="block"><span className="block text-xs font-medium mb-1">Farmer's name</span>
+                            <input className={input} value={editing.ownerName} maxLength={60} onChange={e => setEditing(ed => ed && { ...ed, ownerName: e.target.value })} /></label>
+                          <label className="block"><span className="block text-xs font-medium mb-1">Phone / WhatsApp</span>
+                            <input className={input} value={editing.phone} maxLength={20} inputMode="tel" onChange={e => setEditing(ed => ed && { ...ed, phone: e.target.value })} /></label>
+                        </div>
+                        <div className="flex gap-2">
+                          <button onClick={saveEdit} disabled={savingEdit}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50">
+                            {savingEdit ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />} Save
+                          </button>
+                          <button onClick={() => setEditing(null)} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted">Cancel</button>
+                        </div>
+                      </div>
+                    )}
                     <div className="flex gap-2 flex-wrap">
+                      <button onClick={() => setEditing(editing?.id === f.id ? null : { id: f.id, farmName: f.name, ownerName: f.ownerName ?? "", phone: f.phone ?? "", logo: undefined, hadLogo: f.hasLogo })}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold hover:bg-muted">
+                        <PencilLine className="w-3.5 h-3.5" /> Edit name &amp; logo
+                      </button>
                       <button disabled={busyId === f.id} onClick={() => act(f, { action: "extend", days: 14 })}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold hover:bg-muted disabled:opacity-50">
                         <CalendarPlus className="w-3.5 h-3.5" /> +14 days trial

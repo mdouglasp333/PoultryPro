@@ -75,12 +75,12 @@ async function requireOwner(req: Request, res: Response, next: NextFunction): Pr
 type ClientRow = {
   id: number; name: string; logo_data_url: string | null; phone: string | null; owner_name: string | null;
   plan: string; trial_ends_at: string | Date | null; is_owner: boolean; created_at: string | Date;
-  admin_username: string | null; users: number; flocks: number; birds: number; last_activity: string | Date | null;
+  has_logo: boolean; admin_username: string | null; users: number; flocks: number; birds: number; last_activity: string | Date | null;
 };
 
 router.get("/client-farms", requireOwner, async (_req, res): Promise<void> => {
   const rows = await db.execute<ClientRow>(sql`
-    SELECT f.id, f.name, NULL::text AS logo_data_url, f.phone, f.owner_name, f.plan, f.trial_ends_at, f.is_owner, f.created_at,
+    SELECT f.id, f.name, NULL::text AS logo_data_url, (f.logo_data_url IS NOT NULL) AS has_logo, f.phone, f.owner_name, f.plan, f.trial_ends_at, f.is_owner, f.created_at,
       (SELECT u.username FROM users u WHERE u.farm_id = f.id AND u.role = 'admin' ORDER BY u.id LIMIT 1) AS admin_username,
       (SELECT COUNT(*)::int FROM users u WHERE u.farm_id = f.id) AS users,
       (SELECT COUNT(*)::int FROM flocks fl WHERE fl.farm_id = f.id AND fl.is_active) AS flocks,
@@ -96,6 +96,7 @@ router.get("/client-farms", requireOwner, async (_req, res): Promise<void> => {
   const today = todayInKampala();
   res.json(rows.rows.map((r) => ({
     ...toStatus(r, today),
+    hasLogo: !!r.has_logo,
     adminUsername: r.admin_username,
     users: Number(r.users),
     flocks: Number(r.flocks),
@@ -112,6 +113,11 @@ router.post("/client-farms", requireOwner, async (req, res): Promise<void> => {
   const username = typeof body.username === "string" ? body.username.trim() : "";
   const password = typeof body.password === "string" ? body.password : "";
   const trialDays = Math.round(Number(body.trialDays ?? 30));
+  const logo = body.logo === undefined || body.logo === null || body.logo === "" ? null : validLogo(body.logo);
+  if (logo === undefined) {
+    res.status(400).json({ error: "The logo must be a PNG, JPG or WEBP picture under 200 KB." });
+    return;
+  }
 
   if (!farmName) { res.status(400).json({ error: "Enter the farm's name." }); return; }
   if (!/^[A-Za-z0-9._-]{3,30}$/.test(username)) {
@@ -133,8 +139,8 @@ router.post("/client-farms", requireOwner, async (req, res): Promise<void> => {
   try {
     const created = await db.transaction(async (tx) => {
       const f = await tx.execute<{ id: number }>(sql`
-        INSERT INTO farms (name, slug, phone, owner_name, plan, trial_ends_at, is_owner)
-        VALUES (${farmName}, ${slug}, ${phone}, ${ownerName}, 'trial', ${trialEndsAt}::date, FALSE)
+        INSERT INTO farms (name, slug, phone, owner_name, logo_data_url, plan, trial_ends_at, is_owner)
+        VALUES (${farmName}, ${slug}, ${phone}, ${ownerName}, ${logo}, 'trial', ${trialEndsAt}::date, FALSE)
         RETURNING id
       `);
       const farmId = Number(f.rows[0].id);
@@ -177,8 +183,15 @@ router.patch("/client-farms/:id", requireOwner, async (req, res): Promise<void> 
     await db.execute(sql`UPDATE farms SET plan = 'paused' WHERE id = ${farm.id}`);
   } else if (action === "details") {
     const name = cleanText(body.farmName, 60);
+    if (body.farmName !== undefined && !name) { res.status(400).json({ error: "Farm name can't be empty." }); return; }
+    const logo = body.logo === undefined ? undefined : validLogo(body.logo);
+    if (body.logo !== undefined && logo === undefined) {
+      res.status(400).json({ error: "The logo must be a PNG, JPG or WEBP picture under 200 KB." });
+      return;
+    }
     await db.execute(sql`
       UPDATE farms SET
+        logo_data_url = CASE WHEN ${logo === undefined} THEN logo_data_url ELSE ${logo ?? null} END,
         name = COALESCE(${name}, name),
         owner_name = COALESCE(${cleanText(body.ownerName, 60)}, owner_name),
         phone = COALESCE(${cleanText(body.phone, 20)}, phone)
@@ -190,6 +203,19 @@ router.patch("/client-farms/:id", requireOwner, async (req, res): Promise<void> 
   }
   invalidateFarmStatus(farm.id);
   res.json({ ok: true });
+});
+
+/** A client farm's logo as an image (for the owner's list). */
+router.get("/client-farms/:id/logo", requireOwner, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
+  const r = await db.execute<{ logo_data_url: string | null }>(sql`
+    SELECT logo_data_url FROM farms WHERE id = ${isNaN(id) ? -1 : id} AND NOT is_owner
+  `);
+  const m = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(r.rows[0]?.logo_data_url ?? "");
+  if (!m) { res.status(404).json({ error: "No logo" }); return; }
+  res.setHeader("Content-Type", m[1]);
+  res.setHeader("Cache-Control", "private, max-age=300");
+  res.send(Buffer.from(m[2], "base64"));
 });
 
 router.post("/client-farms/:id/reset-password", requireOwner, async (req, res): Promise<void> => {
