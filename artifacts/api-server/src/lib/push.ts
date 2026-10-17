@@ -139,11 +139,64 @@ async function sendPush(endpoint: string): Promise<number> {
   return res.status;
 }
 
+// ── OneSignal (Kodular Android app) ───────────────────────────────────────────
+// The Kodular app can't use web push, so its phones are stored in
+// push_subscriptions with endpoint "onesignal:<subscription id>" and sent
+// through OneSignal. Needs ONESIGNAL_APP_ID and ONESIGNAL_API_KEY on the server.
+export const ONESIGNAL_PREFIX = "onesignal:";
+export function oneSignalConfigured(): boolean {
+  return !!(process.env.ONESIGNAL_APP_ID && process.env.ONESIGNAL_API_KEY);
+}
+
+/** Returns "ok", "gone" (unsubscribed/invalid — remove it) or "failed". */
+async function sendOneSignal(subscriptionId: string, msg: PushMessage): Promise<"ok" | "gone" | "failed"> {
+  if (!oneSignalConfigured()) return "failed";
+  const res = await fetch("https://api.onesignal.com/notifications?c=push", {
+    method: "POST",
+    headers: {
+      Authorization: `Key ${process.env.ONESIGNAL_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      app_id: process.env.ONESIGNAL_APP_ID,
+      include_subscription_ids: [subscriptionId],
+      headings: { en: msg.title },
+      contents: { en: msg.body },
+      ...(msg.tag ? { android_group: msg.tag } : {}),
+      ttl: 12 * 60 * 60,
+    }),
+  });
+  if (res.status === 400) return "gone";
+  if (!res.ok) {
+    logger.warn({ status: res.status }, "OneSignal rejected notification");
+    return "failed";
+  }
+  const data = (await res.json().catch(() => ({}))) as { id?: string; errors?: unknown };
+  const errs = data.errors;
+  const invalid =
+    (errs && typeof errs === "object" && !Array.isArray(errs) &&
+      Array.isArray((errs as { invalid_player_ids?: unknown }).invalid_player_ids) &&
+      ((errs as { invalid_player_ids: string[] }).invalid_player_ids).includes(subscriptionId)) ||
+    (Array.isArray(errs) && errs.some((e) => typeof e === "string" && /not subscribed/i.test(e)));
+  if (invalid) return "gone";
+  return data.id ? "ok" : "failed";
+}
+
 // ── Delivery ──────────────────────────────────────────────────────────────────
 /** Queue a message for each phone and wake it. Returns phones reached. */
 async function deliver(recipients: Recipient[], msg: PushMessage): Promise<number> {
   let delivered = 0;
   for (const r of recipients) {
+    if (r.endpoint.startsWith(ONESIGNAL_PREFIX)) {
+      try {
+        const result = await sendOneSignal(r.endpoint.slice(ONESIGNAL_PREFIX.length), msg);
+        if (result === "ok") delivered++;
+        else if (result === "gone") await db.execute(sql`DELETE FROM push_subscriptions WHERE id = ${r.id}`);
+      } catch (err) {
+        logger.warn({ err }, "OneSignal send failed");
+      }
+      continue;
+    }
     try {
       await db.execute(sql`
         INSERT INTO push_queue (subscription_id, title, body, tag)

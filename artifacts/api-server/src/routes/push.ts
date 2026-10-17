@@ -7,6 +7,8 @@ import {
   buildMessage,
   notifyUser,
   popMessage,
+  ONESIGNAL_PREFIX,
+  oneSignalConfigured,
 } from "../lib/push";
 
 const router: IRouter = Router();
@@ -38,6 +40,37 @@ router.post("/push/unsubscribe", async (req, res): Promise<void> => {
     DELETE FROM push_subscriptions WHERE endpoint = ${endpoint} AND user_id = ${req.user!.id}
   `);
   res.json({ ok: true });
+});
+
+// ── Kodular app phones (OneSignal) ───────────────────────────────────────────
+const SUB_ID = /^[0-9a-fA-F-]{20,64}$/;
+
+/** Turn alerts on/off for this Kodular-app phone and link it to whoever is signed in. */
+router.post("/push/onesignal", async (req, res): Promise<void> => {
+  const id = typeof req.body?.subscriptionId === "string" ? req.body.subscriptionId.trim() : "";
+  if (!SUB_ID.test(id)) { res.status(400).json({ error: "Invalid subscription" }); return; }
+  const endpoint = ONESIGNAL_PREFIX + id.toLowerCase();
+  if (req.body?.optedIn === false) {
+    await db.execute(sql`DELETE FROM push_subscriptions WHERE endpoint = ${endpoint}`);
+    res.json({ ok: true, on: false });
+    return;
+  }
+  await db.execute(sql`
+    INSERT INTO push_subscriptions (user_id, endpoint)
+    VALUES (${req.user!.id}, ${endpoint})
+    ON CONFLICT (endpoint) DO UPDATE SET user_id = EXCLUDED.user_id
+  `);
+  res.json({ ok: true, on: true, configured: oneSignalConfigured() });
+});
+
+router.get("/push/onesignal/status", async (req, res): Promise<void> => {
+  const id = typeof req.query.subscriptionId === "string" ? req.query.subscriptionId.trim() : "";
+  if (!SUB_ID.test(id)) { res.json({ on: false, configured: oneSignalConfigured() }); return; }
+  const found = await db.execute<{ id: number }>(sql`
+    SELECT id FROM push_subscriptions
+    WHERE endpoint = ${ONESIGNAL_PREFIX + id.toLowerCase()} AND user_id = ${req.user!.id}
+  `);
+  res.json({ on: found.rows.length > 0, configured: oneSignalConfigured() });
 });
 
 /** Send a test notification to this user's phones right now. */
