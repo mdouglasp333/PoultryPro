@@ -46,7 +46,13 @@ interface LoginDetails {
 }
 
 const KEY = ["/api/client-farms"];
-const appUrl = () => `${window.location.origin}${import.meta.env.BASE_URL}`;
+// Links sent to farmers always use PoultryPro's own address. Some Wi-Fi and
+// office networks block every *.onrender.com site, so never send that one.
+const PUBLIC_APP_URL = "https://poultrypro.site/";
+const appUrl = () =>
+  /\.onrender\.com$|^localhost$|^127\./.test(window.location.hostname)
+    ? PUBLIC_APP_URL
+    : `${window.location.origin}${import.meta.env.BASE_URL}`;
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
