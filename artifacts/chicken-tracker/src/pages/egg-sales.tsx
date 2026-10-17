@@ -1462,7 +1462,7 @@ export default function EggSalesPage() {
             {!isUser && (
               <button
                 onClick={() => setShowAdd(true)}
-                className="mt-4 px-5 py-2 bg-primary text-primary-foreground rounded-xl text-sm font-semibold"
+                className="mt-4 px-5 py-2 bg-[#08544a] hover:bg-[#0a6357] text-white rounded-xl text-sm font-semibold"
               >
                 Record First Sale
               </button>
