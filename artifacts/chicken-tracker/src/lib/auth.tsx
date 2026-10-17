@@ -269,8 +269,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    // No saved sign-in on this phone, so we need the server. Say why it failed.
     throw new Error(
-      "Offline access not available. Please open the app while connected to the internet first."
+      navigator.onLine
+        ? "Can't reach the PoultryPro server right now. It may be starting up — wait a minute and try again. " +
+          "If it keeps happening, this Wi-Fi may be blocking the app: try mobile data."
+        : "You're offline. Connect to the internet and try again. " +
+          "(After your first sign-in, PoultryPro also works offline on this phone.)"
     );
   };
 
