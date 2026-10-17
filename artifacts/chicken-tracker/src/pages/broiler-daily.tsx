@@ -466,7 +466,7 @@ export default function BroilerDailyPage() {
               onClick={handleSubmitSale}
               disabled={saleSaving}
               className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-sm ${
-                saleSaved ? "bg-emerald-500 text-white" : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                saleSaved ? "bg-emerald-500 text-white" : "bg-[#08544a] hover:bg-[#0a6357] text-white"
               } disabled:opacity-50`}
             >
               <Plus className="w-4 h-4" />

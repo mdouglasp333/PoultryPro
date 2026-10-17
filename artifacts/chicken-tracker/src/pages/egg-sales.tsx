@@ -1312,7 +1312,7 @@ export default function EggSalesPage() {
           {!isUser && (
             <button
               onClick={() => setShowAdd(true)}
-              className="flex items-center gap-2 px-5 py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 bg-[#08544a] hover:bg-[#0a6357] text-white rounded-xl font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
             >
               <Plus className="w-4 h-4" />
               Record Sale

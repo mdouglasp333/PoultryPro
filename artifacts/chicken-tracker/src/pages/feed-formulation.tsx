@@ -1097,7 +1097,7 @@ export default function FeedFormulationPage() {
             <button 
               onClick={handleSave}
               disabled={updateMutation.isPending}
-              className="flex items-center gap-2 px-6 py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50"
+              className="flex items-center gap-2 px-6 py-2.5 bg-[#08544a] hover:bg-[#0a6357] text-white rounded-xl font-medium shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all disabled:opacity-50"
             >
               <Save className="w-5 h-5" />
               {updateMutation.isPending ? "Saving..." : "Save Formulation"}
