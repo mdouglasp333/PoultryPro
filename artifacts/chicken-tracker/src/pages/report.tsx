@@ -1461,23 +1461,16 @@ function FinancialTab({
         ))}
       </div>
 
-      {/* Expense breakdown table */}
+      {/* Profit & loss summary: income, expenses and the result */}
       <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
         <div className="p-5 border-b border-border">
-          <h3 className="font-display font-bold text-base">Expense Breakdown</h3>
+          <h3 className="font-display font-bold text-base">Profit &amp; Loss Summary</h3>
+          <p className="text-xs text-muted-foreground mt-0.5">Money in, money out, and what's left for this flock</p>
         </div>
-        <ListBox id="report-6" label="expenses"><table className="w-full text-sm">
+        <ListBox id="report-6" label="details"><table className="w-full text-sm">
           <tbody className="divide-y divide-border">
-            <tr className="hover:bg-muted/20">
-              <td className="px-5 py-3 font-medium">Total Expenses</td>
-              <td className="px-5 py-3 text-right font-semibold text-destructive">{formatUGX(s.totalExpenses)}</td>
-            </tr>
-            <tr className="hover:bg-muted/20 bg-amber-50/50">
-              <td className="px-5 py-3 text-muted-foreground">
-                <span className="font-medium text-amber-700">↳ Feed Cost (reference)</span>
-                <span className="block text-xs text-muted-foreground mt-0.5">Calculated from feed formulation — ingredients are already captured in expenses above</span>
-              </td>
-              <td className="px-5 py-3 text-right font-semibold text-amber-600">{formatUGX(s.totalFeedCost)}</td>
+            <tr className="bg-muted/40">
+              <td colSpan={2} className="px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Income</td>
             </tr>
             {eggSales.length > 0 && (
               <tr className="hover:bg-muted/20">
@@ -1547,6 +1540,24 @@ function FinancialTab({
             <tr className="hover:bg-muted/20">
               <td className="px-5 py-3 font-medium">Manure Revenue</td>
               <td className="px-5 py-3 text-right font-semibold text-green-600">{formatUGX(s.totalPooRevenue ?? 0)}</td>
+            </tr>
+            <tr className="hover:bg-muted/20 font-semibold">
+              <td className="px-5 py-3">Total Income</td>
+              <td className="px-5 py-3 text-right text-green-700">{formatUGX(s.totalRevenue)}</td>
+            </tr>
+            <tr className="bg-muted/40">
+              <td colSpan={2} className="px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Expenses</td>
+            </tr>
+            <tr className="hover:bg-muted/20">
+              <td className="px-5 py-3 font-medium">Total Expenses</td>
+              <td className="px-5 py-3 text-right font-semibold text-destructive">{formatUGX(s.totalExpenses)}</td>
+            </tr>
+            <tr className="hover:bg-muted/20 bg-amber-50/50">
+              <td className="px-5 py-3 text-muted-foreground">
+                <span className="font-medium text-amber-700">↳ Feed Cost (reference)</span>
+                <span className="block text-xs text-muted-foreground mt-0.5">Calculated from feed formulation — ingredients are already captured in expenses above</span>
+              </td>
+              <td className="px-5 py-3 text-right font-semibold text-amber-600">{formatUGX(s.totalFeedCost)}</td>
             </tr>
             <tr className="bg-muted/30 font-bold">
               <td className="px-5 py-3">Net Profit / Loss</td>
