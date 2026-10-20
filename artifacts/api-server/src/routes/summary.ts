@@ -81,7 +81,17 @@ router.get("/summary", async (req, res): Promise<void> => {
   if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
   const cacheKey = String(flockId);
 
-  const hit = summaryCache.get(cacheKey);
+  // Optional date range (Reports → Financial month filter). Finance totals then
+  // count only records, expenses, sales and refunds dated inside the range;
+  // flock-wide figures (live birds, age, projections) still use everything.
+  const isoDate = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  const rangeFrom = isoDate(req.query.from);
+  const rangeTo = isoDate(req.query.to);
+  const ranged = !!(rangeFrom || rangeTo);
+  const inRange = (d: string | null | undefined) =>
+    !ranged || (!!d && (!rangeFrom || d >= rangeFrom) && (!rangeTo || d <= rangeTo));
+
+  const hit = ranged ? undefined : summaryCache.get(cacheKey);
   if (hit) {
     res.json(hit);
     return;
@@ -113,6 +123,10 @@ router.get("/summary", async (req, res): Promise<void> => {
   ]);
 
   const flock = flockRows[0];
+  const finDaily = dailyRows.filter(r => inRange(r.date));
+  const finExpenses = expenseRows.filter(e => inRange(e.date));
+  const finEggSales = eggSalesRows.filter(r => inRange(r.date));
+  const finBirdSales = birdSalesRows.filter(r => inRange(r.date));
 
   let flockAgeWeeks = 0;
   let currentLiveBirds = flock?.numberOfBirds ?? 0;
@@ -185,7 +199,7 @@ router.get("/summary", async (req, res): Promise<void> => {
       };
 
   let totalFeedCost = 0;
-  for (const record of dailyRows) {
+  for (const record of finDaily) {
     if (!record.feedConsumedKg) continue;
     if (record.feedCostUgx != null) {
       totalFeedCost += record.feedCostUgx;
@@ -202,18 +216,23 @@ router.get("/summary", async (req, res): Promise<void> => {
     }
   }
 
-  const totalOtherExpenses = expenseRows.reduce((sum, e) => sum + (e.amountUgx ?? 0), 0);
-  const totalEggRevenue = dailyRows.reduce((sum, r) => sum + (r.eggRevenueUgx ?? 0), 0);
-  const totalEggSalesRevenue = eggSalesRows.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
-  const totalBirdSalesRevenue = birdSalesRows.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
-  const totalCullRevenue = dailyRows.reduce((sum, r) => sum + (r.cullRevenueUgx ?? 0), 0);
-  const totalPooRevenue = dailyRows.reduce((sum, r) => sum + (r.pooRevenueUgx ?? 0), 0);
+  const totalOtherExpenses = finExpenses.reduce((sum, e) => sum + (e.amountUgx ?? 0), 0);
+  const totalEggRevenue = finDaily.reduce((sum, r) => sum + (r.eggRevenueUgx ?? 0), 0);
+  const totalEggSalesRevenue = finEggSales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
+  const totalBirdSalesRevenue = finBirdSales.reduce((s, r) => s + (r.totalUgx ?? 0), 0);
+  const totalCullRevenue = finDaily.reduce((sum, r) => sum + (r.cullRevenueUgx ?? 0), 0);
+  const totalPooRevenue = finDaily.reduce((sum, r) => sum + (r.pooRevenueUgx ?? 0), 0);
 
   // Total cash refunded back to customers (negative customer_credits entries).
   const [refundRow] = await db
     .select({ total: sql<number>`coalesce(sum(abs(${customerCreditsTable.amountUgx})), 0)` })
     .from(customerCreditsTable)
-    .where(and(eq(customerCreditsTable.flockId, flockId), lt(customerCreditsTable.amountUgx, 0)));
+    .where(and(
+      eq(customerCreditsTable.flockId, flockId),
+      lt(customerCreditsTable.amountUgx, 0),
+      rangeFrom ? sql`(${customerCreditsTable.createdAt} AT TIME ZONE 'Africa/Kampala')::date >= ${rangeFrom}::date` : sql`true`,
+      rangeTo ? sql`(${customerCreditsTable.createdAt} AT TIME ZONE 'Africa/Kampala')::date <= ${rangeTo}::date` : sql`true`,
+    ));
   const totalRefunds = Number(refundRow?.total ?? 0);
 
   const totalRevenue = totalEggRevenue + totalEggSalesRevenue + totalBirdSalesRevenue + totalCullRevenue + totalPooRevenue;
@@ -221,7 +240,7 @@ router.get("/summary", async (req, res): Promise<void> => {
   // uses only the recorded expenses to avoid double-counting feed ingredients
   const totalExpenses = totalOtherExpenses;
   const netProfit = totalRevenue - totalExpenses;
-  const totalActualEggs = dailyRows.reduce((sum, r) => sum + (r.eggsCollected ?? 0), 0);
+  const totalActualEggs = finDaily.reduce((sum, r) => sum + (r.eggsCollected ?? 0), 0);
 
   const endWeek = flock?.endOfCycleWeek ?? 80;
   let fullCycleProjectedEggs = 0;
@@ -272,9 +291,12 @@ router.get("/summary", async (req, res): Promise<void> => {
   // the cycle because rearing costs are huge but eggs are few — dividing by
   // projected total eggs gives a realistic per-egg cost at any point in the cycle.
   const totalProjectedEggs = fullCycleProjectedEggs;
-  const costPerEgg = fullCycleProjectedEggs > 0
-    ? totalExpenses / fullCycleProjectedEggs
-    : 0;
+  // For a chosen date range, cost per egg = that period's expenses ÷ eggs collected in it.
+  const costPerEgg = ranged
+    ? (totalActualEggs > 0 ? totalExpenses / totalActualEggs : 0)
+    : fullCycleProjectedEggs > 0
+      ? totalExpenses / fullCycleProjectedEggs
+      : 0;
   const suggestedPricePerEgg = costPerEgg * (1 + profitMarginPct);
   const breakEvenPricePerTray = costPerEgg * 30;
   const suggestedPricePerTray = breakEvenPricePerTray * (1 + profitMarginPct);
@@ -318,20 +340,20 @@ router.get("/summary", async (req, res): Promise<void> => {
   // Build daily financials for profit breakdown panels
   // Expenses = only actual recorded expenses (feed cost is "reference only" and excluded from P&L)
   const expByDate: Record<string, number> = {};
-  for (const e of expenseRows) {
+  for (const e of finExpenses) {
     expByDate[e.date] = (expByDate[e.date] ?? 0) + (e.amountUgx ?? 0);
   }
   const revByDate: Record<string, number> = {};
-  for (const r of dailyRows) {
+  for (const r of finDaily) {
     revByDate[r.date] = (revByDate[r.date] ?? 0) + (r.eggRevenueUgx ?? 0) + (r.cullRevenueUgx ?? 0) + (r.pooRevenueUgx ?? 0);
   }
-  for (const s of eggSalesRows) {
+  for (const s of finEggSales) {
     revByDate[s.date] = (revByDate[s.date] ?? 0) + (s.totalUgx ?? 0);
   }
-  for (const s of birdSalesRows) {
+  for (const s of finBirdSales) {
     revByDate[s.date] = (revByDate[s.date] ?? 0) + (s.totalUgx ?? 0);
   }
-  const allFinDates = new Set([...dailyRows.map(r => r.date), ...expenseRows.map(e => e.date), ...eggSalesRows.map(s => s.date), ...birdSalesRows.map(s => s.date)]);
+  const allFinDates = new Set([...finDaily.map(r => r.date), ...finExpenses.map(e => e.date), ...finEggSales.map(s => s.date), ...finBirdSales.map(s => s.date)]);
   const dailyFinancials = Array.from(allFinDates).sort().map(date => {
     const revenue = revByDate[date] ?? 0;
     const expenses = expByDate[date] ?? 0;
@@ -371,8 +393,8 @@ router.get("/summary", async (req, res): Promise<void> => {
     nextDewormingDate,
   });
 
-  const fullPayload = { ...payload, dailyFinancials };
-  summaryCache.set(cacheKey, fullPayload);
+  const fullPayload = { ...payload, dailyFinancials, periodFrom: rangeFrom, periodTo: rangeTo };
+  if (!ranged) summaryCache.set(cacheKey, fullPayload);
   res.setHeader("Cache-Control", "no-store");
   res.json(fullPayload);
 });

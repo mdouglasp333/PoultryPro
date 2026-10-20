@@ -1271,6 +1271,52 @@ function FinancialTab({
     staleTime: 30_000,
   });
 
+  // ── Month range filter (active flock) ───────────────────────────────────
+  // "" means open-ended: from the start of the flock / up to today.
+  const [fromMonth, setFromMonth] = useState("");
+  const [toMonth, setToMonth] = useState("");
+  const thisMonth = format(new Date(Date.now() + 3 * 3600_000), "yyyy-MM"); // Kampala time
+  const monthOptions = React.useMemo(() => {
+    const startStr = (activeFlock as any)?.startDate || summary?.flockStartDate || `${Number(thisMonth.slice(0, 4)) - 1}${thisMonth.slice(4)}-01`;
+    let y = Number(String(startStr).slice(0, 4)), m = Number(String(startStr).slice(5, 7));
+    const out: string[] = [];
+    const endY = Number(thisMonth.slice(0, 4)), endM = Number(thisMonth.slice(5, 7));
+    while ((y < endY || (y === endY && m <= endM)) && out.length < 120) {
+      out.push(`${y}-${String(m).padStart(2, "0")}`);
+      m++; if (m > 12) { m = 1; y++; }
+    }
+    return out.reverse(); // newest first
+  }, [(activeFlock as any)?.startDate, summary?.flockStartDate, thisMonth]);
+  const monthLabel = (ym: string) => format(parseISO(`${ym}-01`), "MMM yyyy");
+  const [loMonth, hiMonth] = fromMonth && toMonth && fromMonth > toMonth ? [toMonth, fromMonth] : [fromMonth, toMonth];
+  const rangeFrom = loMonth ? `${loMonth}-01` : "";
+  const rangeTo = hiMonth
+    ? format(new Date(Date.UTC(Number(hiMonth.slice(0, 4)), Number(hiMonth.slice(5, 7)), 0)), "yyyy-MM-dd")
+    : "";
+  const ranged = !!(rangeFrom || rangeTo);
+  const { data: periodSummary } = useQuery<any>({
+    queryKey: ["/api/summary", "range", rangeFrom, rangeTo, activeFlock?.id],
+    queryFn: () => {
+      const q = new URLSearchParams();
+      if (rangeFrom) q.set("from", rangeFrom);
+      if (rangeTo) q.set("to", rangeTo);
+      return customFetch<any>(`/api/summary?${q.toString()}`);
+    },
+    enabled: viewMode === "active" && ranged && !!activeFlock?.id,
+    staleTime: 30_000,
+  });
+  const inPeriod = (d?: string | null) => !ranged || (!!d && (!rangeFrom || d >= rangeFrom) && (!rangeTo || d <= rangeTo));
+  const setPreset = (p: "all" | "month" | "3m" | "year") => {
+    if (p === "all") { setFromMonth(""); setToMonth(""); return; }
+    if (p === "month") { setFromMonth(thisMonth); setToMonth(thisMonth); return; }
+    if (p === "year") { setFromMonth(`${thisMonth.slice(0, 4)}-01`); setToMonth(thisMonth); return; }
+    const d = new Date(Date.UTC(Number(thisMonth.slice(0, 4)), Number(thisMonth.slice(5, 7)) - 3, 1));
+    setFromMonth(format(d, "yyyy-MM")); setToMonth(thisMonth);
+  };
+  const periodText = !ranged
+    ? "All time (whole flock)"
+    : `${rangeFrom ? format(parseISO(rangeFrom), "d MMM yyyy") : "Flock start"} – ${rangeTo ? format(parseISO(rangeTo), "d MMM yyyy") : "today"}`;
+
   // ── Farm-wide overview ──────────────────────────────────────────────────
   if (viewMode === "farm") {
     if (farmLoading || !farmData) {
@@ -1378,7 +1424,11 @@ function FinancialTab({
   // ── Active flock detailed view ──────────────────────────────────────────
   if (!summary) return <div className="p-8 text-center text-muted-foreground">Loading financial data...</div>;
 
-  const s = summary;
+  // With a month range chosen, every total below comes from that period only.
+  const s = ranged ? (periodSummary ?? { ...summary, __loading: true }) : summary;
+  const allEggSales = eggSales, allBirdSales = birdSales; // overdue ageing always looks at everything
+  eggSales = eggSales.filter(r => inPeriod(r.date));
+  birdSales = birdSales.filter(r => inPeriod(r.date));
 
   const activeLoans = loansData.filter((l: any) => l.status === "active");
   const activeLoanBalance = activeLoans.reduce(
@@ -1399,7 +1449,7 @@ function FinancialTab({
     .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
 
   const totalOutstanding = eggOutstanding + birdOutstanding;
-  const totalCollected   = eggCollected + birdCollected - (summary?.totalRefunds ?? 0);
+  const totalCollected   = eggCollected + birdCollected - (s?.totalRefunds ?? 0);
 
   const kpis = [
     { label: "Total Revenue",     value: formatUGX(s.totalRevenue),  color: "text-green-600" },
@@ -1412,8 +1462,69 @@ function FinancialTab({
     { label: "Break-even / Tray", value: formatUGX(s.breakEvenPricePerTray), color: "text-foreground" },
   ];
 
+  const periodFilter = (
+    <div className="bg-card border border-border rounded-2xl shadow-sm p-4 space-y-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex flex-col text-xs font-semibold text-muted-foreground uppercase tracking-wider gap-1">
+          From
+          <select
+            value={fromMonth}
+            onChange={e => setFromMonth(e.target.value)}
+            className="normal-case tracking-normal text-sm font-medium text-foreground px-3 py-2 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+          >
+            <option value="">Flock start</option>
+            {monthOptions.slice().reverse().map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col text-xs font-semibold text-muted-foreground uppercase tracking-wider gap-1">
+          To
+          <select
+            value={toMonth}
+            onChange={e => setToMonth(e.target.value)}
+            className="normal-case tracking-normal text-sm font-medium text-foreground px-3 py-2 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+          >
+            <option value="">Today</option>
+            {monthOptions.map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}
+          </select>
+        </label>
+        <div className="flex flex-wrap gap-1.5">
+          {([["all", "All time"], ["month", "This month"], ["3m", "Last 3 months"], ["year", "This year"]] as const).map(([k, label]) => {
+            const active =
+              (k === "all" && !ranged) ||
+              (k === "month" && fromMonth === thisMonth && toMonth === thisMonth);
+            return (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setPreset(k)}
+                className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${active ? "bg-[#08544a] text-white border-[#08544a]" : "border-border text-foreground hover:bg-muted"}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Showing: <span className="font-semibold text-foreground">{periodText}</span>
+        {ranged && " · Cash at hand, donation fund, loans and customer balances always show today's figures."}
+      </p>
+    </div>
+  );
+
+  if ((s as any).__loading) {
+    return (
+      <div className="space-y-6">
+        {periodFilter}
+        <div className="p-8 text-center text-muted-foreground">Loading figures for this period…</div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
+      {periodFilter}
+
       {/* KPI cards + fund balance cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {kpis.slice(0, 2).map((k) => (
@@ -1522,7 +1633,7 @@ function FinancialTab({
                 <td className="px-5 py-3 text-muted-foreground pl-9">
                   <span className="font-medium text-green-700">↳ Net Cash Collected</span>
                   <span className="block text-xs text-muted-foreground mt-0.5">
-                    Cash actually received{(summary?.totalRefunds ?? 0) > 0 ? `, after ${formatUGX(summary.totalRefunds)} refunded` : ""}
+                    Cash actually received{(s?.totalRefunds ?? 0) > 0 ? `, after ${formatUGX(s.totalRefunds)} refunded` : ""}
                   </span>
                 </td>
                 <td className="px-5 py-3 text-right font-semibold text-green-700">{formatUGX(totalCollected)}</td>
@@ -1573,10 +1684,10 @@ function FinancialTab({
       <CustomerBalancesSection formatUGX={formatUGX} />
 
       {/* Overdue Receivables — Ageing Summary */}
-      <AgeingSummarySection eggSales={eggSales} birdSales={birdSales} formatUGX={formatUGX} />
+      <AgeingSummarySection eggSales={allEggSales} birdSales={allBirdSales} formatUGX={formatUGX} />
 
       {/* Profit trend chart — collapsible */}
-      {(summary as any)?.dailyFinancials?.length > 0 && (
+      {(s as any)?.dailyFinancials?.length > 0 && (
         <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm">
           <button
             type="button"
@@ -1589,7 +1700,7 @@ function FinancialTab({
           {profitBreakdownOpen && (
             <div className="border-t border-border">
               <ProfitBreakdown
-                dailyFinancials={(summary as any).dailyFinancials}
+                dailyFinancials={(s as any).dailyFinancials}
                 flockType="layer"
                 overrideTotals={{
                   revenue: s.totalRevenue,
