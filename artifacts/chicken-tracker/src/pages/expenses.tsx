@@ -115,7 +115,7 @@ export default function Expenses() {
 
   const form = useForm<ExpenseFormValues>({
     resolver: zodResolver(expenseSchema),
-    defaultValues: { date: today, category: "", amountUgx: 0, notes: "" },
+    defaultValues: { date: today, category: "", amountUgx: "" as unknown as number, notes: "" },
   });
 
   const watchedCategory = form.watch("category");
@@ -192,7 +192,7 @@ export default function Expenses() {
     userModifiedRef.current = false;
     setAutoSaveStatus("idle");
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-    form.reset({ date: today, category: "", amountUgx: 0, notes: "" });
+    form.reset({ date: today, category: "", amountUgx: "" as unknown as number, notes: "" });
   };
 
   const invalidate = () => {
@@ -230,7 +230,7 @@ export default function Expenses() {
         body: { ...data, ...extra },
         label: `Expense — ${data.category} (${format(new Date(data.date), "MMM d, yyyy")})`,
       });
-      form.reset({ date: today, category: "", amountUgx: 0, notes: "" });
+      form.reset({ date: today, category: "", amountUgx: "" as unknown as number, notes: "" });
       setSaved("created");
       setAutoSaveStatus("saved");
       setTimeout(() => { setSaved(null); setAutoSaveStatus("idle"); }, 3000);
@@ -265,7 +265,7 @@ export default function Expenses() {
             invalidate();
             showTransferResult(responseData);
             setTransferTo(null);
-            form.reset({ date: today, category: "", amountUgx: 0, notes: "" });
+            form.reset({ date: today, category: "", amountUgx: "" as unknown as number, notes: "" });
             setSaved("created");
             setAutoSaveStatus("saved");
             const rd = responseData as unknown as { overdraft?: boolean; warning?: string };

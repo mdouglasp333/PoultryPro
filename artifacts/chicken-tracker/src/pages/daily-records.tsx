@@ -35,17 +35,21 @@ const recordSchema = z.object({
 
 type RecordFormValues = z.infer<typeof recordSchema>;
 
+// Number boxes start empty (not "0") so there's nothing to delete before typing.
+// The form schema turns an empty box back into 0 when the record is saved.
+const B = "" as unknown as number;
+const blankZero = (n: number | null | undefined): number => (n ? n : B);
 const emptyValues = (date: string): RecordFormValues => ({
   date,
-  feedConsumedKg: 0,
-  eggsCollected: 0,
-  brokenEggs: 0,
-  eggsSold: 0,
-  eggRevenueUgx: 0,
-  birdsCulledSold: 0,
-  cullRevenueUgx: 0,
-  pooRevenueUgx: 0,
-  deadBirdsToday: 0,
+  feedConsumedKg: B,
+  eggsCollected: B,
+  brokenEggs: B,
+  eggsSold: B,
+  eggRevenueUgx: B,
+  birdsCulledSold: B,
+  cullRevenueUgx: B,
+  pooRevenueUgx: B,
+  deadBirdsToday: B,
   notes: "",
 });
 
@@ -183,21 +187,21 @@ export default function DailyRecords() {
       const sold = existing.eggsSold ?? 0;
       form.reset({
         date: existing.date,
-        feedConsumedKg: existing.feedConsumedKg ?? 0,
-        eggsCollected: existing.eggsCollected ?? 0,
-        brokenEggs: existing.brokenEggs ?? 0,
-        eggsSold: sold,
+        feedConsumedKg: blankZero(existing.feedConsumedKg),
+        eggsCollected: blankZero(existing.eggsCollected),
+        brokenEggs: blankZero(existing.brokenEggs),
+        eggsSold: blankZero(sold),
         // For today: recompute from quantities × current price so stale data is corrected.
         // For past records: load the stored revenue as-is (historical value is preserved).
-        eggRevenueUgx: isPastDate
+        eggRevenueUgx: blankZero(isPastDate
           ? (existing.eggRevenueUgx ?? 0)
-          : Math.round(sold * currentPricePerEgg),
-        birdsCulledSold: culled,
-        cullRevenueUgx: isPastDate
+          : Math.round(sold * currentPricePerEgg)),
+        birdsCulledSold: blankZero(culled),
+        cullRevenueUgx: blankZero(isPastDate
           ? (existing.cullRevenueUgx ?? 0)
-          : Math.round(culled * currentPricePerBird),
-        pooRevenueUgx: existing.pooRevenueUgx ?? 0,
-        deadBirdsToday: existing.deadBirdsToday ?? 0,
+          : Math.round(culled * currentPricePerBird)),
+        pooRevenueUgx: blankZero(existing.pooRevenueUgx),
+        deadBirdsToday: blankZero(existing.deadBirdsToday),
         notes: existing.notes ?? "",
       });
     } else {
@@ -375,6 +379,7 @@ export default function DailyRecords() {
               <input
                 type="number" step="0.1" min="0"
                 {...form.register("feedConsumedKg")}
+                  placeholder="0"
                 className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
               />
               {estimatedFeedCost > 0 && (
@@ -405,6 +410,7 @@ export default function DailyRecords() {
                 <input
                   type="number" min="0"
                   {...form.register("eggsCollected")}
+                  placeholder="0"
                   className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 outline-none bg-background"
                 />
               </div>
@@ -413,6 +419,7 @@ export default function DailyRecords() {
                 <input
                   type="number" min="0"
                   {...form.register("brokenEggs")}
+                  placeholder="0"
                   className="w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"
                 />
               </div>
@@ -428,6 +435,7 @@ export default function DailyRecords() {
                 <input
                   type="number" min="0"
                   {...form.register("deadBirdsToday")}
+                  placeholder="0"
                   className="w-full px-4 py-2.5 rounded-xl border border-destructive/30 focus:ring-2 focus:ring-destructive/20 outline-none bg-background"
                 />
                 <p className="text-xs text-muted-foreground mt-1.5">Log bird sales separately via the Bird Sales page.</p>
@@ -446,6 +454,7 @@ export default function DailyRecords() {
                 <input
                   type="number" min="0"
                   {...form.register("pooRevenueUgx")}
+                  placeholder="0"
                   className="w-full px-4 py-2.5 rounded-xl border border-primary/30 focus:ring-2 focus:ring-primary/20 outline-none bg-primary/5 font-medium"
                   placeholder="0"
                 />

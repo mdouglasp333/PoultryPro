@@ -64,7 +64,7 @@ export default function BroilerDailyPage() {
   const [saved, setSaved] = useState(false);
 
   const [birdsAlive, setBirdsAlive] = useState("");
-  const [deadToday, setDeadToday] = useState("0");
+  const [deadToday, setDeadToday] = useState("");
   const [feedKg, setFeedKg] = useState("");
   const [avgWeightG, setAvgWeightG] = useState("");
   const [notes, setNotes] = useState("");
@@ -153,7 +153,7 @@ export default function BroilerDailyPage() {
   useEffect(() => {
     if (currentRecord) {
       setBirdsAlive(String(currentRecord.birdsAlive));
-      setDeadToday(String(currentRecord.deadBirdsToday));
+      setDeadToday(currentRecord.deadBirdsToday ? String(currentRecord.deadBirdsToday) : "");
       setFeedKg(String(currentRecord.feedConsumedKg ?? ""));
       setAvgWeightG(currentRecord.avgLiveWeightG ? String(currentRecord.avgLiveWeightG) : "");
       setNotes(currentRecord.notes ?? "");
@@ -161,7 +161,7 @@ export default function BroilerDailyPage() {
       // Pre-fill with previous day's birds alive (start count − cumulative deaths)
       // so the user always starts from an accurate live-bird baseline.
       setBirdsAlive(String(prevBirdsAlive));
-      setDeadToday("0");
+      setDeadToday("");
       setFeedKg("");
       setAvgWeightG("");
       setNotes("");

@@ -33,7 +33,7 @@ interface Repayment {
 function LoanForm({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const [form, setForm] = useState({
-    lenderName: "", principalUgx: "", interestRatePct: "0",
+    lenderName: "", principalUgx: "", interestRatePct: "",
     disbursedDate: today(), dueDate: "", notes: "",
   });
   const [error, setError] = useState("");

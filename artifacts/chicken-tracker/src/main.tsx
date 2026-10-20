@@ -11,6 +11,14 @@ setAuthTokenGetter(getStoredToken);
 
 createRoot(document.getElementById("root")!).render(<App />);
 
+/* ── Number boxes: tapping a box that shows 0 selects it, so typing replaces the 0 ── */
+document.addEventListener("focusin", (e) => {
+  const el = e.target;
+  if (el instanceof HTMLInputElement && (el.type === "number" || el.inputMode === "numeric" || el.inputMode === "decimal") && /^0(\.0+)?$/.test(el.value)) {
+    setTimeout(() => { try { el.select(); } catch { /* some inputs can't be selected */ } }, 0);
+  }
+});
+
 /* ── Splash screen dismiss (5 s minimum) ── */
 const splash = document.getElementById("splash");
 if (splash) {
