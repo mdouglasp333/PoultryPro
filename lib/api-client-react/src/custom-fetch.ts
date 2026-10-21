@@ -41,6 +41,26 @@ export function setAuthTokenGetter(getter: AuthTokenGetter | null): void {
   _authTokenGetter = getter;
 }
 
+/**
+ * Offline saving. When set, a create/update/delete that can't reach the server
+ * (phone offline, or the network blocks it) is handed to this function instead
+ * of failing. It should store the change for later and return what the caller
+ * gets back (a stand-in for the server's reply).
+ */
+export type OfflineMutationHandler = (req: { method: string; url: string; body: unknown }) => Promise<unknown>;
+let _offlineHandler: OfflineMutationHandler | null = null;
+export function setOfflineMutationHandler(handler: OfflineMutationHandler | null): void {
+  _offlineHandler = handler;
+}
+// Never queue these: sign-in, alerts, account/admin actions and uploads.
+const NEVER_QUEUE = /^\/api\/(auth|push|client-farms|farm-branding|farms)(\/|$|\?)/;
+function relativeApiPath(url: string): string | null {
+  try {
+    const u = new URL(url, typeof location !== "undefined" ? location.href : "http://x");
+    return u.pathname.startsWith("/api/") ? u.pathname + u.search : null;
+  } catch { return null; }
+}
+
 function isRequest(input: RequestInfo | URL): input is Request {
   return typeof Request !== "undefined" && input instanceof Request;
 }
@@ -357,7 +377,23 @@ export async function customFetch<T = unknown>(
 
   const requestInfo = { method, url: resolveUrl(input) };
 
-  const response = await fetch(input, { ...init, method, headers });
+  // Offline saving: queue writes that can't reach the server.
+  const apiPath = method !== "GET" && method !== "HEAD" ? relativeApiPath(requestInfo.url) : null;
+  const canQueue = !!_offlineHandler && !!apiPath && !NEVER_QUEUE.test(apiPath);
+  const queueIt = () => {
+    let body: unknown = null;
+    if (typeof init.body === "string") { try { body = JSON.parse(init.body); } catch { body = init.body; } }
+    return _offlineHandler!({ method, url: apiPath!, body }) as Promise<T>;
+  };
+  if (canQueue && typeof navigator !== "undefined" && navigator.onLine === false) return queueIt();
+
+  let response: Response;
+  try {
+    response = await fetch(input, { ...init, method, headers });
+  } catch (err) {
+    if (canQueue && err instanceof TypeError) return queueIt();
+    throw err;
+  }
 
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);

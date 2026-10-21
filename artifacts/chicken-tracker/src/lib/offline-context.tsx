@@ -11,6 +11,7 @@ import {
   useCallback, useRef, type ReactNode,
 } from 'react';
 import { enqueue, getAll, remove, clearAll, type QueuedMutation } from './offline-queue';
+import { customFetch, setOfflineMutationHandler } from '@workspace/api-client-react';
 import { getStoredToken } from './auth';
 import { useAuth } from './auth';
 import { useFlock } from './flock-context';
@@ -107,7 +108,8 @@ export function OfflineProvider({
     const newFailedIds: string[] = [];
 
     try {
-      const items = await getAll();
+      // Replay in the order the changes were made (ids are random).
+      const items = (await getAll()).sort((a, b) => a.timestamp - b.timestamp);
       for (const item of items) {
         // Never guess a scope for legacy entries, and never replay an entry
         // into whichever flock happens to be active after a user switches.
@@ -130,9 +132,9 @@ export function OfflineProvider({
             console.warn(`[sync] Failed item ${item.id} — HTTP ${res.status}`, item.label);
           }
         } catch (err) {
-          failed++;
-          newFailedIds.push(item.id);
-          console.warn(`[sync] Network error for item ${item.id}`, err);
+          // Still can't reach the server: keep everything queued and try later.
+          console.warn(`[sync] Server not reachable yet — will retry`, err);
+          break;
         }
       }
       await refreshCount();
@@ -160,6 +162,73 @@ export function OfflineProvider({
       window.removeEventListener('offline', handleOffline);
     };
   }, [syncNow]);
+
+  // ── Any create/edit/delete that can't reach the server is saved for later ──
+  useEffect(() => {
+    if (!user?.id || !user.farmId || !activeFlock?.id) { setOfflineMutationHandler(null); return; }
+    const scope = { userId: user.id, farmId: user.farmId, flockId: activeFlock.id };
+    setOfflineMutationHandler(async ({ method, url, body }) => {
+      const path = url.split('?')[0];
+      const what = path.replace(/^\/api\//, '').split('/')[0].replace(/-/g, ' ');
+      await enqueue({
+        method: method as QueuedMutation['method'],
+        url, body,
+        label: `${method === 'DELETE' ? 'Delete' : method === 'POST' ? 'New' : 'Update'} ${what}`,
+        ...scope,
+      });
+      await refreshCount();
+      setIsOnline(false);
+      window.dispatchEvent(new CustomEvent('spf:saved-offline'));
+      if (method === 'DELETE') return null;
+      // Stand-in reply until the real one arrives on sync.
+      const b = (body && typeof body === 'object' && !Array.isArray(body)) ? body as Record<string, unknown> : {};
+      const num = (k: string) => Number(b[k]) || 0;
+      let totalUgx: number | undefined;
+      if (path === '/api/egg-sales') totalUgx = Math.max(0, Math.round((num('eggsSold') / 30) * num('pricePerTrayUgx')) - num('discountUgx'));
+      if (path === '/api/bird-sales') totalUgx = Math.max(0, Math.round(num('birdsSold') * num('pricePerBirdUgx')) - num('discountUgx'));
+      return {
+        ...b, id: -Date.now(), receiptNumber: 'PENDING-SYNC', offline: true,
+        ...(totalUgx !== undefined ? { totalUgx, amountPaidUgx: num('amountPaidUgx'), paymentStatus: b.paymentStatus ?? 'paid' } : {}),
+      };
+    });
+    return () => setOfflineMutationHandler(null);
+  }, [user?.id, user?.farmId, activeFlock?.id, refreshCount]);
+
+  // ── Retry queued changes regularly (the network may come back without an
+  //    "online" event, e.g. after Wi-Fi that blocked the server) ──
+  useEffect(() => {
+    if (pendingCount === 0) return;
+    const tryNow = () => {
+      if (!navigator.onLine) return;
+      syncNow().then(({ synced }) => { if (synced > 0) setIsOnline(true); }).catch(() => {});
+    };
+    const every = setInterval(tryNow, 30_000);
+    const onVisible = () => { if (document.visibilityState === 'visible') tryNow(); };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { clearInterval(every); document.removeEventListener('visibilitychange', onVisible); };
+  }, [pendingCount, syncNow]);
+
+  // ── Keep a copy of every page's data on the phone while online ──
+  // The service worker stores each answer, so the pages still open offline.
+  useEffect(() => {
+    if (!isOnline || !user?.id || !activeFlock?.id) return;
+    const warm = async () => {
+      const paths = [
+        '/api/summary', '/api/daily-records', '/api/expenses', '/api/egg-sales', '/api/bird-sales',
+        '/api/egg-production', '/api/egg-stock', '/api/feed-formulation', '/api/flock', '/api/flocks',
+        '/api/active-flock', '/api/vaccination-schedule', '/api/inventory', '/api/balances',
+        '/api/transactions', '/api/loans', '/api/customers', '/api/customers/balances',
+        '/api/flock-transfers', '/api/farm-financial-summary', '/api/farm-branding', '/api/auth/me',
+        ...(activeFlock.birdType === 'broiler' ? ['/api/broiler-records', '/api/broiler-summary', '/api/broiler-sales'] : []),
+      ];
+      for (const p of paths) {
+        try { await customFetch(p); } catch { /* not available for this role/flock — fine */ }
+      }
+    };
+    const t = setTimeout(warm, 4000);
+    const every = setInterval(warm, 15 * 60 * 1000);
+    return () => { clearTimeout(t); clearInterval(every); };
+  }, [isOnline, user?.id, activeFlock?.id, activeFlock?.birdType]);
 
   const queueMutation = useCallback(async (
     item: Omit<QueuedMutation, 'id' | 'timestamp'>

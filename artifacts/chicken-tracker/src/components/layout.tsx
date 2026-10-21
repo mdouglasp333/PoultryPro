@@ -521,7 +521,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <span className="flex-1">
                 <strong>You're offline.</strong>{" "}
                 {pendingCount > 0
-                  ? `${pendingCount} entry${pendingCount > 1 ? " entries" : ""} queued — will sync automatically when reconnected.`
+                  ? `${pendingCount} ${pendingCount === 1 ? "entry" : "entries"} saved on this phone — will sync automatically when the connection is back.`
                   : "New entries will be saved locally and synced when you reconnect."}
               </span>
             </div>
@@ -529,7 +529,7 @@ export function Layout({ children }: { children: ReactNode }) {
           {isOnline && isSyncing && (
             <div className="flex items-center gap-3 px-4 py-2.5 bg-blue-50 border-b border-blue-200 text-blue-800 text-sm flex-shrink-0 z-10">
               <RefreshCw className="w-4 h-4 flex-shrink-0 text-blue-600 animate-spin" />
-              <span>Syncing {pendingCount} offline entry{pendingCount !== 1 ? "s" : ""}…</span>
+              <span>Syncing {pendingCount} offline {pendingCount === 1 ? "entry" : "entries"}…</span>
             </div>
           )}
           {isOnline && !isSyncing && failedCount > 0 && (
@@ -564,7 +564,7 @@ export function Layout({ children }: { children: ReactNode }) {
           {isOnline && !isSyncing && failedCount === 0 && pendingCount > 0 && (
             <div className="flex items-center gap-3 px-4 py-2.5 bg-orange-50 border-b border-orange-200 text-orange-800 text-sm flex-shrink-0 z-10">
               <CloudUpload className="w-4 h-4 flex-shrink-0 text-orange-600" />
-              <span className="flex-1">{pendingCount} entry{pendingCount !== 1 ? "s" : ""} waiting to sync.</span>
+              <span className="flex-1">{pendingCount} {pendingCount === 1 ? "entry" : "entries"} waiting to sync.</span>
               <button
                 onClick={syncNow}
                 className="text-xs font-semibold px-3 py-1 bg-orange-200 hover:bg-orange-300 rounded-full transition-colors"
