@@ -152,6 +152,8 @@ export default function ClientFarmsPage() {
   const [form, setForm] = useState(emptyForm);
   const [editing, setEditing] = useState<{ id: number; farmName: string; ownerName: string; phone: string; logo: string | null | undefined; hadLogo: boolean } | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [deleting, setDeleting] = useState<{ id: number; typed: string; error: string | null } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [logoVersion, setLogoVersion] = useState(() => Date.now());
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -246,6 +248,26 @@ export default function ClientFarmsPage() {
         trialEndsAt: f.plan === "trial" ? f.trialEndsAt : null, isReset: true, resend });
     } catch (e) {
       window.alert((e as Error).message || "Could not reset the password.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const deleteFarm = async (f: ClientFarm) => {
+    if (!deleting || deleting.id !== f.id) return;
+    setBusyId(f.id);
+    try {
+      await customFetch(`/api/client-farms/${f.id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirmName: deleting.typed }),
+      });
+      setDeleting(null);
+      if (editing?.id === f.id) setEditing(null);
+      setNotice(`${f.name} and all its records were deleted.`);
+      await qc.invalidateQueries({ queryKey: KEY });
+    } catch (e) {
+      setDeleting(d => d && { ...d, error: (e as Error).message || "Could not delete the farm." });
     } finally {
       setBusyId(null);
     }
@@ -379,6 +401,13 @@ export default function ClientFarmsPage() {
           </div>
         )}
 
+        {notice && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
+            <span className="flex items-center gap-2"><CheckCircle2 className="w-4 h-4 text-primary" /> {notice}</span>
+            <button onClick={() => setNotice(null)} className="text-muted-foreground hover:text-foreground" aria-label="Dismiss"><X className="w-4 h-4" /></button>
+          </div>
+        )}
+
         {/* ── Farms list ── */}
         <div className="bg-card rounded-2xl border border-border shadow-sm overflow-hidden">
           <div className="px-5 py-4 border-b border-border">
@@ -470,7 +499,38 @@ export default function ClientFarmsPage() {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#25D366] text-white text-xs font-semibold disabled:opacity-50">
                         <MessageCircle className="w-3.5 h-3.5" /> Send login details
                       </button>
+                      <button disabled={busyId === f.id}
+                        onClick={() => setDeleting(deleting?.id === f.id ? null : { id: f.id, typed: "", error: null })}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-red-300 text-red-600 text-xs font-semibold hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:hover:bg-red-950/40">
+                        <Trash2 className="w-3.5 h-3.5" /> Delete farm
+                      </button>
                     </div>
+                    {deleting?.id === f.id && (
+                      <div className="rounded-xl border border-red-300 bg-red-50 p-4 grid gap-3 dark:border-red-900 dark:bg-red-950/30">
+                        <div className="text-sm">
+                          <p className="font-semibold text-red-700 dark:text-red-400">Delete {f.name} for good?</p>
+                          <p className="text-muted-foreground mt-1">
+                            This removes the farm, its {f.flocks} flock{f.flocks === 1 ? "" : "s"}, every record and sale, its customers and
+                            its {f.users} login{f.users === 1 ? "" : "s"}. Their phones are signed out. This can't be undone.
+                          </p>
+                        </div>
+                        <label className="block">
+                          <span className="block text-xs font-medium mb-1">Type <span className="font-mono font-semibold">{f.name}</span> to confirm</span>
+                          <input className={input} value={deleting.typed} autoFocus
+                            onChange={e => setDeleting(d => d && { ...d, typed: e.target.value, error: null })}
+                            onKeyDown={e => { if (e.key === "Enter" && deleting.typed.trim().toLowerCase() === f.name.trim().toLowerCase()) deleteFarm(f); }} />
+                        </label>
+                        {deleting.error && <p className="text-xs text-red-600">{deleting.error}</p>}
+                        <div className="flex gap-2">
+                          <button onClick={() => deleteFarm(f)}
+                            disabled={busyId === f.id || deleting.typed.trim().toLowerCase() !== f.name.trim().toLowerCase()}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 text-white text-sm font-semibold disabled:opacity-40">
+                            {busyId === f.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Delete permanently
+                          </button>
+                          <button onClick={() => setDeleting(null)} className="px-4 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted">Cancel</button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

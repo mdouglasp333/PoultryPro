@@ -6,6 +6,8 @@ import { Router, type IRouter, type Request, type Response, type NextFunction } 
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { getUserByUsername, hashPassword } from "../lib/auth";
+import { invalidateUserCache } from "../middlewares/authMiddleware";
+import { deleteFarmEverything } from "../lib/farm-delete";
 import {
   SALES_CONTACT, addDaysISO, getFarmStatus, invalidateFarmStatus, todayInKampala, toStatus,
 } from "../lib/farm-plans";
@@ -247,6 +249,36 @@ router.post("/client-farms/:id/reset-password", requireOwner, async (req, res): 
   const row = updated.rows[0];
   if (!row) { res.status(404).json({ error: "No admin account found for that farm." }); return; }
   res.json({ ok: true, username: row.username });
+});
+
+/**
+ * Permanently delete a client farm and everything in it: flocks, records,
+ * sales, customers, logins, alert subscriptions and sessions.
+ * The caller must send the farm's exact name as `confirmName`.
+ */
+router.delete("/client-farms/:id", requireOwner, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
+  const found = await db.execute<{ id: number; name: string }>(sql`
+    SELECT id, name FROM farms WHERE id = ${isNaN(id) ? -1 : id} AND NOT is_owner
+  `);
+  const farm = found.rows[0];
+  if (!farm) { res.status(404).json({ error: "Farm not found" }); return; }
+  if (req.user?.farmId === farm.id) { res.status(400).json({ error: "You can't delete your own farm." }); return; }
+  const confirmName = typeof req.body?.confirmName === "string" ? req.body.confirmName.trim() : "";
+  if (confirmName.toLowerCase() !== farm.name.trim().toLowerCase()) {
+    res.status(400).json({ error: "Type the farm's name exactly to confirm." });
+    return;
+  }
+
+  try {
+    const userIds = await deleteFarmEverything(farm.id);
+    userIds.forEach((u) => invalidateUserCache(u));
+    invalidateFarmStatus(farm.id);
+    res.json({ ok: true, deleted: farm.name });
+  } catch (err) {
+    console.error("[client-farms] delete failed:", err);
+    res.status(500).json({ error: "Could not delete the farm. Nothing was removed." });
+  }
 });
 
 export default router;
