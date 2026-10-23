@@ -32,6 +32,23 @@ function unwrapLegacy(body: unknown): unknown {
   return body;
 }
 
+/** Past expenses that were moved out of "Other"/"Utilities" when categories were grouped. */
+router.get("/expenses-regrouped", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  if (!farmId) { res.json([]); return; }
+  try {
+    const r = await db.execute<{ id: number; date: string; amount_ugx: number; notes: string | null; category: string; was: string; flock: string }>(sql`
+      SELECT e.id, e.date::text AS date, e.amount_ugx, e.notes, e.category, e.category_before_regroup AS was, f.name AS flock
+      FROM expenses e JOIN flocks f ON f.id = e.flock_id
+      WHERE f.farm_id = ${farmId} AND e.category_before_regroup IS NOT NULL
+      ORDER BY e.date DESC, e.id DESC
+    `);
+    res.json(r.rows.map((x) => ({ id: Number(x.id), date: x.date, amountUgx: Number(x.amount_ugx), notes: x.notes, category: x.category, was: x.was, flock: x.flock })));
+  } catch {
+    res.json([]); // column not created yet
+  }
+});
+
 router.get("/expenses", async (req, res): Promise<void> => {
   const activeFlockId = req.activeFlockId;
   if (!activeFlockId) { res.status(400).json({ error: "No active flock" }); return; }

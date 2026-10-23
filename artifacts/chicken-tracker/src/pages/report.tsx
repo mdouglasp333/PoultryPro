@@ -56,6 +56,7 @@ import {
 import { format, parseISO } from "date-fns";
 import * as XLSX from "xlsx";
 import { summarizeStock } from "@/lib/stock-summary";
+import { expenseGroupOf, groupExpenses } from "@/lib/expense-categories";
 import {
   BarChart,
   Bar,
@@ -982,13 +983,8 @@ function ExpensesTab({
 }) {
   const total = expenses.reduce((s, e) => s + (e.amountUgx ?? 0), 0);
 
-  const byCategory: Record<string, number> = {};
-  for (const e of expenses) {
-    byCategory[e.category] = (byCategory[e.category] ?? 0) + (e.amountUgx ?? 0);
-  }
-  const categoryData = Object.entries(byCategory)
-    .sort((a, b) => b[1] - a[1])
-    .map(([name, value]) => ({ name, value }));
+  const groupTotals = groupExpenses(expenses);
+  const categoryData = groupTotals.map(g => ({ name: g.group, value: g.total }));
 
   // ── Inventory stock summary ──────────────────────────────────────────────────
   const stockSummary = summarizeStock(inventory);
@@ -1062,7 +1058,7 @@ function ExpensesTab({
           <p className="text-xs text-muted-foreground mt-1">{expenses.length} entries</p>
         </div>
         <div className="lg:col-span-2 bg-card border border-border rounded-xl p-5 shadow-sm">
-          <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">By Category</p>
+          <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">By Group</p>
           {categoryData.length === 0 ? (
             <p className="text-muted-foreground text-sm">No data yet.</p>
           ) : (
@@ -1103,6 +1099,7 @@ function ExpensesTab({
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-secondary/30 text-secondary-foreground text-xs font-medium border border-secondary/50">
                       {row.category}
                     </span>
+                    <span className="block text-[10px] text-muted-foreground mt-0.5">{expenseGroupOf(row.category)}</span>
                   </td>
                   <td className="px-4 py-3 font-semibold tabular-nums">{(row.amountUgx ?? 0).toLocaleString()}</td>
                   <td className="px-4 py-3 text-muted-foreground max-w-xs truncate">{row.notes || "—"}</td>
@@ -1249,6 +1246,7 @@ function FinancialTab({
 }) {
   const { activeFlock } = useFlock();
   const [profitBreakdownOpen, setProfitBreakdownOpen] = useState(false);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   const formatUGX = (v: number) =>
     new Intl.NumberFormat("en-UG", { style: "currency", currency: "UGX", currencyDisplay: "code", maximumFractionDigits: 0 }).format(v || 0);
@@ -1429,6 +1427,11 @@ function FinancialTab({
   const allEggSales = eggSales, allBirdSales = birdSales; // overdue ageing always looks at everything
   eggSales = eggSales.filter(r => inPeriod(r.date));
   birdSales = birdSales.filter(r => inPeriod(r.date));
+  // Expenses added up by group (Feed, Health…). Shown only when they add up to
+  // the server's total, so the breakdown can never disagree with the total.
+  const expenseGroups = groupExpenses(expenses.filter(e => inPeriod(e.date)));
+  const expenseGroupsMatch = !s?.__loading && expenseGroups.length > 0 &&
+    Math.abs(expenseGroups.reduce((a, g) => a + g.total, 0) - (s?.totalExpenses ?? 0)) < 1;
 
   const activeLoans = loansData.filter((l: any) => l.status === "active");
   const activeLoanBalance = activeLoans.reduce(
@@ -1659,7 +1662,26 @@ function FinancialTab({
             <tr className="bg-muted/40">
               <td colSpan={2} className="px-5 py-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Expenses</td>
             </tr>
-            <tr className="hover:bg-muted/20">
+            {expenseGroupsMatch && expenseGroups.map(g => (
+              <React.Fragment key={g.group}>
+                <tr className="hover:bg-muted/20 cursor-pointer select-none" onClick={() => setOpenGroup(o => o === g.group ? null : g.group)}>
+                  <td className="px-5 py-3 font-medium">
+                    <span className="inline-block w-4 text-muted-foreground">{openGroup === g.group ? "▾" : "▸"}</span>{g.group}
+                    <span className="ml-1.5 text-xs text-muted-foreground font-normal">
+                      {s.totalExpenses > 0 ? `${Math.round((g.total / s.totalExpenses) * 100)}%` : ""}
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 text-right font-semibold text-destructive/90">{formatUGX(g.total)}</td>
+                </tr>
+                {openGroup === g.group && g.items.map(it => (
+                  <tr key={it.name} className="bg-muted/10">
+                    <td className="px-5 py-2 pl-12 text-xs text-muted-foreground">{it.name}</td>
+                    <td className="px-5 py-2 text-right text-xs text-muted-foreground">{formatUGX(it.total)}</td>
+                  </tr>
+                ))}
+              </React.Fragment>
+            ))}
+            <tr className="hover:bg-muted/20 font-semibold">
               <td className="px-5 py-3 font-medium">Total Expenses</td>
               <td className="px-5 py-3 text-right font-semibold text-destructive">{formatUGX(s.totalExpenses)}</td>
             </tr>

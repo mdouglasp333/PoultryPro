@@ -1,4 +1,6 @@
 import { ListBox, ScrollX } from "@/components/list-box";
+import { RegroupedNotice } from "@/components/regrouped-notice";
+import { EXPENSE_CATEGORIES, EXPENSE_GROUPS, TRANSFER_CATEGORY } from "@/lib/expense-categories";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useCreateExpense, useGetExpenses, useUpdateExpense, useDeleteExpense, customFetch, ApiError } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
@@ -29,22 +31,13 @@ function handleApiError(err: unknown): string {
 
 type AutoSaveStatus = "idle" | "pending" | "saving" | "saved" | "error";
 
-// Must match TRANSFER_CATEGORY on the server (lib/flock-transfers.ts).
-const TRANSFER_CATEGORY = "Donation to another flock";
-
-const CATEGORIES = [
-  TRANSFER_CATEGORY,
-  "Dewormers", "Disinfectants", "Electricity", "Galdus Layer",
-  "KBC 30/35", "KLC 5", "Labor", "Limestone/Shells", "Maize Bran",
-  "Maize Broken", "Other", "Soya Cake", "Sunflower Cake",
-  "Toxin Binder", "Transport", "Utilities", "Vaccinations", "Vitamins", "Water",
-];
+const CATEGORIES = EXPENSE_CATEGORIES;
 
 const INVENTORY_ITEMS = [
   "Maize Bran", "Maize Broken", "Soya Cake", "Sunflower Cake",
   "Galdus Layer", "KBC 30/35", "KLC 5", "Limestone/Shells",
   "Dewormers", "Disinfectants", "Toxin Binder", "Vaccinations", "Vitamins",
-  "Water", "Other",
+  "Water", "Medicines", "Other",
 ];
 
 const UNITS = ["kg", "bags (50 kg)", "liters", "g", "units", "trays", "pieces"];
@@ -411,6 +404,8 @@ export default function Expenses() {
         )}
       </div>
 
+      {!isUser && <RegroupedNotice />}
+
       {/* ── Tab navigation ── */}
       <div className="flex gap-1 mb-8 bg-muted/40 rounded-xl p-1 w-fit border border-border">
         <button
@@ -513,7 +508,15 @@ export default function Expenses() {
                       className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
                     >
                       <option value="" disabled>— Select category —</option>
-                      {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                      <option value={TRANSFER_CATEGORY}>{TRANSFER_CATEGORY}</option>
+                      {EXPENSE_GROUPS.map((g) => (
+                        <optgroup key={g.group} label={g.group}>
+                          {g.items.map((c) => <option key={c} value={c}>{c}</option>)}
+                        </optgroup>
+                      ))}
+                      {watchedCategory && !CATEGORIES.includes(watchedCategory) && (
+                        <option value={watchedCategory}>{watchedCategory}</option>
+                      )}
                     </select>
                     {form.formState.errors.category && (
                       <p className="text-destructive text-xs mt-1">{form.formState.errors.category.message}</p>

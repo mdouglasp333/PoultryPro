@@ -6,6 +6,7 @@ import { backfillFeedCosts, backfillPriceSnapshots } from "./routes/daily-record
 import { ensureAdminExists } from "./lib/auth";
 import { ensureFarmPlanColumns } from "./lib/farm-plans";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
+import { regroupLegacyExpenses } from "./lib/expense-recategorize";
 import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership, settleConfirmedUsedCustomerCredits, repairAuntDdukaMixedPayment } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
@@ -62,6 +63,10 @@ if (Number.isNaN(port) || port <= 0) {
       .catch((e) =>
         logger.warn({ err: e }, "Sales table / balance backfill failed (non-fatal)")
       );
+
+    regroupLegacyExpenses().catch((e) =>
+      logger.warn({ err: e }, "Expense regroup failed (non-fatal)")
+    );
 
     runDataMigration().catch((e) =>
       logger.warn({ err: e }, "Data migration failed (non-fatal)")
