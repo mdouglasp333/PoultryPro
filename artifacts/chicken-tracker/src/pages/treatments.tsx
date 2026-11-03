@@ -46,7 +46,6 @@ const emptyForm = {
   birdsTreated: "",
   dose: "",
   route: "",
-  costUgx: "",
   notes: "",
 };
 
@@ -101,7 +100,6 @@ export default function TreatmentsPage() {
       birdsTreated: t.birdsTreated ? String(t.birdsTreated) : "",
       dose: t.dose ?? "",
       route: t.route ?? "",
-      costUgx: t.costUgx ? String(t.costUgx) : "",
       notes: t.notes ?? "",
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -136,7 +134,6 @@ export default function TreatmentsPage() {
           dose: form.dose || undefined,
           route: form.route || undefined,
           withdrawalDays: Number(form.withdrawalDays || 0),
-          costUgx: form.costUgx ? Number(form.costUgx) : undefined,
           notes: form.notes || undefined,
         }),
       });
@@ -297,17 +294,7 @@ export default function TreatmentsPage() {
                 className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background"
               />
             </div>
-            <div>
-              <label className="block text-sm font-semibold mb-1.5">Cost (UGX)</label>
-              <input
-                type="number"
-                min={0}
-                value={form.costUgx}
-                onChange={(e) => setForm((f) => ({ ...f, costUgx: e.target.value }))}
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background"
-              />
-            </div>
-            <div>
+            <div className="sm:col-span-2">
               <label className="block text-sm font-semibold mb-1.5">Notes</label>
               <input
                 value={form.notes}
@@ -320,6 +307,7 @@ export default function TreatmentsPage() {
           <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-4 py-3 text-sm">
             Withdrawal days are auto-filled from standard guidance. Always confirm the
             exact medicine label or your veterinarian’s instruction before selling eggs.
+            Record the medicine cost under Expenses.
           </div>
 
           {error && (
