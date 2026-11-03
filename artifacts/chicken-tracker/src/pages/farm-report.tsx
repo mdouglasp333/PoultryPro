@@ -300,6 +300,52 @@ export default function FarmReportPage() {
     [stats],
   );
 
+  // Narrative helpers for revenue & expense sections
+  const revenueNarrative = useMemo(() => {
+    const s = stats;
+    if (s.revenue <= 0) {
+      return "No revenue was recorded in this period. Record egg, bird, cull, or manure sales to see a revenue breakdown and analysis.";
+    }
+    const sources = [
+      { name: "egg sales", value: s.eggRevenue },
+      { name: "bird sales", value: s.birdSalesRevenue },
+      { name: "cull sales", value: s.cullRevenue },
+      { name: "manure sales", value: s.pooRevenue },
+    ].filter((x) => x.value > 0);
+    const top = sources.sort((a, b) => b.value - a.value)[0];
+    const share = ((top.value / s.revenue) * 100).toFixed(0);
+    const diversified = sources.length > 1;
+    let text = `Total revenue of ${ugx(s.revenue)} was driven primarily by ${top.name}, which contributed ${ugx(top.value)} (${share}% of revenue).`;
+    if (diversified) {
+      text += ` The farm also earned income from ${sources.filter((x) => x !== top).map((x) => x.name).join(", ")}, providing a degree of income diversification beyond the core egg enterprise.`;
+    } else {
+      text += ` This period relied on a single income stream (${top.name}), which increases exposure to price or demand shocks in that channel.`;
+    }
+    if (s.eggRevenue === 0 && s.revenue > 0) {
+      text += " Notably, no egg revenue was recorded despite this being a layer operation — verify that egg sales were entered or that sales are being captured in the correct period.";
+    }
+    return text;
+  }, [stats]);
+
+  const expenseNarrative = useMemo(() => {
+    const s = stats;
+    if (s.expenseTotal <= 0) {
+      return "No expenses were recorded in this period. Record costs as they occur to enable cost control and accurate profit analysis.";
+    }
+    const top = s.topCategories[0];
+    const share = ((top[1] / s.expenseTotal) * 100).toFixed(0);
+    let text = `Total expenses of ${ugx(s.expenseTotal)} were dominated by “${top[0]}”, which accounted for ${ugx(top[1])} (${share}% of spending).`;
+    if (Number(share) > 50) {
+      text += " This high concentration means the farm’s cost structure is heavily exposed to movements in this single category — monitor it closely for savings or price negotiation opportunities.";
+    } else {
+      text += " Costs are reasonably spread across categories, reducing dependence on any single cost driver.";
+    }
+    if (s.feedKg > 0 && !s.topCategories.some(([c]) => c.toLowerCase().includes("feed"))) {
+      text += ` Important: ${s.feedKg.toFixed(1)} kg of feed was consumed but no feed-related expense appears in this period’s cost categories. Feed is typically the largest variable cost in layer production, so recording its cost is essential for a true picture of profitability.`;
+    }
+    return text;
+  }, [stats]);
+
   const insights = useMemo(() => {
     const out: { tone: "good" | "warn" | "info"; text: string }[] = [];
     const s = stats;
@@ -584,7 +630,8 @@ export default function FarmReportPage() {
           </div>
 
           <div className="bg-card border border-border rounded-2xl p-5">
-            <h3 className="font-semibold mb-3">Revenue breakdown</h3>
+            <h3 className="font-semibold mb-2">Revenue breakdown</h3>
+            <p className="text-sm text-muted-foreground leading-relaxed mb-3">{revenueNarrative}</p>
             <table className="w-full text-sm">
               <tbody>
                 <tr className="border-b border-border/60"><td className="py-2">Egg sales</td><td className="py-2 text-right font-medium">{ugx(stats.eggRevenue)}</td></tr>
@@ -596,7 +643,8 @@ export default function FarmReportPage() {
           </div>
 
           <div className="bg-card border border-border rounded-2xl p-5">
-            <h3 className="font-semibold mb-3">Expenses by category</h3>
+            <h3 className="font-semibold mb-2">Expenses by category</h3>
+            <p className="text-sm text-muted-foreground leading-relaxed mb-3">{expenseNarrative}</p>
             {stats.topCategories.length === 0 ? (
               <p className="text-sm text-muted-foreground">No expenses recorded in this period.</p>
             ) : (
