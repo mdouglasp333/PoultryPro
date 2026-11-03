@@ -152,10 +152,19 @@ function saleAmount(x: any): number {
 
 const PIE_COLORS = ["#10b981", "#f59e0b", "#3b82f6", "#ef4444", "#8b5cf6", "#14b8a6"];
 
+// Pick a random integer in [0, n)
+const pickVariant = (n: number) => Math.floor(Math.random() * n);
+
 export default function FarmReportPage() {
   const [period, setPeriod] = useState<Period>("monthly");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
+  // Random seed chosen once per page load so narrative phrasing varies between reports
+  const [narrativeSeed] = useState(() => ({
+    exec: pickVariant(3),
+    revenue: pickVariant(3),
+    expense: pickVariant(3),
+  }));
 
   const { data: records } = useGetDailyRecords();
   const { data: expenses } = useGetExpenses();
@@ -300,7 +309,25 @@ export default function FarmReportPage() {
     [stats],
   );
 
-  // Narrative helpers for revenue & expense sections
+  // Narrative builders with multiple phrasing variants
+  const execNarrative = useMemo(() => {
+    const s = stats;
+    const profitWord = s.profit >= 0 ? "profit" : "loss";
+    const variants = [
+      `During ${range.label}, the farm collected ${s.eggs.toLocaleString()} eggs and generated ${ugx(s.revenue)} in revenue against ${ugx(s.expenseTotal)} in expenses, resulting in a ${profitWord} of ${ugx(Math.abs(s.profit))}.`,
+      `For ${range.label}, egg output reached ${s.eggs.toLocaleString()} while revenue stood at ${ugx(s.revenue)} against costs of ${ugx(s.expenseTotal)}, leaving a ${profitWord} of ${ugx(Math.abs(s.profit))}.`,
+      `Across ${range.label}, the operation produced ${s.eggs.toLocaleString()} eggs, brought in ${ugx(s.revenue)}, and incurred ${ugx(s.expenseTotal)} in costs — a net ${profitWord} of ${ugx(Math.abs(s.profit))}.`,
+    ];
+    let text = variants[narrativeSeed.exec % variants.length];
+    if (s.recs.length > 0) {
+      text += ` Average daily collection was ${s.avgEggsPerDay.toFixed(0)} eggs with ${s.avgFeedPerDay.toFixed(1)} kg of feed consumed per day.`;
+    }
+    if (s.topCategories.length > 0) {
+      text += ` The largest cost driver was ${s.topCategories[0][0]} at ${ugx(s.topCategories[0][1])}.`;
+    }
+    return text;
+  }, [stats, range, narrativeSeed]);
+
   const revenueNarrative = useMemo(() => {
     const s = stats;
     if (s.revenue <= 0) {
@@ -315,7 +342,12 @@ export default function FarmReportPage() {
     const top = sources.sort((a, b) => b.value - a.value)[0];
     const share = ((top.value / s.revenue) * 100).toFixed(0);
     const diversified = sources.length > 1;
-    let text = `Total revenue of ${ugx(s.revenue)} was driven primarily by ${top.name}, which contributed ${ugx(top.value)} (${share}% of revenue).`;
+    const variants = [
+      `Total revenue of ${ugx(s.revenue)} was driven primarily by ${top.name}, which contributed ${ugx(top.value)} (${share}% of revenue).`,
+      `Revenue for this period totalled ${ugx(s.revenue)}, with ${top.name} leading at ${ugx(top.value)} — about ${share}% of the total.`,
+      `The farm generated ${ugx(s.revenue)} in revenue, of which ${top.name} accounted for the largest share (${ugx(top.value)}, or ${share}%).`,
+    ];
+    let text = variants[narrativeSeed.revenue % variants.length];
     if (diversified) {
       text += ` The farm also earned income from ${sources.filter((x) => x !== top).map((x) => x.name).join(", ")}, providing a degree of income diversification beyond the core egg enterprise.`;
     } else {
@@ -325,7 +357,7 @@ export default function FarmReportPage() {
       text += " Notably, no egg revenue was recorded despite this being a layer operation — verify that egg sales were entered or that sales are being captured in the correct period.";
     }
     return text;
-  }, [stats]);
+  }, [stats, narrativeSeed]);
 
   const expenseNarrative = useMemo(() => {
     const s = stats;
@@ -334,7 +366,12 @@ export default function FarmReportPage() {
     }
     const top = s.topCategories[0];
     const share = ((top[1] / s.expenseTotal) * 100).toFixed(0);
-    let text = `Total expenses of ${ugx(s.expenseTotal)} were dominated by “${top[0]}”, which accounted for ${ugx(top[1])} (${share}% of spending).`;
+    const variants = [
+      `Total expenses of ${ugx(s.expenseTotal)} were dominated by “${top[0]}”, which accounted for ${ugx(top[1])} (${share}% of spending).`,
+      `Spending this period reached ${ugx(s.expenseTotal)}, with “${top[0]}” as the leading cost at ${ugx(top[1])} — roughly ${share}% of the total.`,
+      `The farm incurred ${ugx(s.expenseTotal)} in costs, of which “${top[0]}” was the largest component (${ugx(top[1])}, or ${share}%).`,
+    ];
+    let text = variants[narrativeSeed.expense % variants.length];
     if (Number(share) > 50) {
       text += " This high concentration means the farm’s cost structure is heavily exposed to movements in this single category — monitor it closely for savings or price negotiation opportunities.";
     } else {
@@ -344,7 +381,7 @@ export default function FarmReportPage() {
       text += ` Important: ${s.feedKg.toFixed(1)} kg of feed was consumed but no feed-related expense appears in this period’s cost categories. Feed is typically the largest variable cost in layer production, so recording its cost is essential for a true picture of profitability.`;
     }
     return text;
-  }, [stats]);
+  }, [stats, narrativeSeed]);
 
   const insights = useMemo(() => {
     const out: { tone: "good" | "warn" | "info"; text: string }[] = [];
@@ -518,19 +555,7 @@ export default function FarmReportPage() {
 
           <div className="bg-card border border-border rounded-2xl p-5">
             <h3 className="font-semibold mb-2">Executive summary</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
-              During <strong>{range.label}</strong>, the farm collected <strong>{stats.eggs.toLocaleString()}</strong> eggs and generated <strong>{ugx(stats.revenue)}</strong> in revenue against <strong>{ugx(stats.expenseTotal)}</strong> in expenses, resulting in a {stats.profit >= 0 ? "profit" : "loss"} of <strong className={stats.profit >= 0 ? "text-green-700" : "text-red-700"}>{ugx(Math.abs(stats.profit))}</strong>.
-              {stats.recs.length > 0 && (
-                <>
-                  Average daily collection was <strong>{stats.avgEggsPerDay.toFixed(0)}</strong> eggs with <strong>{stats.avgFeedPerDay.toFixed(1)} kg</strong> of feed consumed per day.
-                </>
-              )}
-              {stats.topCategories.length > 0 && (
-                <>
-                  {" "}The largest cost driver was <strong>{stats.topCategories[0][0]}</strong> at {ugx(stats.topCategories[0][1])}.
-                </>
-              )}
-            </p>
+            <p className="text-sm text-muted-foreground leading-relaxed">{execNarrative}</p>
           </div>
 
           {stats.dailyTrend.length > 1 && (
