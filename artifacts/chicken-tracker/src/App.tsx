@@ -2,7 +2,6 @@ import { Switch, Route, Router as WouterRouter, useLocation, Link } from "wouter
 import { AnimatePresence, motion } from "framer-motion";
 import { QueryClient, QueryClientProvider, useQueryClient, QueryCache, MutationCache } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
-import { Pill } from "lucide-react";
 import Dashboard from "./pages/dashboard";
 import DailyRecords from "./pages/daily-records";
 import Report from "./pages/report";
@@ -78,15 +77,6 @@ function Router() {
         style={{ minHeight: "100%" }}
       >
         <WithdrawalBanner />
-        {location === "/" && (
-          <Link
-            href="/treatments"
-            className="fixed bottom-6 right-4 z-40 inline-flex items-center gap-2 px-4 py-3 bg-primary text-primary-foreground rounded-full shadow-lg font-semibold hover:opacity-90 transition-opacity"
-          >
-            <Pill className="w-5 h-5" />
-            Treatments
-          </Link>
-        )}
         <Switch>
           <Route path="/" component={Dashboard} />
           <Route path="/records" component={DailyRecords} />
