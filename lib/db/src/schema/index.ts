@@ -17,4 +17,3 @@ export * from "./transactions";
 export * from "./balances";
 export * from "./loans";
 export * from "./user-sessions";
-export * from "./treatments";

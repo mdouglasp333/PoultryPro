@@ -8,7 +8,6 @@ import Report from "./pages/report";
 import Expenses from "./pages/expenses";
 import FeedFormulationPage from "./pages/feed-formulation";
 import EggProductionPage from "./pages/egg-production";
-import TreatmentsPage from "./pages/treatments";
 import Settings from "./pages/settings";
 import UserManagement from "./pages/user-management";
 import FlocksPage from "./pages/flocks";
@@ -23,7 +22,6 @@ import ClientFarmsPage from "./pages/client-farms";
 import LoginPage from "./pages/login";
 import { FarmAmbience } from "./components/farm-ambience";
 import { Layout } from "./components/layout";
-import { WithdrawalBanner } from "./components/withdrawal-banner";
 import { AuthProvider, useAuth } from "./lib/auth";
 import { FlockProvider, useFlock } from "./lib/flock-context";
 import { OfflineProvider } from "./lib/offline-context";
@@ -76,7 +74,6 @@ function Router() {
         transition={{ duration: 0.16, ease: "easeOut" }}
         style={{ minHeight: "100%" }}
       >
-        <WithdrawalBanner />
         <Switch>
           <Route path="/" component={Dashboard} />
           <Route path="/records" component={DailyRecords} />
@@ -84,7 +81,6 @@ function Router() {
           <Route path="/expenses" component={Expenses} />
           <Route path="/feed" component={FeedFormulationPage} />
           <Route path="/production" component={EggProductionPage} />
-          <Route path="/treatments" component={TreatmentsPage} />
           <Route path="/settings" component={Settings} />
           <Route path="/users" component={UserManagement} />
           <Route path="/flocks" component={FlocksPage} />
