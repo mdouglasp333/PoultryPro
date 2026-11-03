@@ -19,6 +19,7 @@ import {
   Drumstick,
   HeartPulse,
   Pill,
+  Receipt,
 } from "lucide-react";
 
  type Period = "daily" | "weekly" | "monthly" | "quarterly" | "yearly" | "custom";
