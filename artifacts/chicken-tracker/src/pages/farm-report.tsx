@@ -76,7 +76,6 @@ function getRange(period: Period, customStart: string, customEnd: string) {
         }
         label = `${toISO(start)} to ${toISO(end)}`;
       } else {
-        // Custom dates not chosen yet — fall back to this month so the page never crashes.
         start = new Date(now.getFullYear(), now.getMonth(), 1);
         end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
         label = `${now.toLocaleString("en-GB", { month: "long", year: "numeric" })} (select custom dates)`;
@@ -123,13 +122,13 @@ function Trend({ current, previous }: { current: number; previous: number }) {
   return <span className="text-xs text-muted-foreground inline-flex items-center gap-1"><Minus className="w-3 h-3" /> Stable</span>;
 }
 
+// Egg and bird sales both store: date, totalUgx
 function saleDate(x: any): string {
-  const raw = x?.date ?? x?.saleDate ?? x?.createdAt ?? "";
-  return String(raw).split("T")[0];
+  return String(x?.date ?? x?.saleDate ?? x?.createdAt ?? "").split("T")[0];
 }
 
 function saleAmount(x: any): number {
-  return Number(x?.amountUgx ?? x?.totalAmountUgx ?? x?.totalPrice ?? x?.amount ?? 0) || 0;
+  return Number(x?.totalUgx ?? 0) || 0;
 }
 
 export default function FarmReportPage() {
@@ -166,8 +165,6 @@ export default function FarmReportPage() {
     const prevDeaths = sum(prevRecs, "deadBirdsToday");
     const feedKg = sum(recs, "feedConsumedKg");
 
-    // Sales revenue comes from the actual sales records; daily-record revenue
-    // is only used as a fallback when no sales records exist yet.
     const eggSalesInPeriod = (eggSales ?? []).filter((s: any) => inRange(saleDate(s), range.start, range.end));
     const birdSalesInPeriod = (birdSales ?? []).filter((s: any) => inRange(saleDate(s), range.start, range.end));
     const prevEggSales = (eggSales ?? []).filter((s: any) => inRange(saleDate(s), range.prevStart, range.prevEnd));
