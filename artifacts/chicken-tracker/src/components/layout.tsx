@@ -37,6 +37,7 @@ import {
   Clock,
   UserRound,
   Pill,
+  ClipboardList,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -66,6 +67,7 @@ const layerNavItems = [
   { href: "/egg-sales", label: "Egg Sales", icon: ShoppingCart },
   { href: "/bird-sales", label: "Bird Sales", icon: Drumstick },
   { href: "/report", label: "Reports", icon: FileBarChart2 },
+  { href: "/farm-report", label: "Farm Report", icon: ClipboardList },
   { href: "/settings", label: "Flock Settings", icon: Settings },
 ];
 
@@ -78,6 +80,7 @@ const broilerNavItems = [
   { href: "/feed", label: "Feed Formula", icon: TestTube },
   { href: "/bird-sales", label: "Bird Sales", icon: ShoppingCart },
   { href: "/report", label: "Reports", icon: FileBarChart2 },
+  { href: "/farm-report", label: "Farm Report", icon: ClipboardList },
   { href: "/settings", label: "Flock Settings", icon: Settings },
 ];
 
@@ -606,7 +609,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 {" "}To keep using PoultryPro after the trial, WhatsApp {SALES_CONTACT}.
               </span>
               <a href={salesWa} target="_blank" rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 bg-[#25D366] text-white rounded-full whitespace-nowrap">
+                className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 bg-[#25D366] text-white rounded-full whitespace-nowrap">
                 <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
               </a>
             </div>

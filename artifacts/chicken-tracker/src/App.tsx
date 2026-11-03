@@ -6,6 +6,7 @@ import "./pulse-fix.css";
 import Dashboard from "./pages/dashboard";
 import DailyRecords from "./pages/daily-records";
 import Report from "./pages/report";
+import FarmReportPage from "./pages/farm-report";
 import Expenses from "./pages/expenses";
 import FeedFormulationPage from "./pages/feed-formulation";
 import EggProductionPage from "./pages/egg-production";
@@ -82,6 +83,7 @@ function Router() {
           <Route path="/" component={Dashboard} />
           <Route path="/records" component={DailyRecords} />
           <Route path="/report" component={Report} />
+          <Route path="/farm-report" component={FarmReportPage} />
           <Route path="/expenses" component={Expenses} />
           <Route path="/feed" component={FeedFormulationPage} />
           <Route path="/production" component={EggProductionPage} />
