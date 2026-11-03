@@ -331,7 +331,7 @@ export default function TreatmentsPage() {
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-50"
+            className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
           >
             {saving
               ? "Saving…"
