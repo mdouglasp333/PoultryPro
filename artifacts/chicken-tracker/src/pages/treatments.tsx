@@ -39,9 +39,9 @@ function formatDate(d: string) {
 }
 
 const emptyForm = {
-  medicine: MEDICINES[0].name,
-  withdrawalDays: 7,
-  treatmentDate: today(),
+  medicine: "",
+  withdrawalDays: "",
+  treatmentDate: "",
   reason: "",
   birdsTreated: "",
   dose: "",
@@ -80,11 +80,12 @@ export default function TreatmentsPage() {
     setForm((f) => ({
       ...f,
       medicine: name,
-      withdrawalDays: preset?.days ?? f.withdrawalDays,
+      withdrawalDays: preset?.days != null ? String(preset.days) : f.withdrawalDays,
     }));
   }
 
   function withdrawalEndDate() {
+    if (!form.treatmentDate) return "";
     const d = new Date(form.treatmentDate + "T00:00:00");
     d.setDate(d.getDate() + Number(form.withdrawalDays || 0));
     return d.toISOString().split("T")[0];
@@ -94,7 +95,7 @@ export default function TreatmentsPage() {
     setEditingId(t.id);
     setForm({
       medicine: t.medicine,
-      withdrawalDays: t.withdrawalDays,
+      withdrawalDays: String(t.withdrawalDays),
       treatmentDate: t.treatmentDate,
       reason: t.reason ?? "",
       birdsTreated: t.birdsTreated ? String(t.birdsTreated) : "",
@@ -114,8 +115,12 @@ export default function TreatmentsPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!form.medicine.trim()) {
+    if (!form.medicine) {
       setError("Choose or enter a medicine.");
+      return;
+    }
+    if (!form.treatmentDate) {
+      setError("Choose the treatment date.");
       return;
     }
     setSaving(true);
@@ -217,9 +222,10 @@ export default function TreatmentsPage() {
               <select
                 value={form.medicine}
                 onChange={(e) => onMedicineChange(e.target.value)}
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background"
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background text-muted-foreground"
               >
-                {!medicineInList && (
+                <option value="">Select medicine</option>
+                {!medicineInList && form.medicine && (
                   <option value={form.medicine}>{form.medicine}</option>
                 )}
                 {MEDICINES.map((m) => (
@@ -235,8 +241,9 @@ export default function TreatmentsPage() {
                 type="number"
                 min={0}
                 value={form.withdrawalDays}
-                onChange={(e) => setForm((f) => ({ ...f, withdrawalDays: Number(e.target.value) }))}
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background"
+                onChange={(e) => setForm((f) => ({ ...f, withdrawalDays: e.target.value }))}
+                placeholder="e.g. 7"
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background placeholder:text-muted-foreground/60"
               />
             </div>
             <div>
@@ -254,7 +261,8 @@ export default function TreatmentsPage() {
                 type="date"
                 value={withdrawalEndDate()}
                 readOnly
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-muted"
+                placeholder="Select a treatment date"
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-muted placeholder:text-muted-foreground/60"
               />
             </div>
             <div>
@@ -263,7 +271,7 @@ export default function TreatmentsPage() {
                 value={form.reason}
                 onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
                 placeholder="e.g. Coccidiosis"
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background"
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background placeholder:text-muted-foreground/60"
               />
             </div>
             <div>
@@ -273,7 +281,8 @@ export default function TreatmentsPage() {
                 min={0}
                 value={form.birdsTreated}
                 onChange={(e) => setForm((f) => ({ ...f, birdsTreated: e.target.value }))}
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background"
+                placeholder="e.g. 200"
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background placeholder:text-muted-foreground/60"
               />
             </div>
             <div>
@@ -282,7 +291,7 @@ export default function TreatmentsPage() {
                 value={form.dose}
                 onChange={(e) => setForm((f) => ({ ...f, dose: e.target.value }))}
                 placeholder="e.g. 1 ml per litre"
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background"
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background placeholder:text-muted-foreground/60"
               />
             </div>
             <div>
@@ -291,7 +300,7 @@ export default function TreatmentsPage() {
                 value={form.route}
                 onChange={(e) => setForm((f) => ({ ...f, route: e.target.value }))}
                 placeholder="e.g. Drinking water"
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background"
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background placeholder:text-muted-foreground/60"
               />
             </div>
             <div className="sm:col-span-2">
@@ -299,7 +308,8 @@ export default function TreatmentsPage() {
               <input
                 value={form.notes}
                 onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
-                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background"
+                placeholder="e.g. Follow up in 3 days"
+                className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background placeholder:text-muted-foreground/60"
               />
             </div>
           </div>
