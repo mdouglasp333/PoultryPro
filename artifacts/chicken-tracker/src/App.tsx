@@ -2,6 +2,7 @@ import { Switch, Route, Router as WouterRouter, useLocation, Link } from "wouter
 import { AnimatePresence, motion } from "framer-motion";
 import { QueryClient, QueryClientProvider, useQueryClient, QueryCache, MutationCache } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
+import "./pulse-fix.css";
 import Dashboard from "./pages/dashboard";
 import DailyRecords from "./pages/daily-records";
 import Report from "./pages/report";

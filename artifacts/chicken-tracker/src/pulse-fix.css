@@ -1,0 +1,5 @@
+/* Force the expanding pulse on notification/status dots to be a circle,
+   so it matches the round dot instead of flashing as a square. */
+.animate-ping {
+  border-radius: 9999px !important;
+}
