@@ -22,6 +22,7 @@ import {
   HeartPulse,
   Pill,
   Receipt,
+  ShoppingCart,
 } from "lucide-react";
 
  type Period = "daily" | "weekly" | "monthly" | "quarterly" | "yearly" | "custom";
