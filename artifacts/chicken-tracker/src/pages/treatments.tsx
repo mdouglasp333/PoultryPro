@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Layout } from "@/components/layout";
-import { AlertTriangle, CheckCircle2, Pill, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Pill, Trash2, Pencil, X, ChevronDown, ChevronUp } from "lucide-react";
 
 const MEDICINES = [
   { name: "Amprolium (Anticoccidial)", days: 7 },
@@ -38,22 +38,26 @@ function formatDate(d: string) {
   });
 }
 
+const emptyForm = {
+  medicine: MEDICINES[0].name,
+  withdrawalDays: 7,
+  treatmentDate: today(),
+  reason: "",
+  birdsTreated: "",
+  dose: "",
+  route: "",
+  costUgx: "",
+  notes: "",
+};
+
 export default function TreatmentsPage() {
   const [treatments, setTreatments] = useState<Treatment[]>([]);
   const [active, setActive] = useState<any>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({
-    medicine: MEDICINES[0].name,
-    withdrawalDays: 7,
-    treatmentDate: today(),
-    reason: "",
-    birdsTreated: "",
-    dose: "",
-    route: "",
-    costUgx: "",
-    notes: "",
-  });
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const [form, setForm] = useState({ ...emptyForm });
 
   async function load() {
     try {
@@ -77,7 +81,7 @@ export default function TreatmentsPage() {
     setForm((f) => ({
       ...f,
       medicine: name,
-      withdrawalDays: preset?.days ?? form.withdrawalDays,
+      withdrawalDays: preset?.days ?? f.withdrawalDays,
     }));
   }
 
@@ -85,6 +89,28 @@ export default function TreatmentsPage() {
     const d = new Date(form.treatmentDate + "T00:00:00");
     d.setDate(d.getDate() + Number(form.withdrawalDays || 0));
     return d.toISOString().split("T")[0];
+  }
+
+  function startEdit(t: Treatment) {
+    setEditingId(t.id);
+    setForm({
+      medicine: t.medicine,
+      withdrawalDays: t.withdrawalDays,
+      treatmentDate: t.treatmentDate,
+      reason: t.reason ?? "",
+      birdsTreated: t.birdsTreated ? String(t.birdsTreated) : "",
+      dose: t.dose ?? "",
+      route: t.route ?? "",
+      costUgx: t.costUgx ? String(t.costUgx) : "",
+      notes: t.notes ?? "",
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setForm({ ...emptyForm });
+    setError("");
   }
 
   async function submit(e: React.FormEvent) {
@@ -96,8 +122,10 @@ export default function TreatmentsPage() {
     }
     setSaving(true);
     try {
-      const res = await fetch("/api/treatments", {
-        method: "POST",
+      const url = editingId ? `/api/treatments/${editingId}` : "/api/treatments";
+      const method = editingId ? "PUT" : "POST";
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify({
@@ -117,7 +145,8 @@ export default function TreatmentsPage() {
         setError(data.error || "Failed to save treatment.");
         return;
       }
-      setForm((f) => ({ ...f, reason: "", birdsTreated: "", dose: "", route: "", costUgx: "", notes: "" }));
+      setEditingId(null);
+      setForm({ ...emptyForm });
       await load();
     } catch {
       setError("Network error. Please try again.");
@@ -132,8 +161,11 @@ export default function TreatmentsPage() {
       method: "DELETE",
       credentials: "include",
     });
+    if (editingId === id) cancelEdit();
     await load();
   }
+
+  const medicineInList = MEDICINES.some((m) => m.name === form.medicine);
 
   return (
     <Layout>
@@ -169,6 +201,19 @@ export default function TreatmentsPage() {
           onSubmit={submit}
           className="bg-card border border-border rounded-2xl p-5 space-y-4"
         >
+          {editingId && (
+            <div className="flex items-center justify-between bg-blue-50 border border-blue-200 text-blue-800 rounded-xl px-4 py-2.5 text-sm">
+              <span>Editing an existing treatment record.</span>
+              <button
+                type="button"
+                onClick={cancelEdit}
+                className="inline-flex items-center gap-1 font-semibold hover:underline"
+              >
+                <X className="w-4 h-4" /> Cancel
+              </button>
+            </div>
+          )}
+
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-semibold mb-1.5">Medicine *</label>
@@ -177,6 +222,9 @@ export default function TreatmentsPage() {
                 onChange={(e) => onMedicineChange(e.target.value)}
                 className="w-full border border-border rounded-xl px-3 py-2.5 text-sm bg-background"
               >
+                {!medicineInList && (
+                  <option value={form.medicine}>{form.medicine}</option>
+                )}
                 {MEDICINES.map((m) => (
                   <option key={m.name} value={m.name}>{m.name}</option>
                 ))}
@@ -283,54 +331,95 @@ export default function TreatmentsPage() {
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-3 bg-primary text-primary-foreground rounded-xl font-semibold hover:opacity-90 transition-opacity disabled:opacity-50"
+            className="w-full py-3 bg-green-600 hover:bg-green-700 text-white rounded-xl font-semibold transition-colors disabled:opacity-50"
           >
-            {saving ? "Saving…" : "Save Treatment Record"}
+            {saving
+              ? "Saving…"
+              : editingId
+                ? "Update Treatment Record"
+                : "Save Treatment Record"}
           </button>
         </form>
 
-        <div className="space-y-3">
-          <h2 className="font-semibold">Treatment history</h2>
-          {treatments.length === 0 && (
-            <p className="text-sm text-muted-foreground">No treatment records yet.</p>
-          )}
-          {treatments.map((t) => {
-            const isActive = t.withdrawalEndDate >= today();
-            return (
-              <div
-                key={t.id}
-                className="bg-card border border-border rounded-2xl p-4 flex items-start justify-between gap-3"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-semibold">{t.medicine}</p>
-                    {isActive ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
-                        <AlertTriangle className="w-3 h-3" /> Withdrawal active
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">
-                        <CheckCircle2 className="w-3 h-3" /> Completed
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {formatDate(t.treatmentDate)} · {t.withdrawalDays} day(s) · ends{" "}
-                    {formatDate(t.withdrawalEndDate)}
-                  </p>
-                  {t.reason && <p className="text-sm mt-1">Reason: {t.reason}</p>}
-                  {t.notes && <p className="text-sm text-muted-foreground">{t.notes}</p>}
+        <div className="bg-card border border-border rounded-2xl overflow-hidden">
+          <button
+            onClick={() => setShowHistory((v) => !v)}
+            className="w-full flex items-center justify-between px-5 py-4 text-left hover:bg-muted/50 transition-colors"
+          >
+            <span className="font-semibold">
+              Treatment history ({treatments.length})
+            </span>
+            {showHistory ? (
+              <ChevronUp className="w-5 h-5 text-muted-foreground" />
+            ) : (
+              <ChevronDown className="w-5 h-5 text-muted-foreground" />
+            )}
+          </button>
+
+          {showHistory && (
+            <div className="px-5 pb-5">
+              {treatments.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No treatment records yet.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-muted-foreground border-b border-border">
+                        <th className="py-2 pr-3 font-semibold">Date</th>
+                        <th className="py-2 pr-3 font-semibold">Medicine</th>
+                        <th className="py-2 pr-3 font-semibold">Withdrawal ends</th>
+                        <th className="py-2 pr-3 font-semibold">Status</th>
+                        <th className="py-2 font-semibold text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {treatments.map((t) => {
+                        const isActive = t.withdrawalEndDate >= today();
+                        return (
+                          <tr key={t.id} className="border-b border-border/60 last:border-0">
+                            <td className="py-2.5 pr-3 whitespace-nowrap">{formatDate(t.treatmentDate)}</td>
+                            <td className="py-2.5 pr-3">{t.medicine}</td>
+                            <td className="py-2.5 pr-3 whitespace-nowrap">{formatDate(t.withdrawalEndDate)}</td>
+                            <td className="py-2.5 pr-3">
+                              {isActive ? (
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700">
+                                  <AlertTriangle className="w-3 h-3" /> Active
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-green-100 text-green-700">
+                                  <CheckCircle2 className="w-3 h-3" /> Completed
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5">
+                              <div className="flex items-center justify-end gap-1">
+                                <button
+                                  onClick={() => startEdit(t)}
+                                  className="p-2 rounded-lg text-blue-600 hover:bg-blue-50 transition-colors"
+                                  aria-label="Edit treatment"
+                                  title="Edit"
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </button>
+                                <button
+                                  onClick={() => remove(t.id)}
+                                  className="p-2 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
+                                  aria-label="Delete treatment"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-                <button
-                  onClick={() => remove(t.id)}
-                  className="p-2 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
-                  aria-label="Delete treatment"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            );
-          })}
+              )}
+            </div>
+          )}
         </div>
       </div>
     </Layout>
