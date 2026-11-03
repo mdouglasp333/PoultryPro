@@ -159,9 +159,9 @@ export default function FarmReportPage() {
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
   const [narrativeSeed] = useState(() => ({
-    exec: pickVariant(3),
-    revenue: pickVariant(3),
-    expense: pickVariant(3),
+    exec: pickVariant(5),
+    revenue: pickVariant(5),
+    expense: pickVariant(5),
   }));
 
   const { data: records } = useGetDailyRecords();
@@ -192,8 +192,9 @@ export default function FarmReportPage() {
     const deaths = sum(recs, "deadBirdsToday");
     const prevDeaths = sum(prevRecs, "deadBirdsToday");
     const feedKg = sum(recs, "feedConsumedKg");
+    // Feed cost is tracked for context only — it is NOT added to expenses,
+    // because raw material costs are already captured under Expenses.
     const feedCost = sum(recs, "feedCostUgx");
-    const prevFeedCost = sum(prevRecs, "feedCostUgx");
 
     const eggSalesInPeriod = (eggSales ?? []).filter((s: any) => inRange(saleDate(s), range.start, range.end));
     const birdSalesInPeriod = (birdSales ?? []).filter((s: any) => inRange(saleDate(s), range.start, range.end));
@@ -220,21 +221,15 @@ export default function FarmReportPage() {
 
     const expenseTotal = sum(exps, "amountUgx");
     const prevExpenseTotal = sum(prevExps, "amountUgx");
-    // Total cost includes recorded expenses plus feed cost captured in daily records
-    const totalCost = expenseTotal + feedCost;
-    const prevTotalCost = prevExpenseTotal + prevFeedCost;
-    const profit = revenue - totalCost;
-    const prevProfit = prevRevenue - prevTotalCost;
+    const profit = revenue - expenseTotal;
+    const prevProfit = prevRevenue - prevExpenseTotal;
 
     const byCategory: Record<string, number> = {};
     for (const e of exps) {
       const c = e.category || "Other";
       byCategory[c] = (byCategory[c] ?? 0) + (Number(e.amountUgx) || 0);
     }
-    if (feedCost > 0) {
-      byCategory["Feed (daily records)"] = (byCategory["Feed (daily records)"] ?? 0) + feedCost;
-    }
-    const topCategories = Object.entries(byCategory).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    const topCategories = Object.entries(byCategory).sort((a, b) => b[1] - a[1]).slice(0, 5);
 
     const bestDay = recs.length
       ? [...recs].sort((a, b) => (b.eggsCollected ?? 0) - (a.eggsCollected ?? 0))[0]
@@ -273,7 +268,6 @@ export default function FarmReportPage() {
       prevRevenue,
       expenseTotal,
       prevExpenseTotal,
-      totalCost,
       profit,
       prevProfit,
       topCategories,
@@ -291,7 +285,7 @@ export default function FarmReportPage() {
   const financialChartData = useMemo(
     () => [
       { name: "Revenue", value: stats.revenue },
-      { name: "Expenses", value: stats.totalCost },
+      { name: "Expenses", value: stats.expenseTotal },
       { name: "Profit", value: stats.profit },
     ],
     [stats],
@@ -317,14 +311,26 @@ export default function FarmReportPage() {
     [stats],
   );
 
+  // Executive summary: 5 variants, tone adapts to profit/loss
   const execNarrative = useMemo(() => {
     const s = stats;
-    const profitWord = s.profit >= 0 ? "profit" : "loss";
-    const variants = [
-      `During ${range.label}, the farm collected ${s.eggs.toLocaleString()} eggs and generated ${ugx(s.revenue)} in revenue against ${ugx(s.totalCost)} in total costs (including feed), resulting in a ${profitWord} of ${ugx(Math.abs(s.profit))}.`,
-      `For ${range.label}, egg output reached ${s.eggs.toLocaleString()} while revenue stood at ${ugx(s.revenue)} against costs of ${ugx(s.totalCost)} (expenses plus feed), leaving a ${profitWord} of ${ugx(Math.abs(s.profit))}.`,
-      `Across ${range.label}, the operation produced ${s.eggs.toLocaleString()} eggs, brought in ${ugx(s.revenue)}, and incurred ${ugx(s.totalCost)} in total costs including feed — a net ${profitWord} of ${ugx(Math.abs(s.profit))}.`,
-    ];
+    const isLoss = s.profit < 0;
+    const profitWord = isLoss ? "loss" : "profit";
+    const variants = isLoss
+      ? [
+          `During ${range.label}, the farm collected ${s.eggs.toLocaleString()} eggs and generated ${ugx(s.revenue)} in revenue against ${ugx(s.expenseTotal)} in expenses, resulting in a loss of ${ugx(Math.abs(s.profit))}. Immediate attention is needed on cost control and egg pricing.`,
+          `For ${range.label}, egg output reached ${s.eggs.toLocaleString()} while revenue stood at ${ugx(s.revenue)} against costs of ${ugx(s.expenseTotal)}, leaving a loss of ${ugx(Math.abs(s.profit))}. This signals an urgent need to review the biggest cost drivers and sales performance.`,
+          `Across ${range.label}, the operation produced ${s.eggs.toLocaleString()} eggs, brought in ${ugx(s.revenue)}, and incurred ${ugx(s.expenseTotal)} in costs — a net loss of ${ugx(Math.abs(s.profit))}. Management should act quickly to identify and reduce the main cost pressures.`,
+          `The farm recorded ${s.eggs.toLocaleString()} eggs and ${ugx(s.revenue)} in revenue this period, but expenses of ${ugx(s.expenseTotal)} outweighed income, producing a loss of ${ugx(Math.abs(s.profit))}. Cost discipline and pricing review are now priorities.`,
+          `With ${s.eggs.toLocaleString()} eggs collected and ${ugx(s.revenue)} earned, the farm still ended ${range.label} with a loss of ${ugx(Math.abs(s.profit))}. This is a clear signal to tighten cost control and improve revenue capture.`,
+        ]
+      : [
+          `During ${range.label}, the farm collected ${s.eggs.toLocaleString()} eggs and generated ${ugx(s.revenue)} in revenue against ${ugx(s.expenseTotal)} in expenses, resulting in a profit of ${ugx(s.profit)}.`,
+          `For ${range.label}, egg output reached ${s.eggs.toLocaleString()} while revenue stood at ${ugx(s.revenue)} against costs of ${ugx(s.expenseTotal)}, leaving a healthy profit of ${ugx(s.profit)}.`,
+          `Across ${range.label}, the operation produced ${s.eggs.toLocaleString()} eggs, brought in ${ugx(s.revenue)}, and incurred ${ugx(s.expenseTotal)} in costs — a net profit of ${ugx(s.profit)}.`,
+          `The farm recorded ${s.eggs.toLocaleString()} eggs and ${ugx(s.revenue)} in revenue this period, comfortably covering expenses of ${ugx(s.expenseTotal)} for a profit of ${ugx(s.profit)}.`,
+          `With ${s.eggs.toLocaleString()} eggs collected and ${ugx(s.revenue)} earned, the farm closed ${range.label} with a solid profit of ${ugx(s.profit)}.`,
+        ];
     let text = variants[narrativeSeed.exec % variants.length];
     if (s.recs.length > 0) {
       text += ` Average daily collection was ${s.avgEggsPerDay.toFixed(0)} eggs with ${s.avgFeedPerDay.toFixed(1)} kg of feed consumed per day.`;
@@ -335,6 +341,7 @@ export default function FarmReportPage() {
     return text;
   }, [stats, range, narrativeSeed]);
 
+  // Revenue narrative: 5 variants, tone adapts to concentration/diversification
   const revenueNarrative = useMemo(() => {
     const s = stats;
     if (s.revenue <= 0) {
@@ -353,6 +360,8 @@ export default function FarmReportPage() {
       `Total revenue of ${ugx(s.revenue)} was driven primarily by ${top.name}, which contributed ${ugx(top.value)} (${share}% of revenue).`,
       `Revenue for this period totalled ${ugx(s.revenue)}, with ${top.name} leading at ${ugx(top.value)} — about ${share}% of the total.`,
       `The farm generated ${ugx(s.revenue)} in revenue, of which ${top.name} accounted for the largest share (${ugx(top.value)}, or ${share}%).`,
+      `Income this period reached ${ugx(s.revenue)}, anchored by ${top.name} at ${ugx(top.value)} (${share}% of the mix).`,
+      `Of the ${ugx(s.revenue)} earned, ${top.name} was the dominant contributor at ${ugx(top.value)}, representing ${share}% of revenue.`,
     ];
     let text = variants[narrativeSeed.revenue % variants.length];
     if (diversified) {
@@ -366,26 +375,32 @@ export default function FarmReportPage() {
     return text;
   }, [stats, narrativeSeed]);
 
+  // Expense narrative: 5 variants, tone adapts to concentration and feed context
   const expenseNarrative = useMemo(() => {
     const s = stats;
-    if (s.totalCost <= 0) {
-      return "No expenses or feed costs were recorded in this period. Record costs as they occur to enable cost control and accurate profit analysis.";
+    if (s.expenseTotal <= 0) {
+      return "No expenses were recorded in this period. Record costs as they occur to enable cost control and accurate profit analysis.";
     }
     const top = s.topCategories[0];
-    const share = ((top[1] / s.totalCost) * 100).toFixed(0);
+    const share = ((top[1] / s.expenseTotal) * 100).toFixed(0);
+    const isLoss = s.profit < 0;
     const variants = [
-      `Total costs of ${ugx(s.totalCost)} (expenses plus feed) were dominated by “${top[0]}”, which accounted for ${ugx(top[1])} (${share}% of spending).`,
-      `Spending this period reached ${ugx(s.totalCost)} including feed, with “${top[0]}” as the leading cost at ${ugx(top[1])} — roughly ${share}% of the total.`,
-      `The farm incurred ${ugx(s.totalCost)} in total costs (expenses plus feed), of which “${top[0]}” was the largest component (${ugx(top[1])}, or ${share}%).`,
+      `Total expenses of ${ugx(s.expenseTotal)} were dominated by “${top[0]}”, which accounted for ${ugx(top[1])} (${share}% of spending).`,
+      `Spending this period reached ${ugx(s.expenseTotal)}, with “${top[0]}” as the leading cost at ${ugx(top[1])} — roughly ${share}% of the total.`,
+      `The farm incurred ${ugx(s.expenseTotal)} in costs, of which “${top[0]}” was the largest component (${ugx(top[1])}, or ${share}%).`,
+      `Costs totalled ${ugx(s.expenseTotal)} this period, with “${top[0]}” consuming the biggest share (${ugx(top[1])}, or ${share}%).`,
+      `Of the ${ugx(s.expenseTotal)} spent, “${top[0]}” stood out as the main cost driver at ${ugx(top[1])}, representing ${share}% of expenses.`,
     ];
     let text = variants[narrativeSeed.expense % variants.length];
     if (Number(share) > 50) {
-      text += " This high concentration means the farm’s cost structure is heavily exposed to movements in this single category — monitor it closely for savings or price negotiation opportunities.";
+      text += isLoss
+        ? " With the farm already in a loss position, this heavy cost concentration demands urgent action — negotiate prices, reduce waste, or find cheaper alternatives."
+        : " This high concentration means the farm’s cost structure is heavily exposed to movements in this single category — monitor it closely for savings or price negotiation opportunities.";
     } else {
       text += " Costs are reasonably spread across categories, reducing dependence on any single cost driver.";
     }
     if (s.feedCost > 0) {
-      text += ` Feed cost of ${ugx(s.feedCost)} from daily records is included in these figures, giving a truer picture of production economics.`;
+      text += ` For context, feed cost of ${ugx(s.feedCost)} was recorded in daily records; it is already reflected in the raw-material expenses and is not double-counted here.`;
     }
     return text;
   }, [stats, narrativeSeed]);
@@ -415,19 +430,18 @@ export default function FarmReportPage() {
       });
     }
 
-    if (s.totalCost > 0 && s.prevExpenseTotal + 0 > 0) {
-      const prevTotal = s.prevExpenseTotal; // feed cost for previous period not tracked here; keep simple
-      const diff = ((s.totalCost - prevTotal) / prevTotal) * 100;
+    if (s.expenseTotal > 0 && s.prevExpenseTotal > 0) {
+      const diff = ((s.expenseTotal - s.prevExpenseTotal) / s.prevExpenseTotal) * 100;
       out.push({
         tone: diff > 15 ? "warn" : "info",
-        text: `Total costs (including feed) are ${diff >= 0 ? "up" : "down"} ${Math.abs(diff).toFixed(0)}% versus the previous period.`,
+        text: `Expenses are ${diff >= 0 ? "up" : "down"} ${Math.abs(diff).toFixed(0)}% versus the previous period.`,
       });
     }
 
     if (s.topCategories.length > 0) {
       const [cat, amt] = s.topCategories[0];
-      const share = s.totalCost > 0 ? ((amt / s.totalCost) * 100).toFixed(0) : "0";
-      out.push({ tone: "info", text: `Your biggest cost area is “${cat}” at ${ugx(amt)} (${share}% of total costs).` });
+      const share = s.expenseTotal > 0 ? ((amt / s.expenseTotal) * 100).toFixed(0) : "0";
+      out.push({ tone: "info", text: `Your biggest cost area is “${cat}” at ${ugx(amt)} (${share}% of expenses).` });
     }
 
     const live = Number(summary?.currentLiveBirds) || 0;
@@ -548,9 +562,9 @@ export default function FarmReportPage() {
               <Trend current={stats.revenue} previous={stats.prevRevenue} />
             </div>
             <div className="bg-card border border-border rounded-2xl p-4">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground"><Receipt className="w-4 h-4" /> Expenses (incl. feed)</div>
-              <p className="text-2xl font-bold mt-1">{ugx(stats.totalCost)}</p>
-              <Trend current={stats.totalCost} previous={stats.prevExpenseTotal} />
+              <div className="flex items-center gap-2 text-sm text-muted-foreground"><Receipt className="w-4 h-4" /> Expenses</div>
+              <p className="text-2xl font-bold mt-1">{ugx(stats.expenseTotal)}</p>
+              <Trend current={stats.expenseTotal} previous={stats.prevExpenseTotal} />
             </div>
             <div className="bg-card border border-border rounded-2xl p-4">
               <div className="flex items-center gap-2 text-sm text-muted-foreground"><TrendingUp className="w-4 h-4" /> Profit / Loss</div>
