@@ -36,6 +36,7 @@ import {
   MessageCircle,
   Clock,
   UserRound,
+  Pill,
 } from "lucide-react";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
@@ -62,6 +63,7 @@ const layerNavItems = [
   { href: "/feed", label: "Feed Formula", icon: TestTube },
   { href: "/production", label: "Egg Production", icon: Egg },
   { href: "/egg-sales", label: "Egg Sales", icon: ShoppingCart },
+  { href: "/treatments", label: "Treatments", icon: Pill },
   { href: "/bird-sales", label: "Bird Sales", icon: Drumstick },
   { href: "/report", label: "Reports", icon: FileBarChart2 },
   { href: "/settings", label: "Flock Settings", icon: Settings },
@@ -622,112 +624,20 @@ export function Layout({ children }: { children: ReactNode }) {
       {blockedMsg && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50" onClick={() => setBlockedMsg(null)} />
-          <div className="relative w-full max-w-sm bg-card rounded-2xl shadow-2xl border border-border p-6 text-center">
-            <div className="mx-auto w-12 h-12 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center mb-3">
-              <Clock className="w-6 h-6" />
-            </div>
-            <h2 className="text-lg font-display font-bold text-foreground mb-2">Not saved</h2>
-            <p className="text-sm text-muted-foreground mb-5">{blockedMsg}</p>
-            <div className="flex flex-col gap-2">
-              <a href={salesWa} target="_blank" rel="noreferrer"
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#25D366] text-white text-sm font-semibold">
-                <MessageCircle className="w-4 h-4" /> WhatsApp {SALES_CONTACT}
-              </a>
-              <button onClick={() => setBlockedMsg(null)}
-                className="w-full py-2.5 rounded-xl border border-border text-sm font-medium text-foreground hover:bg-muted">
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {nameModalOpen && <ChangeUsernameModal onClose={() => setNameModalOpen(false)} />}
-
-      {/* ── Change Password Modal ── */}
-      {pwModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50" onClick={() => { setPwModalOpen(false); resetPwModal(); }} />
-          <div className="relative bg-card rounded-2xl shadow-2xl border border-border w-full max-w-sm p-6 z-10">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                <KeyRound className="w-5 h-5 text-primary" />
-              </div>
-              <div>
-                <h2 className="text-lg font-display font-bold text-foreground">Change Password</h2>
-                <p className="text-xs text-muted-foreground">Update your account password</p>
-              </div>
-              <button onClick={() => { setPwModalOpen(false); resetPwModal(); }} className="ml-auto p-1.5 rounded-lg hover:bg-muted text-muted-foreground transition-colors">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {pwSuccess ? (
-              <div className="flex flex-col items-center gap-3 py-6 text-center">
-                <CheckCircle2 className="w-12 h-12 text-green-500" />
-                <p className="font-semibold text-foreground">Password changed successfully!</p>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1.5">Current Password</label>
-                  <div className="relative">
-                    <input
-                      type={pwShowCurrent ? "text" : "password"}
-                      value={pwCurrent}
-                      onChange={e => setPwCurrent(e.target.value)}
-                      placeholder="Enter current password"
-                      className="w-full px-4 py-2.5 pr-10 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-sm"
-                    />
-                    <button type="button" onClick={() => setPwShowCurrent(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                      {pwShowCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1.5">New Password</label>
-                  <div className="relative">
-                    <input
-                      type={pwShowNew ? "text" : "password"}
-                      value={pwNew}
-                      onChange={e => setPwNew(e.target.value)}
-                      placeholder="At least 6 characters"
-                      className="w-full px-4 py-2.5 pr-10 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-sm"
-                    />
-                    <button type="button" onClick={() => setPwShowNew(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
-                      {pwShowNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1.5">Confirm New Password</label>
-                  <input
-                    type="password"
-                    value={pwConfirm}
-                    onChange={e => setPwConfirm(e.target.value)}
-                    placeholder="Repeat new password"
-                    className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-sm"
-                  />
-                </div>
-
-                {pwError && (
-                  <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">{pwError}</p>
-                )}
-
-                <button
-                  onClick={handleChangePassword}
-                  disabled={pwLoading}
-                  className="w-full py-2.5 bg-primary text-primary-foreground rounded-xl font-medium shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all disabled:opacity-50 disabled:translate-y-0 text-sm"
-                >
-                  {pwLoading ? "Updating…" : "Update Password"}
-                </button>
-              </div>
-            )}
+          <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-sm p-5 text-center space-y-4">
+            <AlertTriangle className="w-10 h-10 mx-auto text-red-500" />
+            <p className="text-sm text-muted-foreground">{blockedMsg}</p>
+            <button
+              onClick={() => setBlockedMsg(null)}
+              className="w-full py-2.5 bg-primary text-primary-foreground rounded-xl font-semibold"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}
     </div>
   );
 }
+
+export default Layout;
