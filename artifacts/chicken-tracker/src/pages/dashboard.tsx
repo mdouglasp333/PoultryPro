@@ -65,14 +65,14 @@ function layerFeedPerBird(ageWeeks: number): number {
 // Boundaries match formula startWeek values → phase transitions align with
 // the age display (e.g. Pre Peak shows only after display reads "20 weeks").
 function koudijsFeedPhase(ageWeeks: number): string {
-  if (ageWeeks <  1) return "Pre Starter"; // days 0–6 (first 7 days)
-  if (ageWeeks <  7) return "Starter";     // display weeks 1–6
-  if (ageWeeks < 11) return "Grower";      // display weeks 7–10
-  if (ageWeeks < 18) return "Developer";   // display weeks 11–17
-  if (ageWeeks < 20) return "Pre Layer";   // display weeks 18–19
-  if (ageWeeks < 29) return "Pre Peak";    // display weeks 20–28
-  if (ageWeeks < 46) return "Layer 1";     // display weeks 29–45
-  return "Layer 2";                        // display weeks 46+
+  if (ageWeeks <  1) return "Pre Starter"; // days 0–6
+  if (ageWeeks <  6) return "Starter";     // weeks 1–5
+  if (ageWeeks < 10) return "Grower";      // weeks 6–9
+  if (ageWeeks < 17) return "Developer";   // weeks 10–16
+  if (ageWeeks < 19) return "Pre Layer";   // weeks 17–18
+  if (ageWeeks < 28) return "Pre Peak";    // weeks 19–27
+  if (ageWeeks < 45) return "Layer 1";     // weeks 28–44
+  return "Layer 2";                        // weeks 45+
 }
 
 // ── Hendrix 5-phase system ────────────────────────────────────────────────────
@@ -249,7 +249,7 @@ export default function Dashboard() {
             {/* LIVE dot */}
             <div className="flex items-center gap-1.5 mb-0.5">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                <span className="animate-ping absolute inline-flex h-full w-full bg-green-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500" />
               </span>
               <p className="text-[10px] text-green-600 font-bold uppercase tracking-widest">Live Birds</p>
@@ -518,8 +518,7 @@ export default function Dashboard() {
                     tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }}
                   />
                   <YAxis
-                    axisLine={false} tickLine={false} width={44}
-                    tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
+                    axisLine={false} tickLine={false}
                     tickFormatter={fmt}
                   />
                   <Tooltip
@@ -775,13 +774,13 @@ export default function Dashboard() {
         // Phase progress list — boundaries match formula startWeek/endWeek values
         const koudijsPhases = [
           { label: "Pre Starter", startW: 0,  endW: 1  },
-          { label: "Starter",     startW: 1,  endW: 7  },
-          { label: "Grower",      startW: 7,  endW: 11 },
-          { label: "Developer",   startW: 11, endW: 18 },
-          { label: "Pre Layer",   startW: 18, endW: 20 },
-          { label: "Pre Peak",    startW: 20, endW: 29 },
-          { label: "Layer 1",     startW: 29, endW: 46 },
-          { label: "Layer 2",     startW: 46, endW: 80 },
+          { label: "Starter",     startW: 1,  endW: 6  },
+          { label: "Grower",      startW: 6,  endW: 10 },
+          { label: "Developer",   startW: 10, endW: 17 },
+          { label: "Pre Layer",   startW: 17, endW: 19 },
+          { label: "Pre Peak",    startW: 19, endW: 28 },
+          { label: "Layer 1",     startW: 28, endW: 45 },
+          { label: "Layer 2",     startW: 45, endW: 80 },
         ];
         const hendrixPhases = [
           { label: "Chick",    startW: 0,  endW: 8  },
