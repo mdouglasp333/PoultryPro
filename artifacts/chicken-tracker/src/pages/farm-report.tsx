@@ -29,6 +29,10 @@ import {
 
 const toISO = (d: Date) => d.toISOString().split("T")[0];
 
+// Normalise any date value ("2026-11-03" or "2026-11-03T00:00:00.000Z") to "YYYY-MM-DD"
+// so period filtering never misses the last day of a range.
+const dayOf = (v: any) => String(v ?? "").split("T")[0];
+
 function getRange(period: Period, customStart: string, customEnd: string) {
   const now = new Date();
   let start: Date;
@@ -124,7 +128,7 @@ function Trend({ current, previous }: { current: number; previous: number }) {
 
 // Egg and bird sales both store: date, totalUgx
 function saleDate(x: any): string {
-  return String(x?.date ?? x?.saleDate ?? x?.createdAt ?? "").split("T")[0];
+  return dayOf(x?.date ?? x?.saleDate ?? x?.createdAt ?? "");
 }
 
 function saleAmount(x: any): number {
@@ -152,10 +156,11 @@ export default function FarmReportPage() {
   );
 
   const stats = useMemo(() => {
-    const recs = (records ?? []).filter((r: any) => inRange(r.date, range.start, range.end));
-    const exps = (expenses ?? []).filter((e: any) => inRange(e.date, range.start, range.end));
-    const prevRecs = (records ?? []).filter((r: any) => inRange(r.date, range.prevStart, range.prevEnd));
-    const prevExps = (expenses ?? []).filter((e: any) => inRange(e.date, range.prevStart, range.prevEnd));
+    // Eggs collected must match the "Eggs collected" field entered in Daily Records.
+    const recs = (records ?? []).filter((r: any) => inRange(dayOf(r.date), range.start, range.end));
+    const exps = (expenses ?? []).filter((e: any) => inRange(dayOf(e.date), range.start, range.end));
+    const prevRecs = (records ?? []).filter((r: any) => inRange(dayOf(r.date), range.prevStart, range.prevEnd));
+    const prevExps = (expenses ?? []).filter((e: any) => inRange(dayOf(e.date), range.prevStart, range.prevEnd));
 
     const sum = (arr: any[], key: string) => arr.reduce((t, x) => t + (Number(x[key]) || 0), 0);
 
@@ -205,10 +210,10 @@ export default function FarmReportPage() {
       : null;
 
     const periodTreatments = (treatments ?? []).filter((t: any) =>
-      inRange(t.treatmentDate, range.start, range.end),
+      inRange(dayOf(t.treatmentDate), range.start, range.end),
     );
     const activeWithdrawal = (treatments ?? []).find(
-      (t: any) => t.withdrawalEndDate >= toISO(new Date()),
+      (t: any) => dayOf(t.withdrawalEndDate) >= toISO(new Date()),
     );
 
     return {
