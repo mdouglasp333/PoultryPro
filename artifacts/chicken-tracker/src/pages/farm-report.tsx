@@ -27,10 +27,12 @@ import {
 
  type Period = "daily" | "weekly" | "monthly" | "quarterly" | "yearly" | "custom";
 
-const toISO = (d: Date) => d.toISOString().split("T")[0];
+// Use the device's LOCAL calendar day (not UTC) so "Today" always matches
+// the day the farmer is recording data for.
+const toISO = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 // Normalise any date value ("2026-11-03" or "2026-11-03T00:00:00.000Z") to "YYYY-MM-DD"
-// so period filtering never misses the last day of a range.
 const dayOf = (v: any) => String(v ?? "").split("T")[0];
 
 function getRange(period: Period, customStart: string, customEnd: string) {
@@ -156,11 +158,10 @@ export default function FarmReportPage() {
   );
 
   const stats = useMemo(() => {
-    // Eggs collected must match the "Eggs collected" field entered in Daily Records.
-    const recs = (records ?? []).filter((r: any) => inRange(dayOf(r.date), range.start, range.end));
-    const exps = (expenses ?? []).filter((e: any) => inRange(dayOf(e.date), range.start, range.end));
-    const prevRecs = (records ?? []).filter((r: any) => inRange(dayOf(r.date), range.prevStart, range.prevEnd));
-    const prevExps = (expenses ?? []).filter((e: any) => inRange(dayOf(e.date), range.prevStart, range.prevEnd));
+  const recs = (records ?? []).filter((r: any) => inRange(dayOf(r.date), range.start, range.end));
+  const exps = (expenses ?? []).filter((e: any) => inRange(dayOf(e.date), range.start, range.end));
+  const prevRecs = (records ?? []).filter((r: any) => inRange(dayOf(r.date), range.prevStart, range.prevEnd));
+  const prevExps = (expenses ?? []).filter((e: any) => inRange(dayOf(e.date), range.prevStart, range.prevEnd));
 
     const sum = (arr: any[], key: string) => arr.reduce((t, x) => t + (Number(x[key]) || 0), 0);
 
