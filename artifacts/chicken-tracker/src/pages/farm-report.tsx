@@ -4,6 +4,8 @@ import {
   useGetDailyRecords,
   useGetExpenses,
   useGetSummary,
+  useGetEggSales,
+  useGetBirdSales,
   customFetch,
 } from "@workspace/api-client-react";
 import { useQuery } from "@tanstack/react-query";
@@ -62,10 +64,23 @@ function getRange(period: Period, customStart: string, customEnd: string) {
       end = new Date(now.getFullYear(), 11, 31);
       label = String(now.getFullYear());
       break;
-    default:
-      start = new Date(customStart + "T00:00:00");
-      end = new Date(customEnd + "T00:00:00");
-      label = `${customStart} to ${customEnd}`;
+    default: {
+      if (customStart && customEnd) {
+        start = new Date(customStart + "T00:00:00");
+        end = new Date(customEnd + "T00:00:00");
+        if (end.getTime() < start.getTime()) {
+          const tmp = start;
+          start = end;
+          end = tmp;
+        }
+        label = `${toISO(start)} to ${toISO(end)}`;
+      } else {
+        // Custom dates not chosen yet — fall back to this month so the page never crashes.
+        start = new Date(now.getFullYear(), now.getMonth(), 1);
+        end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        label = `${now.toLocaleString("en-GB", { month: "long", year: "numeric" })} (select custom dates)`;
+      }
+    }
   }
 
   const days = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86400000) + 1);
@@ -107,6 +122,15 @@ function Trend({ current, previous }: { current: number; previous: number }) {
   return <span className="text-xs text-muted-foreground inline-flex items-center gap-1"><Minus className="w-3 h-3" /> Stable</span>;
 }
 
+function saleDate(x: any): string {
+  const raw = x?.date ?? x?.saleDate ?? x?.createdAt ?? "";
+  return String(raw).split("T")[0];
+}
+
+function saleAmount(x: any): number {
+  return Number(x?.amountUgx ?? x?.totalAmountUgx ?? x?.totalPrice ?? x?.amount ?? 0) || 0;
+}
+
 export default function FarmReportPage() {
   const [period, setPeriod] = useState<Period>("monthly");
   const [customStart, setCustomStart] = useState("");
@@ -115,6 +139,8 @@ export default function FarmReportPage() {
   const { data: records } = useGetDailyRecords();
   const { data: expenses } = useGetExpenses();
   const { data: summary } = useGetSummary();
+  const { data: eggSales } = useGetEggSales();
+  const { data: birdSales } = useGetBirdSales();
   const { data: treatments } = useQuery({
     queryKey: ["/api/treatments"],
     queryFn: () => customFetch<any[]>("/api/treatments"),
@@ -138,12 +164,32 @@ export default function FarmReportPage() {
     const deaths = sum(recs, "deadBirdsToday");
     const prevDeaths = sum(prevRecs, "deadBirdsToday");
     const feedKg = sum(recs, "feedConsumedKg");
-    const eggRevenue = sum(recs, "eggRevenueUgx");
+
+    // Sales revenue comes from the actual sales records; daily-record revenue
+    // is only used as a fallback when no sales records exist yet.
+    const eggSalesInPeriod = (eggSales ?? []).filter((s: any) => inRange(saleDate(s), range.start, range.end));
+    const birdSalesInPeriod = (birdSales ?? []).filter((s: any) => inRange(saleDate(s), range.start, range.end));
+    const prevEggSales = (eggSales ?? []).filter((s: any) => inRange(saleDate(s), range.prevStart, range.prevEnd));
+    const prevBirdSales = (birdSales ?? []).filter((s: any) => inRange(saleDate(s), range.prevStart, range.prevEnd));
+
+    const eggSalesRevenue = eggSalesInPeriod.reduce((t, s) => t + saleAmount(s), 0);
+    const birdSalesRevenue = birdSalesInPeriod.reduce((t, s) => t + saleAmount(s), 0);
+    const prevEggSalesRevenue = prevEggSales.reduce((t, s) => t + saleAmount(s), 0);
+    const prevBirdSalesRevenue = prevBirdSales.reduce((t, s) => t + saleAmount(s), 0);
+
     const cullRevenue = sum(recs, "cullRevenueUgx");
     const pooRevenue = sum(recs, "pooRevenueUgx");
-    const revenue = eggRevenue + cullRevenue + pooRevenue;
-    const prevRevenue =
-      sum(prevRecs, "eggRevenueUgx") + sum(prevRecs, "cullRevenueUgx") + sum(prevRecs, "pooRevenueUgx");
+    const legacyEggRevenue = sum(recs, "eggRevenueUgx");
+
+    const eggRevenue = eggSalesRevenue > 0 ? eggSalesRevenue : legacyEggRevenue;
+    const revenue = eggRevenue + birdSalesRevenue + cullRevenue + pooRevenue;
+
+    const prevCullRevenue = sum(prevRecs, "cullRevenueUgx");
+    const prevPooRevenue = sum(prevRecs, "pooRevenueUgx");
+    const prevLegacyEggRevenue = sum(prevRecs, "eggRevenueUgx");
+    const prevEggRevenue = prevEggSalesRevenue > 0 ? prevEggSalesRevenue : prevLegacyEggRevenue;
+    const prevRevenue = prevEggRevenue + prevBirdSalesRevenue + prevCullRevenue + prevPooRevenue;
+
     const expenseTotal = sum(exps, "amountUgx");
     const prevExpenseTotal = sum(prevExps, "amountUgx");
     const profit = revenue - expenseTotal;
@@ -176,6 +222,7 @@ export default function FarmReportPage() {
       prevDeaths,
       feedKg,
       eggRevenue,
+      birdSalesRevenue,
       cullRevenue,
       pooRevenue,
       revenue,
@@ -188,10 +235,12 @@ export default function FarmReportPage() {
       bestDay,
       periodTreatments,
       activeWithdrawal,
+      eggSalesCount: eggSalesInPeriod.length,
+      birdSalesCount: birdSalesInPeriod.length,
       avgEggsPerDay: recs.length ? eggs / recs.length : 0,
       avgFeedPerDay: recs.length ? feedKg / recs.length : 0,
     };
-  }, [records, expenses, treatments, range]);
+  }, [records, expenses, treatments, eggSales, birdSales, range]);
 
   const insights = useMemo(() => {
     const out: { tone: "good" | "warn" | "info"; text: string }[] = [];
@@ -378,7 +427,21 @@ export default function FarmReportPage() {
                   <><CheckCircle2 className="w-4 h-4 text-green-600" /> No active egg withdrawal</>
                 )}
               </div>
+              <div className="flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-blue-500" /> Egg sales recorded: <strong>{stats.eggSalesCount}</strong></div>
+              <div className="flex items-center gap-2"><Drumstick className="w-4 h-4 text-orange-500" /> Bird sales recorded: <strong>{stats.birdSalesCount}</strong></div>
             </div>
+          </div>
+
+          <div className="bg-card border border-border rounded-2xl p-5">
+            <h3 className="font-semibold mb-3">Revenue breakdown</h3>
+            <table className="w-full text-sm">
+              <tbody>
+                <tr className="border-b border-border/60"><td className="py-2">Egg sales</td><td className="py-2 text-right font-medium">{ugx(stats.eggRevenue)}</td></tr>
+                <tr className="border-b border-border/60"><td className="py-2">Bird sales</td><td className="py-2 text-right font-medium">{ugx(stats.birdSalesRevenue)}</td></tr>
+                <tr className="border-b border-border/60"><td className="py-2">Cull sales</td><td className="py-2 text-right font-medium">{ugx(stats.cullRevenue)}</td></tr>
+                <tr><td className="py-2">Manure sales</td><td className="py-2 text-right font-medium">{ugx(stats.pooRevenue)}</td></tr>
+              </tbody>
+            </table>
           </div>
 
           <div className="bg-card border border-border rounded-2xl p-5">
