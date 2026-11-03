@@ -37,11 +37,11 @@ const queryClient = new QueryClient({
       if ((error as any)?.status === 401) dispatchUnauthorized();
     },
   }),
-  mutationCache: {
+  mutationCache: new MutationCache({
     onError: (error) => {
       if ((error as any)?.status === 401) dispatchUnauthorized();
     },
-  },
+  }),
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
