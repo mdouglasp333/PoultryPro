@@ -24,15 +24,29 @@ import {
   Receipt,
   ShoppingCart,
 } from "lucide-react";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  Legend,
+  PieChart,
+  Pie,
+  Cell,
+  AreaChart,
+  Area,
+} from "recharts";
 
  type Period = "daily" | "weekly" | "monthly" | "quarterly" | "yearly" | "custom";
 
-// Use the device's LOCAL calendar day (not UTC) so "Today" always matches
-// the day the farmer is recording data for.
 const toISO = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-// Normalise any date value ("2026-11-03" or "2026-11-03T00:00:00.000Z") to "YYYY-MM-DD"
 const dayOf = (v: any) => String(v ?? "").split("T")[0];
 
 function getRange(period: Period, customStart: string, customEnd: string) {
@@ -128,7 +142,6 @@ function Trend({ current, previous }: { current: number; previous: number }) {
   return <span className="text-xs text-muted-foreground inline-flex items-center gap-1"><Minus className="w-3 h-3" /> Stable</span>;
 }
 
-// Egg and bird sales both store: date, totalUgx
 function saleDate(x: any): string {
   return dayOf(x?.date ?? x?.saleDate ?? x?.createdAt ?? "");
 }
@@ -136,6 +149,8 @@ function saleDate(x: any): string {
 function saleAmount(x: any): number {
   return Number(x?.totalUgx ?? 0) || 0;
 }
+
+const PIE_COLORS = ["#10b981", "#f59e0b", "#3b82f6", "#ef4444", "#8b5cf6", "#14b8a6"];
 
 export default function FarmReportPage() {
   const [period, setPeriod] = useState<Period>("monthly");
@@ -217,6 +232,15 @@ export default function FarmReportPage() {
       (t: any) => dayOf(t.withdrawalEndDate) >= toISO(new Date()),
     );
 
+    const dailyTrend = recs
+      .slice()
+      .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+      .map((r: any) => ({
+        date: dayOf(r.date).slice(5),
+        eggs: Number(r.eggsCollected) || 0,
+        feed: Number(r.feedConsumedKg) || 0,
+      }));
+
     return {
       recs,
       exps,
@@ -243,8 +267,38 @@ export default function FarmReportPage() {
       birdSalesCount: birdSalesInPeriod.length,
       avgEggsPerDay: recs.length ? eggs / recs.length : 0,
       avgFeedPerDay: recs.length ? feedKg / recs.length : 0,
+      dailyTrend,
     };
   }, [records, expenses, treatments, eggSales, birdSales, range]);
+
+  const financialChartData = useMemo(
+    () => [
+      { name: "Revenue", value: stats.revenue },
+      { name: "Expenses", value: stats.expenseTotal },
+      { name: "Profit", value: stats.profit },
+    ],
+    [stats],
+  );
+
+  const expensePieData = useMemo(
+    () =>
+      stats.topCategories.map(([name, value]) => ({
+        name,
+        value,
+      })),
+    [stats],
+  );
+
+  const revenuePieData = useMemo(
+    () =>
+      [
+        { name: "Egg sales", value: stats.eggRevenue },
+        { name: "Bird sales", value: stats.birdSalesRevenue },
+        { name: "Cull sales", value: stats.cullRevenue },
+        { name: "Manure sales", value: stats.pooRevenue },
+      ].filter((d) => d.value > 0),
+    [stats],
+  );
 
   const insights = useMemo(() => {
     const out: { tone: "good" | "warn" | "info"; text: string }[] = [];
@@ -414,6 +468,99 @@ export default function FarmReportPage() {
               </p>
               <Trend current={stats.profit} previous={stats.prevProfit} />
             </div>
+          </div>
+
+          <div className="bg-card border border-border rounded-2xl p-5">
+            <h3 className="font-semibold mb-2">Executive summary</h3>
+            <p className="text-sm text-muted-foreground leading-relaxed">
+              During <strong>{range.label}</strong>, the farm collected <strong>{stats.eggs.toLocaleString()}</strong> eggs and generated <strong>{ugx(stats.revenue)}</strong> in revenue against <strong>{ugx(stats.expenseTotal)}</strong> in expenses, resulting in a {stats.profit >= 0 ? "profit" : "loss"} of <strong className={stats.profit >= 0 ? "text-green-700" : "text-red-700"}>{ugx(Math.abs(stats.profit))}</strong>.
+              {stats.recs.length > 0 && (
+                <>
+                  Average daily collection was <strong>{stats.avgEggsPerDay.toFixed(0)}</strong> eggs with <strong>{stats.avgFeedPerDay.toFixed(1)} kg</strong> of feed consumed per day.
+                </>
+              )}
+              {stats.topCategories.length > 0 && (
+                <>
+                  {" "}The largest cost driver was <strong>{stats.topCategories[0][0]}</strong> at {ugx(stats.topCategories[0][1])}.
+                </>
+              )}
+            </p>
+          </div>
+
+          {stats.dailyTrend.length > 1 && (
+            <div className="bg-card border border-border rounded-2xl p-5">
+              <h3 className="font-semibold mb-3">Egg production & feed trend</h3>
+              <ResponsiveContainer width="100%" height={260}>
+                <AreaChart data={stats.dailyTrend}>
+                  <defs>
+                    <linearGradient id="eggGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.6} />
+                      <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.05} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="date" fontSize={11} />
+                  <YAxis yAxisId="left" fontSize={11} />
+                  <YAxis yAxisId="right" orientation="right" fontSize={11} />
+                  <Tooltip />
+                  <Legend />
+                  <Area yAxisId="left" type="monotone" dataKey="eggs" name="Eggs collected" stroke="#f59e0b" fill="url(#eggGrad)" />
+                  <Line yAxisId="right" type="monotone" dataKey="feed" name="Feed (kg)" stroke="#3b82f6" dot={false} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          <div className="bg-card border border-border rounded-2xl p-5">
+            <h3 className="font-semibold mb-3">Revenue vs expenses vs profit</h3>
+            <ResponsiveContainer width="100%" height={240}>
+              <BarChart data={financialChartData}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="name" fontSize={12} />
+                <YAxis fontSize={11} tickFormatter={(v) => `${Math.round(v / 1000)}K`} />
+                <Tooltip formatter={(v: any) => ugx(Number(v))} />
+                <Bar dataKey="value" radius={[6, 6, 0, 0]}>
+                  <Cell fill="#10b981" />
+                  <Cell fill="#f97316" />
+                  <Cell fill={stats.profit >= 0 ? "#059669" : "#ef4444"} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            {expensePieData.length > 0 && (
+              <div className="bg-card border border-border rounded-2xl p-5">
+                <h3 className="font-semibold mb-3">Expenses by category</h3>
+                <ResponsiveContainer width="100%" height={220}>
+                  <PieChart>
+                    <Pie data={expensePieData} dataKey="value" nameKey="name" innerRadius={45} outerRadius={80} paddingAngle={3}>
+                      {expensePieData.map((_, i) => (
+                        <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(v: any) => ugx(Number(v))} />
+                    <Legend fontSize={11} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+            {revenuePieData.length > 0 && (
+              <div className="bg-card border border-border rounded-2xl p-5">
+                <h3 className="font-semibold mb-3">Revenue by source</h3>
+                <ResponsiveContainer width="100%" height={220}>
+                  <PieChart>
+                    <Pie data={revenuePieData} dataKey="value" nameKey="name" innerRadius={45} outerRadius={80} paddingAngle={3}>
+                      {revenuePieData.map((_, i) => (
+                        <Cell key={i} fill={PIE_COLORS[(i + 2) % PIE_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(v: any) => ugx(Number(v))} />
+                    <Legend fontSize={11} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </div>
 
           <div className="bg-card border border-border rounded-2xl p-5">
