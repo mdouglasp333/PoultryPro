@@ -1273,6 +1273,9 @@ function FinancialTab({
   // "" means open-ended: from the start of the flock / up to today.
   const [fromMonth, setFromMonth] = useState("");
   const [toMonth, setToMonth] = useState("");
+  const [customFrom, setCustomFrom] = useState("");
+const [customTo, setCustomTo] = useState("");
+const [showCustom, setShowCustom] = useState(false);
   const thisMonth = format(new Date(Date.now() + 3 * 3600_000), "yyyy-MM"); // Kampala time
   const monthOptions = React.useMemo(() => {
     const startStr = (activeFlock as any)?.startDate || summary?.flockStartDate || `${Number(thisMonth.slice(0, 4)) - 1}${thisMonth.slice(4)}-01`;
@@ -1287,10 +1290,10 @@ function FinancialTab({
   }, [(activeFlock as any)?.startDate, summary?.flockStartDate, thisMonth]);
   const monthLabel = (ym: string) => format(parseISO(`${ym}-01`), "MMM yyyy");
   const [loMonth, hiMonth] = fromMonth && toMonth && fromMonth > toMonth ? [toMonth, fromMonth] : [fromMonth, toMonth];
-  const rangeFrom = loMonth ? `${loMonth}-01` : "";
-  const rangeTo = hiMonth
-    ? format(new Date(Date.UTC(Number(hiMonth.slice(0, 4)), Number(hiMonth.slice(5, 7)), 0)), "yyyy-MM-dd")
-    : "";
+ const rangeFrom = customFrom || (loMonth ? `${loMonth}-01` : "");
+const rangeTo = customTo || (hiMonth
+  ? format(new Date(Date.UTC(Number(hiMonth.slice(0, 4)), Number(hiMonth.slice(5, 7)), 0)), "yyyy-MM-dd")
+  : "");
   const ranged = !!(rangeFrom || rangeTo);
   const { data: periodSummary } = useQuery<any>({
     queryKey: ["/api/summary", "range", rangeFrom, rangeTo, activeFlock?.id],
@@ -1304,13 +1307,20 @@ function FinancialTab({
     staleTime: 30_000,
   });
   const inPeriod = (d?: string | null) => !ranged || (!!d && (!rangeFrom || d >= rangeFrom) && (!rangeTo || d <= rangeTo));
-  const setPreset = (p: "all" | "month" | "3m" | "year") => {
-    if (p === "all") { setFromMonth(""); setToMonth(""); return; }
-    if (p === "month") { setFromMonth(thisMonth); setToMonth(thisMonth); return; }
-    if (p === "year") { setFromMonth(`${thisMonth.slice(0, 4)}-01`); setToMonth(thisMonth); return; }
-    const d = new Date(Date.UTC(Number(thisMonth.slice(0, 4)), Number(thisMonth.slice(5, 7)) - 3, 1));
-    setFromMonth(format(d, "yyyy-MM")); setToMonth(thisMonth);
-  };
+  const setPreset = (p: "all" | "month" | "3m" | "year" | "custom") => {
+  if (p === "custom") {
+    setShowCustom(true);
+    setFromMonth("");
+    setToMonth("");
+    return;
+  }
+  setShowCustom(false);
+  if (p === "all") { setFromMonth(""); setToMonth(""); return; }
+  if (p === "month") { setFromMonth(thisMonth); setToMonth(thisMonth); return; }
+  if (p === "year") { setFromMonth(`${thisMonth.slice(0, 4)}-01`); setToMonth(thisMonth); return; }
+  const d = new Date(Date.UTC(Number(thisMonth.slice(0, 4)), Number(thisMonth.slice(5, 7)) - 3, 1));
+  setFromMonth(format(d, "yyyy-MM")); setToMonth(thisMonth);
+};
   const periodText = !ranged
     ? "All time (whole flock)"
     : `${rangeFrom ? format(parseISO(rangeFrom), "d MMM yyyy") : "Flock start"} – ${rangeTo ? format(parseISO(rangeTo), "d MMM yyyy") : "today"}`;
@@ -1491,10 +1501,11 @@ function FinancialTab({
           </select>
         </label>
         <div className="flex flex-wrap gap-1.5">
-          {([["all", "All time"], ["month", "This month"], ["3m", "Last 3 months"], ["year", "This year"]] as const).map(([k, label]) => {
-            const active =
-              (k === "all" && !ranged) ||
-              (k === "month" && fromMonth === thisMonth && toMonth === thisMonth);
+          {([["all", "All time"], ["month", "This month"], ["3m", "Last 3 months"], ["year", "This year"], ["custom", "Custom"]] as const).map(([k, label]) => {
+  const active =
+    (k === "all" && !ranged) ||
+    (k === "month" && fromMonth === thisMonth && toMonth === thisMonth) ||
+    (k === "custom" && showCustom);
             return (
               <button
                 key={k}
@@ -1507,6 +1518,37 @@ function FinancialTab({
             );
           })}
         </div>
+        {showCustom && (
+  <div className="flex flex-wrap items-end gap-3">
+    <label className="flex flex-col text-xs font-semibold text-muted-foreground uppercase tracking-wider gap-1">
+      From date
+      <input
+        type="date"
+        value={customFrom}
+        onChange={(e) => setCustomFrom(e.target.value)}
+        className="normal-case tracking-normal text-sm font-medium text-foreground px-3 py-2 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+      />
+    </label>
+    <label className="flex flex-col text-xs font-semibold text-muted-foreground uppercase tracking-wider gap-1">
+      To date
+      <input
+        type="date"
+        value={customTo}
+        onChange={(e) => setCustomTo(e.target.value)}
+        className="normal-case tracking-normal text-sm font-medium text-foreground px-3 py-2 rounded-xl border border-border bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+      />
+    </label>
+    {(customFrom || customTo) && (
+      <button
+        type="button"
+        onClick={() => { setCustomFrom(""); setCustomTo(""); }}
+        className="px-3 py-2 rounded-xl text-xs font-semibold border border-border text-foreground hover:bg-muted"
+      >
+        Clear dates
+      </button>
+    )}
+  </div>
+)}
       </div>
       <p className="text-xs text-muted-foreground">
         Showing: <span className="font-semibold text-foreground">{periodText}</span>
