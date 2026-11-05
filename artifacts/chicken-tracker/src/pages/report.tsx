@@ -360,7 +360,7 @@ export default function Report() {
     <Layout>
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-display font-bold text-foreground">Reports</h1>
+          <h1 className="text-3xl font-display font-bold text-foreground">Operational Summaries</h1>
           <p className="text-muted-foreground mt-1">Complete farm data history and financial analysis.</p>
         </div>
         {canAdmin && (
