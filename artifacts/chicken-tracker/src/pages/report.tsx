@@ -492,7 +492,7 @@ export default function FarmReportPage() {
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-display font-bold">Farm Report</h1>
+            <h1 className="text-2xl font-display font-bold">Summaries</h1>
             <p className="text-sm text-muted-foreground">
               Analytical report across the whole farm — filter by period and download as PDF.
             </p>
