@@ -66,7 +66,7 @@ const layerNavItems = [
   { href: "/production", label: "Egg Production", icon: Egg },
   { href: "/egg-sales", label: "Egg Sales", icon: ShoppingCart },
   { href: "/bird-sales", label: "Bird Sales", icon: Drumstick },
-  { href: "/report", label: "Summary", icon: FileBarChart2 },
+  { href: "/report", label: "Summaries", icon: FileBarChart2 },
   { href: "/farm-report", label: "Farm Report", icon: ClipboardList },
   { href: "/settings", label: "Flock Settings", icon: Settings },
 ];
