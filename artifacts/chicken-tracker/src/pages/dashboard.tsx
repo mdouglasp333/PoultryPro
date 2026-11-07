@@ -809,10 +809,9 @@ export default function Dashboard() {
                 <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${phaseMeta.bg} ${phaseMeta.color} border ${phaseMeta.border}`}>
                   {todayPhase}
                 </span>
-      className={`text-xs font-medium px-2 py-0.5 rounded-full bg-white/60 ${phaseMeta.color} border ${phaseMeta.border}`}
-    >
-      {formulation?.feedType || phaseMeta.feedType}
-    </span>
+                <span className={`text-xs font-medium px-2 py-0.5 rounded-full bg-white/60 ${phaseMeta.color} border ${phaseMeta.border}`}>
+  {formulation?.feedType || phaseMeta.feedType}
+</span>
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="bg-white/70 rounded-xl p-3 text-center">
