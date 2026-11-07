@@ -67,12 +67,12 @@ function layerFeedPerBird(ageWeeks: number): number {
 function koudijsFeedPhase(ageWeeks: number): string {
   if (ageWeeks <  1) return "Pre Starter"; // days 0–6
   if (ageWeeks <  6) return "Starter";     // weeks 1–5
-  if (ageWeeks < 10) return "Grower";      // weeks 6–10
-  if (ageWeeks < 17) return "Developer";   // weeks 11–17
-  if (ageWeeks < 19) return "Pre Layer";   // weeks 18–19
-  if (ageWeeks < 28) return "Pre Peak";    // weeks 20–28
-  if (ageWeeks < 45) return "Layer 1";     // weeks 29–45
-  return "Layer 2";                        // weeks 46+
+  if (ageWeeks < 10) return "Grower";      // weeks 6–9
+  if (ageWeeks < 17) return "Developer";   // weeks 10–16
+  if (ageWeeks < 19) return "Pre Layer";   // weeks 17–18
+  if (ageWeeks < 28) return "Pre Peak";    // weeks 19–27
+  if (ageWeeks < 45) return "Layer 1";     // weeks 28–44
+  return "Layer 2";                        // weeks 45+
 }
 
 // ── Hendrix 5-phase system ────────────────────────────────────────────────────
@@ -774,13 +774,13 @@ export default function Dashboard() {
         // Phase progress list — boundaries match formula startWeek/endWeek values
         const koudijsPhases = [
           { label: "Pre Starter", startW: 0,  endW: 1  },
-          { label: "Starter",     startW: 1,  endW: 5  },
+          { label: "Starter",     startW: 1,  endW: 6  },
           { label: "Grower",      startW: 6,  endW: 10 },
-          { label: "Developer",   startW: 11, endW: 17 },
-          { label: "Pre Layer",   startW: 18, endW: 19 },
-          { label: "Pre Peak",    startW: 20, endW: 28 },
-          { label: "Layer 1",     startW: 29, endW: 45 },
-          { label: "Layer 2",     startW: 46, endW: 80 },
+          { label: "Developer",   startW: 10, endW: 17 },
+          { label: "Pre Layer",   startW: 17, endW: 19 },
+          { label: "Pre Peak",    startW: 19, endW: 28 },
+          { label: "Layer 1",     startW: 28, endW: 45 },
+          { label: "Layer 2",     startW: 45, endW: 80 },
         ];
         const hendrixPhases = [
           { label: "Chick",    startW: 0,  endW: 8  },
@@ -810,8 +810,8 @@ export default function Dashboard() {
                   {todayPhase}
                 </span>
                 <span className={`text-xs font-medium px-2 py-0.5 rounded-full bg-white/60 ${phaseMeta.color} border ${phaseMeta.border}`}>
-  {formulation?.feedType || phaseMeta.feedType}
-</span>
+                  {phaseMeta.feedType}
+                </span>
               </div>
               <div className="grid grid-cols-3 gap-4">
                 <div className="bg-white/70 rounded-xl p-3 text-center">
