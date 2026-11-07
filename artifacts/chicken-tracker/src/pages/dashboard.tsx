@@ -753,7 +753,7 @@ export default function Dashboard() {
         const phaseFunc = isHendrix ? hendrixFeedPhase : koudijsFeedPhase;
         const phaseMeta_ = isHendrix ? HENDRIX_PHASE_META : KOUDIJS_PHASE_META;
 
-        const todayPhase = data.currentFeedPhase || phaseFunc(todayWeeks);
+        const todayPhase = phaseFunc(todayWeeks);
         const todayGPerBird = layerFeedPerBird(todayWeeks) * 1000;
         const todayKg = data.dailyFeedRequirementKg || 0;
         const phaseMeta = phaseMeta_[todayPhase] ?? Object.values(phaseMeta_)[1];
