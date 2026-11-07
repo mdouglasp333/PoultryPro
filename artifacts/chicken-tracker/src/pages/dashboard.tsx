@@ -807,10 +807,10 @@ export default function Dashboard() {
                   Today's Feed Requirement — {ageLabel}
                 </span>
                 <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${phaseMeta.bg} ${phaseMeta.color} border ${phaseMeta.border}`}>
-                  {Grower}
+                  {todayPhase}
                 </span>
                 <span className={`text-xs font-medium px-2 py-0.5 rounded-full bg-white/60 ${phaseMeta.color} border ${phaseMeta.border}`}>
-  {Grower's mash}
+  {formulation?.feedType || phaseMeta.feedType}
 </span>
               </div>
               <div className="grid grid-cols-3 gap-4">
