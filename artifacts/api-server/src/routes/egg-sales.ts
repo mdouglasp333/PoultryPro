@@ -47,7 +47,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
   if (!flockId || !farmId) { res.status(400).json({ error: "No active flock" }); return; }
 
   const { buyerName, customerId, date, traysSold, eggsSold, pricePerTrayUgx, discountUgx, paymentStatus, amountPaidUgx, cashTenderedUgx, changeGivenUgx, notes, creditApplied, isBrokenEggsSale } = req.body ?? {};
-
+console.log("[egg-sales] POST creditApplied:", creditApplied, "| customerId:", customerId);
   if (
     typeof buyerName !== "string" || buyerName.trim().length === 0 ||
     typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
