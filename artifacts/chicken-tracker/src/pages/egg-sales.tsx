@@ -402,6 +402,7 @@ interface AddModalProps {
 }
 function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalProps) {
   const createMutation = useCreateEggSale();
+  const deleteMutation = useDeleteEggSale();
   const createCustomerMutation = useCreateCustomer();
   const updateCustomerMutation = useUpdateCustomer();
   const queryClient = useQueryClient();
@@ -550,7 +551,7 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
     }
     const netCash = Number(tendered) - Number(changeGiven);
     try {
-      await createMutation.mutateAsync({
+           const created = await createMutation.mutateAsync({
         ...form,
         ...(giveChange ? {
           paymentStatus: netCash > (creditApplied ? expectedCashWithCredit : total) ? "overpaid" : "paid",
@@ -562,6 +563,20 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
         notes: form.notes || undefined,
         isBrokenEggsSale,
       });
+
+      // Safety guard: if credit was applied but the server saved it as a cash
+      // sale, cancel the sale so the customer's credit balance is not
+      // silently reversed.
+      if (creditApplied && created && !created.creditApplied) {
+        try {
+          await deleteMutation.mutateAsync(created.id);
+        } catch {
+          // ignore delete failure — the sale row will remain for manual cleanup
+        }
+        setError("Credit could not be applied — the sale was cancelled. Please try again.");
+        return;
+      }
+
       queryClient.invalidateQueries({ queryKey: getEggStockQueryKey() });
       if (selectedCustomer) {
         queryClient.removeQueries({ queryKey: ["/api/customers/balance", selectedCustomer.id] });
