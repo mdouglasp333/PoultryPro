@@ -563,7 +563,7 @@ function AddSaleModal({ onClose, availableForSale, brokenAvailable }: AddModalPr
         notes: form.notes || undefined,
         isBrokenEggsSale,
       });
-
+console.log("[egg-sales] created response:", created);
       // Safety guard: if credit was applied but the server saved it as a cash
       // sale, cancel the sale so the customer's credit balance is not
       // silently reversed.
