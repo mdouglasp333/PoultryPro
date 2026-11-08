@@ -377,11 +377,11 @@ export default function DailyRecords() {
             <div>
               <label className="block text-sm font-medium mb-2">Feed Consumed (kg)</label>
               <input
-                type="number" step="0.1" min="0"
-                {...form.register("feedConsumedKg")}
-                  placeholder="0"
-                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
-              />
+  type="number" step="0.1" min="0"
+  {...form.register("feedConsumedKg")}
+  placeholder={summary?.dailyFeedRequirementKg ? summary.dailyFeedRequirementKg.toFixed(1) : "0"}
+  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background"
+/>
               {estimatedFeedCost > 0 && (
                 <div className="mt-3 flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg">
                   <Flame className="w-4 h-4 text-amber-500 flex-shrink-0" />
