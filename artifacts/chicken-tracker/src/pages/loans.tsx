@@ -19,7 +19,7 @@ function today() {
 }
 
 interface Loan {
-  id: number; lender_name: string; principal_ugx: number;
+  id: number; lender_name: string; principal_ugx: number; direction: string;
   interest_rate_pct: number; disbursed_date: string; due_date: string | null;
   notes: string | null; status: string;
   total_repaid_principal: number; total_repaid_interest: number;
@@ -30,7 +30,7 @@ interface Repayment {
 }
 
 // ── LoanForm ─────────────────────────────────────────────────────────────────
-function LoanForm({ onClose }: { onClose: () => void }) {
+function LoanForm({ onClose, direction }: { onClose: () => void; direction: "received" | "given" }) {
   const qc = useQueryClient();
   const [form, setForm] = useState({
     lenderName: "", principalUgx: "", interestRatePct: "",
@@ -77,7 +77,7 @@ function LoanForm({ onClose }: { onClose: () => void }) {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-muted-foreground mb-1">Lender Name</label>
+           <label className="block text-sm font-medium text-muted-foreground mb-1">{direction === "given" ? "Borrower Name" : "Lender Name"}</label>
             <input
               className="w-full border rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-background"
               placeholder="e.g. Centenary Bank, John Mukasa"
@@ -149,7 +149,7 @@ function LoanForm({ onClose }: { onClose: () => void }) {
             </button>
             <button type="submit" disabled={mutation.isPending}
               className="flex-1 bg-primary text-primary-foreground rounded-xl py-2 text-sm font-semibold hover:bg-primary/90 transition disabled:opacity-50">
-              {mutation.isPending ? "Saving…" : "Record Loan"}
+              {mutation.isPending ? "Saving…" : (direction === "given" ? "Record Loan Given" : "Record Loan")}
             </button>
           </div>
         </form>
@@ -191,13 +191,15 @@ function EditLoanForm({ loan, onClose }: { loan: Loan; onClose: () => void }) {
     const principal = parseFloat(form.principalUgx);
     if (!form.lenderName.trim()) { setError("Lender name is required."); return; }
     if (isNaN(principal) || principal <= 0) { setError("Principal amount must be positive."); return; }
-    mutation.mutate({
+      mutation.mutate({
       lenderName: form.lenderName.trim(),
       principalUgx: principal,
       interestRatePct: parseFloat(form.interestRatePct) || 0,
       disbursedDate: form.disbursedDate,
       dueDate: form.dueDate || undefined,
       notes: form.notes || undefined,
+      direction,
+    });
       status: form.status,
     });
   }
@@ -638,13 +640,14 @@ function LoanCard({ loan }: { loan: Loan }) {
 
 // ── LoansPage ─────────────────────────────────────────────────────────────────
 export default function LoansPage() {
+    const [tab, setTab] = useState<"received" | "given">("received");
   const { activeFlock } = useFlock();
   const { user } = useAuth();
   const [showForm, setShowForm] = useState(false);
 
-  const { data: loans = [], isLoading } = useQuery<Loan[]>({
-    queryKey: ["/api/loans", activeFlock?.id],
-    queryFn: () => customFetch("/api/loans"),
+       const { data: loans = [], isLoading } = useQuery<Loan[]>({
+    queryKey: ["/api/loans", activeFlock?.id, tab],
+    queryFn: () => customFetch(`/api/loans?direction=${tab}`),                                 
     enabled: !!activeFlock?.id,
   });
 
@@ -658,7 +661,17 @@ export default function LoansPage() {
 
   return (
     <Layout>
-      {showForm && <LoanForm onClose={() => setShowForm(false)} />}
+            <div className="flex gap-2 mb-6">
+        <button onClick={() => setTab("received")}
+          className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${tab === "received" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70"}`}>
+          Loans Received
+        </button>
+        <button onClick={() => setTab("given")}
+          className={`px-4 py-2 rounded-xl text-sm font-semibold transition ${tab === "given" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/70"}`}>
+          Loans Given Out
+        </button>
+      </div>
+      {showForm && <LoanForm onClose={() => setShowForm(false)} direction={tab} />}
 
       <div className="max-w-3xl mx-auto px-4 py-6 space-y-6">
         {/* Header */}
