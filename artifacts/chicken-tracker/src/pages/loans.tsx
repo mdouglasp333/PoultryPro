@@ -57,13 +57,14 @@ function LoanForm({ onClose, direction }: { onClose: () => void; direction: "rec
     const principal = parseFloat(form.principalUgx);
     if (!form.lenderName.trim()) { setError("Lender name is required."); return; }
     if (isNaN(principal) || principal <= 0) { setError("Principal amount must be positive."); return; }
-    mutation.mutate({
+       mutation.mutate({
       lenderName: form.lenderName.trim(),
       principalUgx: principal,
       interestRatePct: parseFloat(form.interestRatePct) || 0,
       disbursedDate: form.disbursedDate,
       dueDate: form.dueDate || undefined,
       notes: form.notes || undefined,
+      direction,
     });
   }
 
@@ -191,15 +192,13 @@ function EditLoanForm({ loan, onClose }: { loan: Loan; onClose: () => void }) {
     const principal = parseFloat(form.principalUgx);
     if (!form.lenderName.trim()) { setError("Lender name is required."); return; }
     if (isNaN(principal) || principal <= 0) { setError("Principal amount must be positive."); return; }
-      mutation.mutate({
+    mutation.mutate({
       lenderName: form.lenderName.trim(),
       principalUgx: principal,
       interestRatePct: parseFloat(form.interestRatePct) || 0,
       disbursedDate: form.disbursedDate,
       dueDate: form.dueDate || undefined,
       notes: form.notes || undefined,
-      direction,
-    });
       status: form.status,
     });
   }
