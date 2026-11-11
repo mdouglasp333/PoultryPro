@@ -7,7 +7,7 @@ import { ensureAdminExists } from "./lib/auth";
 import { ensureFarmPlanColumns } from "./lib/farm-plans";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
 import { regroupLegacyExpenses } from "./lib/expense-recategorize";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership, settleConfirmedUsedCustomerCredits, repairAuntDdukaMixedPayment } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -20,7 +20,9 @@ if (!rawPort) {
 const port = Number(rawPort);
 
 if (Number.isNaN(port) || port <= 0) {
-  throw new Error(`Invalid PORT value: "${rawPort}"`);
+  throw new Error(
+    `Invalid PORT value: "${rawPort}"`,
+  );
 }
 
 (async () => {
@@ -55,8 +57,6 @@ if (Number.isNaN(port) || port <= 0) {
     ensureCreditAppliedColumn()
       .then(() => ensureEggSalesTable())
       .then(() => ensureBirdSalesTable())
-      .then(() => settleConfirmedUsedCustomerCredits())
-      .then(() => repairAuntDdukaMixedPayment())
       .then(() => ensureAdminExists())
       .then(() => ensureFarmPlanColumns()) // marks the owner farm on a brand-new database
       .then(() => seedTransactionBalances())
