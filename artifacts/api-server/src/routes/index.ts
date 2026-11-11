@@ -23,7 +23,6 @@ import transactionsRouter from "./transactions";
 import loansRouter from "./loans";
 import pushRouter, { publicPushRouter } from "./push";
 import farmAdminRouter from "./farm-admin";
-import creditFixRouter from "./credit-fix";
 import { farmAccessGuard } from "../lib/farm-plans";
 import { requireAuth, resolveActiveFlock } from "../middlewares/authMiddleware";
 
@@ -78,7 +77,6 @@ protectedRouter.use(inventoryRouter);
 protectedRouter.use(customersRouter);
 protectedRouter.use(transactionsRouter);
 protectedRouter.use(loansRouter);
-protectedRouter.use(creditFixRouter);
 protectedRouter.use(pushRouter);
 protectedRouter.use(farmAdminRouter);
 router.use(protectedRouter);
