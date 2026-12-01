@@ -230,6 +230,8 @@ router.get("/summary", async (req, res): Promise<void> => {
     .where(and(
       eq(customerCreditsTable.flockId, flockId),
       lt(customerCreditsTable.amountUgx, 0),
+      // Balance corrections are book adjustments, not cash handed back.
+      sql`coalesce(${customerCreditsTable.note}, '') NOT LIKE 'Balance correction%'`,
       rangeFrom ? sql`(${customerCreditsTable.createdAt} AT TIME ZONE 'Africa/Kampala')::date >= ${rangeFrom}::date` : sql`true`,
       rangeTo ? sql`(${customerCreditsTable.createdAt} AT TIME ZONE 'Africa/Kampala')::date <= ${rangeTo}::date` : sql`true`,
     ));

@@ -1372,3 +1372,61 @@ export async function ensureLoansTable(): Promise<void> {
   await db.execute(sql`ALTER TABLE loan_repayments ADD COLUMN IF NOT EXISTS flock_id INTEGER REFERENCES flocks(id) ON DELETE CASCADE`);
   console.log("[loans] Tables ready.");
 }
+
+/**
+ * Brings the confirmed-settled customers' balances back to exactly zero.
+ *
+ * After their credit-funded sales were re-marked as paid from credit, the
+ * balance formula showed Aunt Dduka and JaneDoe - JohnDoe as owing money even
+ * though the owner confirmed nobody owes anything. The sale records are left
+ * untouched: a single "Balance correction" customer_credits entry per flock
+ * offsets whatever net balance remains. No cash ledger rows are written.
+ *
+ * Idempotent: once a customer's net balance is 0 nothing is inserted.
+ */
+export async function zeroConfirmedSettledCustomerBalances(): Promise<void> {
+  const names = ["Aunt Dduka", "JaneDoe - JohnDoe"];
+
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(9001, 20261201)`);
+
+    for (const name of names) {
+      const result = await tx.execute<{ customer_id: number; farm_id: number; flock_id: number; net: number }>(sql`
+        WITH c AS (
+          SELECT id, farm_id FROM customers WHERE name = ${name}
+        ),
+        flocks_used AS (
+          SELECT customer_id, flock_id FROM egg_sales  WHERE customer_id IN (SELECT id FROM c) AND flock_id IS NOT NULL
+          UNION
+          SELECT customer_id, flock_id FROM bird_sales WHERE customer_id IN (SELECT id FROM c) AND flock_id IS NOT NULL
+          UNION
+          SELECT customer_id, flock_id FROM customer_credits WHERE customer_id IN (SELECT id FROM c) AND flock_id IS NOT NULL
+        )
+        SELECT
+          fu.customer_id,
+          c.farm_id,
+          fu.flock_id,
+          COALESCE((SELECT SUM(amount_paid_ugx - total_ugx) FROM egg_sales  WHERE customer_id = fu.customer_id AND flock_id = fu.flock_id), 0)
+            + COALESCE((SELECT SUM(amount_paid_ugx - total_ugx) FROM bird_sales WHERE customer_id = fu.customer_id AND flock_id = fu.flock_id), 0)
+            + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = fu.customer_id AND farm_id = c.farm_id AND flock_id = fu.flock_id), 0)
+            AS net
+        FROM flocks_used fu
+        JOIN c ON c.id = fu.customer_id
+      `);
+
+      for (const row of ((result as any).rows ?? []) as any[]) {
+        const net = Math.round(Number(row.net) * 100) / 100;
+        if (net === 0) {
+          console.log(`[zero-balance] ${name} (flock ${row.flock_id}) already at 0 — skipping.`);
+          continue;
+        }
+        await tx.execute(sql`
+          INSERT INTO customer_credits (customer_id, farm_id, flock_id, amount_ugx, note)
+          VALUES (${Number(row.customer_id)}, ${Number(row.farm_id)}, ${Number(row.flock_id)}, ${-net},
+                  'Balance correction — confirmed settled, nothing owed')
+        `);
+        console.log(`[zero-balance] ${name} (flock ${row.flock_id}) balance ${net} UGX corrected to 0.`);
+      }
+    }
+  });
+}

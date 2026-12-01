@@ -7,7 +7,7 @@ import { ensureAdminExists } from "./lib/auth";
 import { ensureFarmPlanColumns } from "./lib/farm-plans";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
 import { regroupLegacyExpenses } from "./lib/expense-recategorize";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership, zeroConfirmedSettledCustomerBalances } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -63,6 +63,12 @@ if (Number.isNaN(port) || port <= 0) {
       .catch((e) =>
         logger.warn({ err: e }, "Sales table / balance backfill failed (non-fatal)")
       );
+
+    // Confirmed: Aunt Dduka and JaneDoe - JohnDoe owe nothing. Offsets any
+    // leftover balance with a correction entry; sale records are untouched.
+    ensureCreditAppliedColumn()
+      .then(() => zeroConfirmedSettledCustomerBalances())
+      .catch((e) => logger.warn({ err: e }, "Customer balance correction failed (non-fatal)"));
 
     regroupLegacyExpenses().catch((e) =>
       logger.warn({ err: e }, "Expense regroup failed (non-fatal)")
