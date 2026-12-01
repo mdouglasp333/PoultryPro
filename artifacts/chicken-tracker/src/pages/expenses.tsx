@@ -810,7 +810,7 @@ export default function Expenses() {
                                 <div className="mt-1.5 w-28 h-1.5 bg-muted rounded-full overflow-hidden">
                                   <div
                                     className={`h-full rounded-full transition-all ${out ? "bg-red-500" : low ? "bg-amber-500" : "bg-emerald-500"}`}
-                                    style={{ width: `${s.pctUsed}%` }}
+                                    style={{ width: `${s.barPct}%` }}
                                   />
                                 </div>
                               </div>

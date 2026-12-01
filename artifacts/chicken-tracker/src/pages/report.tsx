@@ -1028,7 +1028,7 @@ function ExpensesTab({
                             <div className="mt-1 w-24 h-1.5 bg-muted rounded-full overflow-hidden">
                               <div
                                 className={`h-full rounded-full ${out ? "bg-red-500" : low ? "bg-amber-500" : "bg-emerald-500"}`}
-                                style={{ width: `${s.pctUsed}%` }}
+                                style={{ width: `${s.barPct}%` }}
                               />
                             </div>
                           </div>
