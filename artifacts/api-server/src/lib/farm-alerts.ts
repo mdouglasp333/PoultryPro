@@ -238,11 +238,11 @@ export async function runWeeklySummary(today: string): Promise<void> {
         (SELECT COALESCE(SUM(amount_ugx), 0) FROM expenses
            WHERE flock_id IN (SELECT id FROM fl) AND date BETWEEN ${from}::date AND ${to}::date
              AND category <> 'Donation to another flock') AS expenses,
-        (SELECT COALESCE(SUM(total_ugx - amount_paid_ugx), 0) FROM (
-           SELECT total_ugx, amount_paid_ugx, credit_applied FROM egg_sales WHERE flock_id IN (SELECT id FROM fl)
+        (SELECT COALESCE(SUM(total_ugx - amount_paid_ugx - COALESCE(written_off_ugx, 0)), 0) FROM (
+           SELECT total_ugx, amount_paid_ugx, credit_applied, written_off_ugx FROM egg_sales WHERE flock_id IN (SELECT id FROM fl)
            UNION ALL
-           SELECT total_ugx, amount_paid_ugx, credit_applied FROM bird_sales WHERE flock_id IN (SELECT id FROM fl)
-         ) s WHERE total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)) AS owed,
+           SELECT total_ugx, amount_paid_ugx, credit_applied, written_off_ugx FROM bird_sales WHERE flock_id IN (SELECT id FROM fl)
+         ) s WHERE total_ugx > (amount_paid_ugx + COALESCE(written_off_ugx, 0)) AND (credit_applied IS NULL OR credit_applied = FALSE)) AS owed,
         (SELECT COUNT(*) FROM fl WHERE bird_type <> 'broiler') AS layer_flocks
     `);
     const t = r.rows[0];
