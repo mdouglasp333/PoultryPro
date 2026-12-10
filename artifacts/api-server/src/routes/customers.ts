@@ -87,10 +87,7 @@ router.get("/customers/balances", async (req, res): Promise<void> => {
       COALESCE(SUM(CASE WHEN (s.credit_applied IS NULL OR s.credit_applied = FALSE)
         AND s.total_ugx > (s.amount_paid_ugx + COALESCE(s.written_off_ugx, 0))
         THEN s.total_ugx - s.amount_paid_ugx - COALESCE(s.written_off_ugx, 0) ELSE 0 END), 0) AS outstanding,
-      COALESCE(SUM(CASE WHEN s.credit_applied = TRUE THEN COALESCE(s.credit_used_ugx, GREATEST(s.total_ugx - s.amount_paid_ugx, 0)) ELSE 0 END), 0) AS credit_used,
-      COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0)
-        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id AND cc.farm_id = ${farmId} AND cc.flock_id = ${flockId}), 0)
-        AS net_balance
+      COALESCE(SUM(CASE WHEN s.credit_applied = TRUE THEN COALESCE(s.credit_used_ugx, GREATEST(s.total_ugx - s.amount_paid_ugx, 0)) ELSE 0 END), 0) AS credit_used
     FROM customers c
     LEFT JOIN (
        SELECT customer_id, amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx, written_off_ugx FROM egg_sales  WHERE customer_id IS NOT NULL AND flock_id = ${flockId}
@@ -99,21 +96,28 @@ router.get("/customers/balances", async (req, res): Promise<void> => {
     ) s ON s.customer_id = c.id
     WHERE c.farm_id = ${farmId}
     GROUP BY c.id, c.name
-    HAVING (
-      COALESCE(SUM(s.amount_paid_ugx - s.total_ugx), 0)
-        + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits cc WHERE cc.customer_id = c.id AND cc.farm_id = ${farmId} AND cc.flock_id = ${flockId}), 0)
-    ) != 0
-    ORDER BY net_balance DESC
   `);
 
-  res.json((result.rows as any[]).map((r: any) => ({
-    customerId:  Number(r.customer_id),
-    name:        String(r.name),
-    credit:      Number(r.credit),
-    creditUsed:  Number(r.credit_used),
-    outstanding: Number(r.outstanding),
-    netBalance:  Number(r.net_balance),
-  })));
+  // netBalance must match GET /customers/:id/balance:
+  // credit - creditUsed - outstanding. outstanding already subtracts written_off_ugx,
+  // so fully written-off debt drops to zero and the customer leaves this list.
+  res.json((result.rows as any[])
+    .map((r: any) => {
+      const credit = Number(r.credit);
+      const creditUsed = Number(r.credit_used);
+      const outstanding = Number(r.outstanding);
+      const netBalance = credit - creditUsed - outstanding;
+      return {
+        customerId: Number(r.customer_id),
+        name: String(r.name),
+        credit,
+        creditUsed,
+        outstanding,
+        netBalance,
+      };
+    })
+    .filter((r) => r.netBalance !== 0)
+    .sort((a, b) => b.netBalance - a.netBalance));
 });
 
 // ── GET /customers/:id ─────────────────────────────────────────────────────────
@@ -234,9 +238,9 @@ router.post("/customers/:id/refund", async (req, res): Promise<void> => {
         THEN total_ugx - amount_paid_ugx - COALESCE(written_off_ugx, 0) ELSE 0 END), 0) AS outstanding,
           COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN COALESCE(credit_used_ugx, GREATEST(total_ugx - amount_paid_ugx, 0)) ELSE 0 END), 0) AS credit_used
         FROM (
-          SELECT amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx FROM egg_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
+          SELECT amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx, written_off_ugx FROM egg_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
           UNION ALL
-          SELECT amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx FROM bird_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
+          SELECT amount_paid_ugx, total_ugx, credit_applied, credit_used_ugx, written_off_ugx FROM bird_sales WHERE customer_id = ${customerId} AND flock_id = ${flockId}
         ) sales
       `);
       const bal = balResult.rows[0];
