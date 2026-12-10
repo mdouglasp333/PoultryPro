@@ -235,6 +235,34 @@ export function useWriteOffCustomerDebt(
   });
 }
 
+
+export const reverseWriteOffCustomerDebt = (id: number) =>
+  customFetch<{ ok: boolean; reversed: number; eggSalesUpdated: number; birdSalesUpdated: number }>(
+    `/api/customers/${id}/reverse-write-off`,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+
+export function useReverseWriteOffCustomerDebt(
+  options?: UseMutationOptions<
+    { ok: boolean; reversed: number; eggSalesUpdated: number; birdSalesUpdated: number },
+    Error,
+    { id: number }
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }) => reverseWriteOffCustomerDebt(id),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/egg-sales"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/bird-sales"] });
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
 export const createCustomer = (data: { name: string; phone?: string }) =>
   customFetch<Customer>("/api/customers", {
     method: "POST",
