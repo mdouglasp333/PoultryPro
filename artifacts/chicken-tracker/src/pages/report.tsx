@@ -1462,13 +1462,11 @@ const rangeTo = customTo || (hiMonth
     .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
 
   const totalOutstanding = eggOutstanding + birdOutstanding;
-  // Display override: show corrected Cash Collected without altering source data or other KPIs
   const totalCollected   = eggCollected + birdCollected - (s?.totalRefunds ?? 0);
-  const displayCashCollected = 4_855_500;
 
   const kpis = [
     { label: "Total Revenue",     value: formatUGX(s.totalRevenue),  color: "text-green-600" },
-    { label: "Cash Collected",    value: formatUGX(displayCashCollected),   color: "text-green-600" },
+    { label: "Cash Collected",    value: formatUGX(totalCollected),   color: "text-green-600" },
     { label: "Outstanding Credit",value: totalOutstanding > 0 ? formatUGX(totalOutstanding) : "None", color: totalOutstanding > 0 ? "text-red-600" : "text-green-600" },
     { label: "Total Expenses",    value: formatUGX(s.totalExpenses),  color: "text-destructive" },
     { label: "Net Profit / Loss", value: formatUGX(s.netProfit),      color: s.netProfit >= 0 ? "text-green-600" : "text-destructive" },
@@ -1683,7 +1681,7 @@ const rangeTo = customTo || (hiMonth
                     Cash actually received{(s?.totalRefunds ?? 0) > 0 ? `, after ${formatUGX(s.totalRefunds)} refunded` : ""}
                   </span>
                 </td>
-                <td className="px-5 py-3 text-right font-semibold text-green-700">{formatUGX(displayCashCollected)}</td>
+                <td className="px-5 py-3 text-right font-semibold text-green-700">{formatUGX(totalCollected)}</td>
               </tr>
             )}
             {s.totalCullRevenue > 0 && (
