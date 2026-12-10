@@ -183,7 +183,9 @@ export async function ensureBirdSalesTable(): Promise<void> {
       ADD COLUMN IF NOT EXISTS amount_paid_ugx REAL NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS cash_tendered_ugx REAL,
        ADD COLUMN IF NOT EXISTS change_given_ugx REAL,
-       ADD COLUMN IF NOT EXISTS credit_used_ugx REAL
+       ADD COLUMN IF NOT EXISTS credit_used_ugx REAL,
+       ADD COLUMN IF NOT EXISTS written_off_ugx REAL NOT NULL DEFAULT 0,
+       ADD COLUMN IF NOT EXISTS write_off_reason TEXT
   `);
   await db.execute(sql`
     UPDATE bird_sales
@@ -250,7 +252,9 @@ export async function ensureEggSalesTable(): Promise<void> {
       ADD COLUMN IF NOT EXISTS amount_paid_ugx REAL NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS cash_tendered_ugx REAL,
        ADD COLUMN IF NOT EXISTS change_given_ugx REAL,
-       ADD COLUMN IF NOT EXISTS credit_used_ugx REAL
+       ADD COLUMN IF NOT EXISTS credit_used_ugx REAL,
+       ADD COLUMN IF NOT EXISTS written_off_ugx REAL NOT NULL DEFAULT 0,
+       ADD COLUMN IF NOT EXISTS write_off_reason TEXT
   `);
   await db.execute(sql`
     UPDATE egg_sales
@@ -1428,5 +1432,86 @@ export async function zeroConfirmedSettledCustomerBalances(): Promise<void> {
         console.log(`[zero-balance] ${name} (flock ${row.flock_id}) balance ${net} UGX corrected to 0.`);
       }
     }
+  });
+}
+
+
+/**
+ * Repair sales that were written off by inflating amount_paid_ugx (old behaviour).
+ * Moves the unpaid portion that was incorrectly booked as "paid" into written_off_ugx
+ * so cash-collected totals are no longer inflated. Uses linked Income transactions
+ * when present; otherwise treats the excess over any cash ledger entry as write-off.
+ * Idempotent: only touches rows where payment_status = written_off and written_off_ugx = 0
+ * and notes mention a write-off, or payment_status = written_off with amount_paid = total.
+ */
+
+/**
+ * Repair sales that were written off by inflating amount_paid_ugx (old behaviour).
+ * Moves the unpaid portion that was incorrectly booked as "paid" into written_off_ugx
+ * so cash-collected totals are no longer inflated. Uses linked Income transactions
+ * when present; otherwise cash is treated as 0 for fully written-off rows without a ledger entry.
+ * Idempotent: only touches payment_status = written_off rows with written_off_ugx = 0.
+ */
+export async function repairInflatedWriteOffs(): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(9002, 20261210)`);
+
+    const egg = await tx.execute(sql`
+      WITH candidates AS (
+        SELECT s.id, s.total_ugx, s.amount_paid_ugx,
+               COALESCE((
+                 SELECT SUM(t.amount_ugx) FROM transactions t
+                 WHERE t.reference_type = 'egg_sale'
+                   AND t.reference_id = s.id
+                   AND t.type = 'Income'
+               ), 0) AS cash_from_ledger
+        FROM egg_sales s
+        WHERE s.payment_status = 'written_off'
+          AND COALESCE(s.written_off_ugx, 0) = 0
+          AND s.amount_paid_ugx >= s.total_ugx
+      )
+      UPDATE egg_sales s
+      SET
+        written_off_ugx = GREATEST(0, ROUND(c.total_ugx - LEAST(c.cash_from_ledger, c.total_ugx))),
+        amount_paid_ugx = LEAST(c.cash_from_ledger, c.total_ugx),
+        write_off_reason = COALESCE(s.write_off_reason, 'Repaired from legacy write-off')
+      FROM candidates c
+      WHERE s.id = c.id
+        AND GREATEST(0, ROUND(c.total_ugx - LEAST(c.cash_from_ledger, c.total_ugx))) > 0
+      RETURNING s.id
+    `);
+    const eggRows = (egg as any).rows ?? [];
+    console.log(eggRows.length
+      ? `[write-off-repair] egg_sales: repaired ${eggRows.length} inflated write-off sale(s).`
+      : "[write-off-repair] egg_sales: nothing to repair.");
+
+    const bird = await tx.execute(sql`
+      WITH candidates AS (
+        SELECT s.id, s.total_ugx, s.amount_paid_ugx,
+               COALESCE((
+                 SELECT SUM(t.amount_ugx) FROM transactions t
+                 WHERE t.reference_type = 'bird_sale'
+                   AND t.reference_id = s.id
+                   AND t.type = 'Income'
+               ), 0) AS cash_from_ledger
+        FROM bird_sales s
+        WHERE s.payment_status = 'written_off'
+          AND COALESCE(s.written_off_ugx, 0) = 0
+          AND s.amount_paid_ugx >= s.total_ugx
+      )
+      UPDATE bird_sales s
+      SET
+        written_off_ugx = GREATEST(0, ROUND(c.total_ugx - LEAST(c.cash_from_ledger, c.total_ugx))),
+        amount_paid_ugx = LEAST(c.cash_from_ledger, c.total_ugx),
+        write_off_reason = COALESCE(s.write_off_reason, 'Repaired from legacy write-off')
+      FROM candidates c
+      WHERE s.id = c.id
+        AND GREATEST(0, ROUND(c.total_ugx - LEAST(c.cash_from_ledger, c.total_ugx))) > 0
+      RETURNING s.id
+    `);
+    const birdRows = (bird as any).rows ?? [];
+    console.log(birdRows.length
+      ? `[write-off-repair] bird_sales: repaired ${birdRows.length} inflated write-off sale(s).`
+      : "[write-off-repair] bird_sales: nothing to repair.");
   });
 }
