@@ -271,6 +271,142 @@ router.post("/customers/:id/refund", async (req, res): Promise<void> => {
   res.json({ ok: true, refunded: amount, remaining });
 });
 
+// ── POST /customers/:id/write-off ─────────────────────────────────────────────
+// Forgive outstanding customer debt on egg + bird sales for the active flock.
+// Does NOT credit any cash/bank fund and does not change inventory or sale totals —
+// only closes the unpaid portion so balances/outstanding go to zero (or the partial amount).
+router.post("/customers/:id/write-off", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  const flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
+
+  const customerId = Number(req.params.id);
+  if (!Number.isFinite(customerId)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const rawAmount = req.body?.amount;
+  const note = String(req.body?.note ?? "").trim() || "Debt written off";
+  // amount optional: if omitted or null, write off the full outstanding balance
+  const partialAmount =
+    rawAmount === undefined || rawAmount === null
+      ? null
+      : Number(rawAmount);
+  if (partialAmount !== null && (!Number.isSafeInteger(partialAmount) || partialAmount <= 0)) {
+    res.status(400).json({ error: "amount must be a positive whole UGX number when provided" }); return;
+  }
+
+  const [customer] = await db
+    .select()
+    .from(customersTable)
+    .where(and(eq(customersTable.id, customerId), eq(customersTable.farmId, farmId)));
+  if (!customer) { res.status(404).json({ error: "Customer not found" }); return; }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const writeOffTag = ` [Written off ${today}: ${note}]`;
+
+  let writtenOff = 0;
+  let remaining = 0;
+  let eggSalesUpdated = 0;
+  let birdSalesUpdated = 0;
+
+  try {
+    await db.transaction(async (tx) => {
+      const locked = await tx.execute(sql`SELECT id FROM customers WHERE id = ${customerId} AND farm_id = ${farmId} FOR UPDATE`);
+      if (!locked.rows.length) throw Object.assign(new Error("Customer not found"), { status: 404 });
+
+      // Outstanding rows only: unpaid (or partially paid) sales that did not use applied credit
+      const eggRows = await tx
+        .select()
+        .from(eggSalesTable)
+        .where(and(
+          eq(eggSalesTable.customerId, customerId),
+          eq(eggSalesTable.flockId, flockId),
+        ));
+      const birdRows = await tx
+        .select()
+        .from(birdSalesTable)
+        .where(and(
+          eq(birdSalesTable.customerId, customerId),
+          eq(birdSalesTable.flockId, flockId),
+        ));
+
+      type Outstanding = { kind: "egg" | "bird"; id: number; total: number; paid: number; notes: string | null; creditApplied: boolean };
+      const outstanding: Outstanding[] = [];
+      for (const r of eggRows) {
+        if (r.creditApplied) continue;
+        const due = Math.round(Number(r.totalUgx) - Number(r.amountPaidUgx));
+        if (due > 0) outstanding.push({ kind: "egg", id: r.id, total: Number(r.totalUgx), paid: Number(r.amountPaidUgx), notes: r.notes, creditApplied: !!r.creditApplied });
+      }
+      for (const r of birdRows) {
+        if (r.creditApplied) continue;
+        const due = Math.round(Number(r.totalUgx) - Number(r.amountPaidUgx));
+        if (due > 0) outstanding.push({ kind: "bird", id: r.id, total: Number(r.totalUgx), paid: Number(r.amountPaidUgx), notes: r.notes, creditApplied: !!r.creditApplied });
+      }
+
+      // Oldest first so partial write-offs settle earlier invoices first
+      outstanding.sort((a, b) => a.id - b.id);
+
+      const totalOutstanding = outstanding.reduce((s, r) => s + Math.round(r.total - r.paid), 0);
+      if (totalOutstanding <= 0) {
+        throw Object.assign(new Error("This customer has no outstanding debt to write off"), { status: 400 });
+      }
+
+      let toWrite = partialAmount === null ? totalOutstanding : Math.min(partialAmount, totalOutstanding);
+      writtenOff = 0;
+
+      for (const row of outstanding) {
+        if (toWrite <= 0) break;
+        const due = Math.round(row.total - row.paid);
+        if (due <= 0) continue;
+        const apply = Math.min(due, toWrite);
+        const newPaid = Math.round(row.paid + apply);
+        const fullySettled = newPaid >= row.total;
+        const newNotes = ((row.notes ?? "") + writeOffTag).trim().slice(0, 2000);
+
+        if (row.kind === "egg") {
+          await tx.update(eggSalesTable)
+            .set({
+              amountPaidUgx: newPaid,
+              paymentStatus: fullySettled ? "written_off" : "partial",
+              notes: newNotes,
+            })
+            .where(eq(eggSalesTable.id, row.id));
+          eggSalesUpdated += 1;
+        } else {
+          await tx.update(birdSalesTable)
+            .set({
+              amountPaidUgx: newPaid,
+              paymentStatus: fullySettled ? "written_off" : "partial",
+              notes: newNotes,
+            })
+            .where(eq(birdSalesTable.id, row.id));
+          birdSalesUpdated += 1;
+        }
+
+        toWrite -= apply;
+        writtenOff += apply;
+      }
+
+      remaining = Math.round(totalOutstanding - writtenOff);
+      // Intentionally no debitFundInTx / creditFundInTx — write-off must not move cash or other fund balances.
+    });
+  } catch (err) {
+    const status = (err as { status?: number }).status;
+    if (status === 400 || status === 404) {
+      res.status(status).json({ error: (err as Error).message }); return;
+    }
+    req.log.error({ err }, "Customer debt write-off failed");
+    res.status(500).json({ error: "Could not write off customer debt." }); return;
+  }
+
+  res.json({
+    ok: true,
+    writtenOff,
+    remaining,
+    eggSalesUpdated,
+    birdSalesUpdated,
+  });
+});
+
 // ── POST /customers ────────────────────────────────────────────────────────────
 router.post("/customers", async (req, res): Promise<void> => {
   const farmId = req.user?.farmId;
