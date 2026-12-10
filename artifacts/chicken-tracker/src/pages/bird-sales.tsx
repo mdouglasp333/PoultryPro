@@ -60,7 +60,8 @@ function formatDate(d: string) {
 
 function getBalance(sale: BirdSale) {
   if (sale.creditApplied) return 0;
-  return Math.max(0, sale.totalUgx - (sale.amountPaidUgx ?? 0));
+  const writtenOff = Number((sale as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0);
+  return Math.max(0, sale.totalUgx - (sale.amountPaidUgx ?? 0) - writtenOff);
 }
 
 function getCredit(sale: BirdSale) {
@@ -94,6 +95,14 @@ function PaymentBadge({ sale }: { sale: BirdSale }) {
     return (
       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">
         <Wallet className="w-3 h-3" /> Overpaid · {UGX(credit)} advance held
+      </span>
+    );
+  }
+  if (status === "written_off" || Number((sale as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0) > 0) {
+    const written = Number((sale as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0);
+    return (
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-muted text-muted-foreground border border-border">
+        Written off{written > 0 ? ` · ${UGX(written)}` : ""}{balance > 0 ? ` · ${UGX(balance)} still due` : ""}
       </span>
     );
   }
