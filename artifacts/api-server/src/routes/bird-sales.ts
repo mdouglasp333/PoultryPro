@@ -344,4 +344,116 @@ router.delete("/bird-sales/:id", async (req, res): Promise<void> => {
   res.json({ ok: true });
 });
 
+
+// ── POST /bird-sales/:id/write-off ──────────────────────────────────────────
+// Write off the remaining unpaid amount on a single sale. Does NOT change
+// amount_paid_ugx (cash collected stays accurate). Sets written_off_ugx.
+router.post("/bird-sales/:id/write-off", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  const flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
+
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const reason = String(req.body?.reason ?? req.body?.note ?? "").trim() || "Debt written off";
+  const today = new Date().toISOString().slice(0, 10);
+  const writeOffTag = ` [Written off ${today}: ${reason}]`;
+
+  try {
+    await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(birdSalesTable)
+        .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)));
+      if (!existing) throw Object.assign(new Error("Sale not found"), { status: 404 });
+      if (existing.creditApplied) {
+        throw Object.assign(new Error("Cannot write off a sale that used customer credit"), { status: 400 });
+      }
+
+      const paid = Math.round(Number(existing.amountPaidUgx ?? 0));
+      const already = Math.round(Number((existing as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0));
+      const total = Math.round(Number(existing.totalUgx));
+      const due = total - paid - already;
+      if (due <= 0) {
+        throw Object.assign(new Error("This sale has no outstanding balance to write off"), { status: 400 });
+      }
+
+      const newWritten = already + due;
+      const newNotes = ((existing.notes ?? "") + writeOffTag).trim().slice(0, 2000);
+
+      await tx.update(birdSalesTable)
+        .set({
+          writtenOffUgx: newWritten,
+          writeOffReason: reason,
+          paymentStatus: "written_off",
+          notes: newNotes,
+        })
+        .where(eq(birdSalesTable.id, id));
+    });
+  } catch (err) {
+    const status = (err as { status?: number }).status;
+    if (status === 400 || status === 404) {
+      res.status(status).json({ error: (err as Error).message }); return;
+    }
+    req.log.error({ err }, "bird sale write-off failed");
+    res.status(500).json({ error: "Could not write off sale." }); return;
+  }
+
+  res.json({ ok: true });
+});
+
+// ── POST /bird-sales/:id/reverse-write-off ──────────────────────────────────
+// Undo a write-off on a single sale. Restores outstanding debt; cash unchanged.
+router.post("/bird-sales/:id/reverse-write-off", async (req, res): Promise<void> => {
+  const farmId = req.user?.farmId;
+  const flockId = req.activeFlockId;
+  if (!farmId || !flockId) { res.status(400).json({ error: "No active flock" }); return; }
+
+  const id = Number(req.params.id);
+  if (!Number.isFinite(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  try {
+    await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(birdSalesTable)
+        .where(and(eq(birdSalesTable.id, id), eq(birdSalesTable.flockId, flockId)));
+      if (!existing) throw Object.assign(new Error("Sale not found"), { status: 404 });
+
+      const written = Math.round(Number((existing as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0));
+      if (written <= 0 && existing.paymentStatus !== "written_off") {
+        throw Object.assign(new Error("This sale has no write-off to reverse"), { status: 400 });
+      }
+
+      const paid = Math.round(Number(existing.amountPaidUgx ?? 0));
+      const total = Math.round(Number(existing.totalUgx));
+      let status: string;
+      if (paid <= 0) status = "credit";
+      else if (paid >= total) status = "paid";
+      else status = "partial";
+
+      const notes = (existing.notes ?? "").replace(/\s*\[Written off [^\]]*\]/g, "").trim() || null;
+
+      await tx.update(birdSalesTable)
+        .set({
+          writtenOffUgx: 0,
+          writeOffReason: null,
+          paymentStatus: status,
+          notes,
+        })
+        .where(eq(birdSalesTable.id, id));
+    });
+  } catch (err) {
+    const status = (err as { status?: number }).status;
+    if (status === 400 || status === 404) {
+      res.status(status).json({ error: (err as Error).message }); return;
+    }
+    req.log.error({ err }, "bird sale reverse write-off failed");
+    res.status(500).json({ error: "Could not reverse write-off." }); return;
+  }
+
+  res.json({ ok: true });
+});
+
 export default router;
