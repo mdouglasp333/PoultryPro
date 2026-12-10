@@ -79,13 +79,14 @@ router.post("/bird-sales", async (req, res): Promise<void> => {
         COALESCE(SUM(CASE WHEN amount_paid_ugx > total_ugx THEN amount_paid_ugx - total_ugx ELSE 0 END), 0)
         + COALESCE((SELECT SUM(amount_ugx) FROM customer_credits WHERE customer_id = ${resolvedCustomerId} AND farm_id = ${farmId} AND flock_id = ${flockId}), 0)
         - COALESCE(SUM(CASE WHEN credit_applied = TRUE THEN GREATEST(total_ugx - amount_paid_ugx, 0) ELSE 0 END), 0)
-        - COALESCE(SUM(CASE WHEN total_ugx > amount_paid_ugx AND (credit_applied IS NULL OR credit_applied = FALSE)
-          THEN total_ugx - amount_paid_ugx ELSE 0 END), 0)
+        - COALESCE(SUM(CASE WHEN (credit_applied IS NULL OR credit_applied = FALSE)
+          AND total_ugx > (amount_paid_ugx + COALESCE(written_off_ugx, 0))
+          THEN total_ugx - amount_paid_ugx - COALESCE(written_off_ugx, 0) ELSE 0 END), 0)
         AS net_balance
       FROM (
-        SELECT amount_paid_ugx, total_ugx, credit_applied FROM egg_sales WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
+        SELECT amount_paid_ugx, total_ugx, credit_applied, written_off_ugx FROM egg_sales WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
         UNION ALL
-        SELECT amount_paid_ugx, total_ugx, credit_applied FROM bird_sales WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
+        SELECT amount_paid_ugx, total_ugx, credit_applied, written_off_ugx FROM bird_sales WHERE customer_id = ${resolvedCustomerId} AND flock_id = ${flockId}
       ) sales
     `);
     const availableCredit = Math.max(0, Number(availableResult.rows[0]?.net_balance ?? 0));
