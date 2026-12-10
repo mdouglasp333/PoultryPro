@@ -7,6 +7,7 @@ import {
   useGetCustomerBalance,
   useRefundCustomer,
   useWriteOffCustomerDebt,
+  useReverseWriteOffCustomerDebt,
 } from "@workspace/api-client-react";
 import {
   ArrowLeft,
@@ -21,6 +22,7 @@ import {
   X,
   MessageCircle,
   Ban,
+  RotateCcw,
 } from "lucide-react";
 import { openWhatsApp, toWhatsAppNumber } from "@/lib/whatsapp";
 import { farmName } from "@/lib/farm-branding";
@@ -298,6 +300,7 @@ export default function CustomerProfile() {
   const [refundDone, setRefundDone] = useState<number | null>(null);
   const [showWriteOff, setShowWriteOff] = useState(false);
   const [writeOffDone, setWriteOffDone] = useState<number | null>(null);
+  const [reverseDone, setReverseDone] = useState<number | null>(null);
 
   useEffect(() => {
     if (customer) {
@@ -331,6 +334,15 @@ export default function CustomerProfile() {
     },
   });
 
+  const { mutateAsync: reverseWriteOff, isPending: isReversing } = useReverseWriteOffCustomerDebt({
+    onSuccess: (data) => {
+      setReverseDone(data.reversed);
+      refetchBalance();
+      setTimeout(() => setReverseDone(null), 4000);
+    },
+  });
+
+
   const handleSave = () => {
     setEditError("");
     if (!name.trim()) { setEditError("Name is required."); return; }
@@ -360,6 +372,7 @@ export default function CustomerProfile() {
 
   const netBalance = balance ? balance.netBalance : null;
   const amountOwed = netBalance !== null && netBalance < 0 ? Math.abs(netBalance) : 0;
+  const writtenOffTotal = Number((balance as { writtenOff?: number } | undefined)?.writtenOff ?? 0);
   const savedPhone = customer.phone ?? "";
   const hasWhatsAppNumber = toWhatsAppNumber(savedPhone) !== null;
 
@@ -398,6 +411,12 @@ export default function CustomerProfile() {
         )}
 
         {/* Write-off success banner */}
+        {reverseDone !== null && (
+          <div className="flex items-center gap-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 text-sm font-medium">
+            <RotateCcw className="w-4 h-4 flex-shrink-0" />
+            {UGX(reverseDone)} write-off reversed — debt restored to outstanding (cash unchanged).
+          </div>
+        )}
         {writeOffDone !== null && (
           <div className="rounded-xl bg-slate-100 border border-slate-300 px-4 py-3 flex items-center gap-2 text-sm text-slate-800 font-medium">
             <Ban className="w-4 h-4 flex-shrink-0" />
@@ -537,6 +556,25 @@ export default function CustomerProfile() {
                 )}
               </div>
             )}
+          </div>
+        )}
+
+        {writtenOffTotal > 0 && (
+          <div className="space-y-2 pt-1">
+            <button
+              onClick={() => {
+                if (!window.confirm(`Reverse ${UGX(writtenOffTotal)} of written-off debt for ${customer.name}? The amount will return to outstanding. Cash is not affected.`)) return;
+                reverseWriteOff({ id: customerId });
+              }}
+              disabled={isReversing}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-blue-200 bg-blue-50 text-blue-800 text-sm font-semibold hover:bg-blue-100 transition-colors disabled:opacity-60"
+            >
+              {isReversing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
+              Reverse Write-off ({UGX(writtenOffTotal)})
+            </button>
+            <p className="text-xs text-muted-foreground text-center">
+              Restores the written-off amount as outstanding debt. Does not change cash collected.
+            </p>
           </div>
         )}
 
