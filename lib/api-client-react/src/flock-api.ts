@@ -203,6 +203,38 @@ export function useRefundCustomer(options?: UseMutationOptions<{ ok: boolean; re
   });
 }
 
+/** Write off (forgive) outstanding customer debt on egg + bird sales. Does not move cash. */
+export const writeOffCustomerDebt = (id: number, data?: { amount?: number; note?: string }) =>
+  customFetch<{ ok: boolean; writtenOff: number; remaining: number; eggSalesUpdated: number; birdSalesUpdated: number }>(
+    `/api/customers/${id}/write-off`,
+    {
+      method: "POST",
+      body: JSON.stringify(data ?? {}),
+    },
+  );
+
+export function useWriteOffCustomerDebt(
+  options?: UseMutationOptions<
+    { ok: boolean; writtenOff: number; remaining: number; eggSalesUpdated: number; birdSalesUpdated: number },
+    Error,
+    { id: number; amount?: number; note?: string }
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, ...data }) => writeOffCustomerDebt(id, data),
+    onSuccess: (...args) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/balance"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/customers/balances"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/egg-sales"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/bird-sales"] });
+      // Do NOT invalidate cash balances/transactions — write-off never touches funds.
+      options?.onSuccess?.(...args);
+    },
+    ...options,
+  });
+}
+
 export const createCustomer = (data: { name: string; phone?: string }) =>
   customFetch<Customer>("/api/customers", {
     method: "POST",
