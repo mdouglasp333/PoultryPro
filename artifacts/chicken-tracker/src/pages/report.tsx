@@ -1453,13 +1453,13 @@ const rangeTo = customTo || (hiMonth
   const eggCollected    = eggSales.reduce((acc, r) => acc + (r.amountPaidUgx ?? 0), 0);
   const eggOutstanding  = eggSales
     .filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied)
-    .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
+    .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0) - Number((r as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0)), 0);
 
   const birdInvoiceTotal = birdSales.reduce((acc, r) => acc + (r.totalUgx ?? 0), 0);
   const birdCollected    = birdSales.reduce((acc, r) => acc + (r.amountPaidUgx ?? 0), 0);
   const birdOutstanding  = birdSales
     .filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied)
-    .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
+    .reduce((acc, r) => acc + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0) - Number((r as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0)), 0);
 
   const totalOutstanding = eggOutstanding + birdOutstanding;
   const totalCollected   = eggCollected + birdCollected - (s?.totalRefunds ?? 0);
@@ -1882,7 +1882,7 @@ function AgeingSummarySection({
   const overdue: { buyer: string; owed: number; date: string; kind: "egg" | "bird" }[] = [];
   for (const s of [...eggSales, ...birdSales]) {
     if (s.creditApplied) continue;
-    const owed = Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0));
+    const owed = Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0) - Number((s as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0));
     if (owed <= 0) continue;
     overdue.push({
       buyer: s.buyerName ?? "Unknown",
@@ -1995,7 +1995,7 @@ function PayModal({
   onSubmit: (status: string, amount: number) => void;
   isPending: boolean;
 }) {
-  const balance = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? 0));
+  const balance = Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? 0) - Number((sale as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0));
   const [status, setStatus] = useState<"paid" | "partial" | "overpaid">("paid");
   const [amount, setAmount] = useState(0);
   const [err, setErr] = useState("");
@@ -2120,7 +2120,7 @@ function EggSalesTab({
   const totalCollected   = sales.reduce((s, r) => s + (r.amountPaidUgx ?? r.totalUgx ?? 0), 0);
   const totalOutstanding = sales
     .filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied)
-    .reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
+    .reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0) - Number((r as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0)), 0);
   const totalEggs        = sales.reduce((s, r) => s + (r.eggsSold ?? 0), 0);
   const totalTrays       = sales.reduce((s, r) => s + (r.traysSold ?? 0), 0);
   const debtors          = sales.filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied);
@@ -2221,7 +2221,7 @@ function EggSalesTab({
           {debtOpen && (
             <div className="border-t border-amber-200 divide-y divide-amber-100">
               {debtors.map((s: any) => {
-                const bal = Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0));
+                const bal = Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0) - Number((s as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0));
                 return (
                   <div key={s.id} className="flex items-center gap-3 px-5 py-3 bg-white/60">
                     <div className="flex-1 min-w-0">
@@ -2262,7 +2262,7 @@ function EggSalesTab({
           g.sales.push(s);
           g.total     += s.totalUgx ?? 0;
           g.collected += s.creditApplied ? (s.totalUgx ?? 0) : (s.amountPaidUgx ?? s.totalUgx ?? 0);
-          g.outstanding += s.creditApplied ? 0 : Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? s.totalUgx ?? 0));
+          g.outstanding += s.creditApplied ? 0 : Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0) - Number((s as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0));
           g.eggs  += s.eggsSold  ?? 0;
           g.trays += s.traysSold ?? 0;
           if (s.date > g.latestDate) g.latestDate = s.date;
@@ -2325,7 +2325,7 @@ function EggSalesTab({
 
                         {/* ── Individual receipts ── */}
                         {isOpen && g.sales.map((sale: any) => {
-                          const bal = sale.creditApplied ? 0 : Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
+                          const bal = sale.creditApplied ? 0 : Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? 0) - Number((sale as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0));
                           return (
                             <tr key={sale.id} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${sale.creditApplied ? "bg-teal-50/20" : sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
                               <td className="pl-9 pr-3 py-2.5 font-medium whitespace-nowrap text-sm">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
@@ -2431,7 +2431,7 @@ function BirdSalesTab({
   const totalCollected   = sales.reduce((s, r) => s + (r.amountPaidUgx ?? r.totalUgx ?? 0), 0);
   const totalOutstanding = sales
     .filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied)
-    .reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0)), 0);
+    .reduce((s, r) => s + Math.max(0, (r.totalUgx ?? 0) - (r.amountPaidUgx ?? 0) - Number((r as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0)), 0);
   const totalBirds       = sales.reduce((s, r) => s + (r.birdsSold ?? 0), 0);
   const debtors          = sales.filter(r => (r.paymentStatus === "partial" || r.paymentStatus === "credit") && !r.creditApplied);
   const debtorCount      = debtors.length;
@@ -2480,7 +2480,7 @@ function BirdSalesTab({
           {debtOpen && (
             <div className="border-t border-amber-200 divide-y divide-amber-100">
               {debtors.map((s: any) => {
-                const bal = Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0));
+                const bal = Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0) - Number((s as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0));
                 return (
                   <div key={s.id} className="flex items-center gap-3 px-5 py-3 bg-white/60">
                     <div className="flex-1 min-w-0">
@@ -2521,7 +2521,7 @@ function BirdSalesTab({
           g.sales.push(s);
           g.total       += s.totalUgx ?? 0;
           g.collected   += s.creditApplied ? (s.totalUgx ?? 0) : (s.amountPaidUgx ?? s.totalUgx ?? 0);
-          g.outstanding += s.creditApplied ? 0 : Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? s.totalUgx ?? 0));
+          g.outstanding += s.creditApplied ? 0 : Math.max(0, (s.totalUgx ?? 0) - (s.amountPaidUgx ?? 0) - Number((s as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0));
           g.birds       += s.birdsSold ?? 0;
           if (s.date > g.latestDate) g.latestDate = s.date;
         }
@@ -2583,7 +2583,7 @@ function BirdSalesTab({
 
                         {/* ── Individual receipts ── */}
                         {isOpen && g.sales.map((sale: any) => {
-                          const bal = sale.creditApplied ? 0 : Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? sale.totalUgx ?? 0));
+                          const bal = sale.creditApplied ? 0 : Math.max(0, (sale.totalUgx ?? 0) - (sale.amountPaidUgx ?? 0) - Number((sale as { writtenOffUgx?: number | null }).writtenOffUgx ?? 0));
                           return (
                             <tr key={sale.id} className={`border-t border-border/50 hover:bg-muted/20 transition-colors ${sale.creditApplied ? "bg-teal-50/20" : sale.paymentStatus === "credit" ? "bg-red-50/20" : sale.paymentStatus === "partial" ? "bg-amber-50/10" : sale.paymentStatus === "overpaid" ? "bg-blue-50/20" : ""}`}>
                               <td className="pl-9 pr-3 py-2.5 font-medium whitespace-nowrap text-sm">{format(parseISO(sale.date), "MMM d, yyyy")}</td>
