@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, desc, count, inArray } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 import { db, eggSalesTable, flocksTable } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { creditFundInTx } from "./transactions";
@@ -21,6 +21,16 @@ function resolvePayment(paymentStatus: string, amountPaidUgx: number, totalUgx: 
   if (paymentStatus === "credit") return { status: "credit", amount: 0 };
   if (paymentStatus === "overpaid") return { status: "overpaid", amount: Math.max(totalUgx + 1, amountPaidUgx) };
   return { status: "partial", amount: Math.min(Math.max(0, amountPaidUgx), totalUgx) };
+}
+
+// True when a Postgres error is a unique-constraint violation on receipt_number.
+function isDuplicateReceiptError(e: any): boolean {
+  const code = e?.code ?? e?.cause?.code;
+  if (code !== "23505") return false;
+  const detail = String(
+    e?.constraint ?? e?.cause?.constraint ?? e?.cause?.message ?? e?.message ?? "",
+  );
+  return detail.includes("receipt_number");
 }
 
 // ── GET /egg-sales ────────────────────────────────────────────────────────────
@@ -47,7 +57,7 @@ router.post("/egg-sales", async (req, res): Promise<void> => {
   if (!flockId || !farmId) { res.status(400).json({ error: "No active flock" }); return; }
 
   const { buyerName, customerId, date, traysSold, eggsSold, pricePerTrayUgx, discountUgx, paymentStatus, amountPaidUgx, cashTenderedUgx, changeGivenUgx, notes, creditApplied, isBrokenEggsSale } = req.body ?? {};
-console.log("[egg-sales] POST creditApplied:", creditApplied, "| customerId:", customerId);
+
   if (
     typeof buyerName !== "string" || buyerName.trim().length === 0 ||
     typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -122,60 +132,79 @@ console.log("[egg-sales] POST creditApplied:", creditApplied, "| customerId:", c
     res.status(400).json({ error: (e as Error).message }); return;
   }
 
-  const [{ seqVal }] = await db
-    .select({ seqVal: count() })
+  // Receipt numbers: next sequence = highest existing sequence for this flock + 1.
+  // Using MAX (not COUNT) keeps numbers unique after deletes. The retry loop below
+  // covers collisions with other flocks, since the unique constraint is table-wide.
+  const [{ maxSeq }] = await db
+    .select({
+      maxSeq: sql<number>`COALESCE(MAX(CAST(SPLIT_PART(${eggSalesTable.receiptNumber}, '-', 3) AS INTEGER)), 0)`,
+    })
     .from(eggSalesTable)
-    .where(eq(eggSalesTable.flockId, flockId));
+    .where(and(
+      eq(eggSalesTable.flockId, flockId),
+      sql`${eggSalesTable.receiptNumber} ~ '^RCP-[0-9]{8}-[0-9]+$'`,
+    ));
 
-  const receiptNumber = generateReceiptNumber(date, Number(seqVal) + 1);
+  let row: typeof eggSalesTable.$inferSelect | undefined;
+  let seq = Number(maxSeq) + 1;
 
-  let row: typeof eggSalesTable.$inferSelect;
-  try {
-    row = await db.transaction(async (tx) => {
-      const [inserted] = await tx
-        .insert(eggSalesTable)
-        .values({
-          flockId,
-          receiptNumber,
-          buyerName: buyerName.trim(),
-          customerId: resolvedCustomerId,
-          date,
-          traysSold: resolvedTrays,
-          eggsSold,
-          pricePerTrayUgx,
-          discountUgx: discount,
-          totalUgx,
-          paymentStatus: effectiveCreditApplied && resolvedAmountPaid > totalUgx - creditUsed ? "overpaid" : resolvedStatus,
-          amountPaidUgx: resolvedAmountPaid,
-          creditUsedUgx: effectiveCreditApplied ? creditUsed : null,
-          cashTenderedUgx: cashChange?.tendered ?? null,
-          changeGivenUgx: cashChange?.change ?? null,
-          notes: notes ?? null,
-          isBrokenEggsSale: isBrokenEggsSale === true,
-          creditApplied: effectiveCreditApplied,
-        })
-        .returning();
+  for (let attempt = 0; attempt < 10 && !row; attempt++) {
+    const receiptNumber = generateReceiptNumber(date, seq);
+    try {
+      row = await db.transaction(async (tx) => {
+        const [inserted] = await tx
+          .insert(eggSalesTable)
+          .values({
+            flockId,
+            receiptNumber,
+            buyerName: buyerName.trim(),
+            customerId: resolvedCustomerId,
+            date,
+            traysSold: resolvedTrays,
+            eggsSold,
+            pricePerTrayUgx,
+            discountUgx: discount,
+            totalUgx,
+            paymentStatus: effectiveCreditApplied && resolvedAmountPaid > totalUgx - creditUsed ? "overpaid" : resolvedStatus,
+            amountPaidUgx: resolvedAmountPaid,
+            creditUsedUgx: effectiveCreditApplied ? creditUsed : null,
+            cashTenderedUgx: cashChange?.tendered ?? null,
+            changeGivenUgx: cashChange?.change ?? null,
+            notes: notes ?? null,
+            isBrokenEggsSale: isBrokenEggsSale === true,
+            creditApplied: effectiveCreditApplied,
+          })
+          .returning();
 
-      // Credit only the new cash portion. For mixed credit + cash payments,
-      // resolvedAmountPaid excludes the advance balance already held.
-      if (resolvedAmountPaid > 0) {
-        await creditFundInTx(tx, {
-          farmId, flockId,
-          fund: "cash_at_hand",
-          amountUgx: resolvedAmountPaid,
-          date,
-          category: "Egg sale revenue",
-          notes: `Receipt ${receiptNumber}`,
-          referenceType: "egg_sale",
-          referenceId: inserted.id,
-        });
-      }
+        // Credit only the new cash portion. For mixed credit + cash payments,
+        // resolvedAmountPaid excludes the advance balance already held.
+        if (resolvedAmountPaid > 0) {
+          await creditFundInTx(tx, {
+            farmId, flockId,
+            fund: "cash_at_hand",
+            amountUgx: resolvedAmountPaid,
+            date,
+            category: "Egg sale revenue",
+            notes: `Receipt ${receiptNumber}`,
+            referenceType: "egg_sale",
+            referenceId: inserted.id,
+          });
+        }
 
-      return inserted;
-    });
-  } catch (e) {
-    console.error("[egg-sales] Atomic sale+credit failed:", e);
-    res.status(500).json({ error: "Failed to record sale — transaction rolled back." });
+        return inserted;
+      });
+    } catch (e) {
+      // Duplicate receipt number: the transaction rolled back, so nothing was
+      // saved or credited. Try the next number.
+      if (isDuplicateReceiptError(e)) { seq++; continue; }
+      console.error("[egg-sales] Atomic sale+credit failed:", e);
+      res.status(500).json({ error: "Failed to record sale — transaction rolled back." });
+      return;
+    }
+  }
+
+  if (!row) {
+    res.status(409).json({ error: "Could not allocate a unique receipt number. Please try again." });
     return;
   }
 
