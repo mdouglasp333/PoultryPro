@@ -6,6 +6,7 @@ import {
   useUpdateCustomer,
   useGetCustomerBalance,
   useRefundCustomer,
+  useWriteOffCustomerDebt,
 } from "@workspace/api-client-react";
 import {
   ArrowLeft,
@@ -19,6 +20,7 @@ import {
   ArrowDownLeft,
   X,
   MessageCircle,
+  Ban,
 } from "lucide-react";
 import { openWhatsApp, toWhatsAppNumber } from "@/lib/whatsapp";
 import { farmName } from "@/lib/farm-branding";
@@ -149,6 +151,137 @@ function RefundModal({
   );
 }
 
+// ── Write off debt modal ──────────────────────────────────────────────────────
+function WriteOffModal({
+  customerName,
+  maxAmount,
+  isPending,
+  onClose,
+  onSubmit,
+}: {
+  customerName: string;
+  maxAmount: number;
+  isPending: boolean;
+  onClose: () => void;
+  onSubmit: (amount: number | undefined, note: string) => Promise<unknown>;
+}) {
+  const [amount, setAmount] = useState(String(Math.round(maxAmount)));
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+
+  const handleSubmit = async () => {
+    setError("");
+    const parsed = Number(amount);
+    if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+      setError("Enter a positive whole UGX amount.");
+      return;
+    }
+    if (parsed > maxAmount) {
+      setError(`Maximum outstanding is ${UGX(maxAmount)}.`);
+      return;
+    }
+    try {
+      await onSubmit(parsed, note.trim() || "Debt written off");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not write off the debt. Please try again.");
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+      <div className="bg-background rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-5">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h2 className="font-bold text-base">Write Off Debt</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Forgive outstanding balance for {customerName} on egg and bird sales.
+              Cash and other farm balances are not changed.
+            </p>
+          </div>
+          <button onClick={onClose} className="p-1 rounded-lg hover:bg-muted transition-colors">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 flex justify-between items-center">
+          <span className="text-xs text-red-800 font-medium">Outstanding debt</span>
+          <span className="text-sm font-bold text-red-700">{UGX(maxAmount)}</span>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-muted-foreground">Amount to write off (UGX)</label>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={Math.round(maxAmount)}
+            value={amount}
+            onChange={(e) => { setAmount(e.target.value); setError(""); }}
+            className="w-full px-3 py-2.5 rounded-xl border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            autoFocus
+          />
+          <button
+            type="button"
+            onClick={() => { setAmount(String(Math.round(maxAmount))); setError(""); }}
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            Write off full outstanding balance
+          </button>
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium text-muted-foreground">Reason / note (optional)</label>
+          <input
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="e.g. Bad debt, customer left area"
+            className="w-full px-3 py-2.5 rounded-xl border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+          />
+        </div>
+
+        {error && <p className="text-sm text-destructive">{error}</p>}
+
+        {Number(amount) > 0 && Number(amount) <= maxAmount && (
+          <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs space-y-1">
+            <div className="flex justify-between text-slate-800">
+              <span>Debt forgiven (no cash received)</span>
+              <span className="font-bold">{UGX(Number(amount))}</span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Remaining owed by {customerName}</span>
+              <span className="font-semibold">{UGX(maxAmount - Number(amount))}</span>
+            </div>
+            <p className="text-slate-500 pt-1">
+              Sale totals, egg/bird counts, and cash balances stay the same. Only the unpaid portion is closed.
+            </p>
+          </div>
+        )}
+
+        <div className="flex gap-3 pt-1">
+          <button
+            onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSubmit}
+            disabled={isPending}
+            className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-semibold hover:bg-slate-900 disabled:opacity-60 transition-colors"
+          >
+            {isPending ? (
+              <><Loader2 className="w-4 h-4 animate-spin" /> Writing off…</>
+            ) : (
+              <><Ban className="w-4 h-4" /> Confirm write-off</>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function CustomerProfile() {
   const { id } = useParams<{ id: string }>();
@@ -163,6 +296,8 @@ export default function CustomerProfile() {
   const [editError, setEditError] = useState("");
   const [showRefund, setShowRefund] = useState(false);
   const [refundDone, setRefundDone] = useState<number | null>(null);
+  const [showWriteOff, setShowWriteOff] = useState(false);
+  const [writeOffDone, setWriteOffDone] = useState<number | null>(null);
 
   useEffect(() => {
     if (customer) {
@@ -184,6 +319,15 @@ export default function CustomerProfile() {
       setRefundDone(data.refunded);
       refetchBalance();
       setTimeout(() => setRefundDone(null), 4000);
+    },
+  });
+
+  const { mutateAsync: writeOffDebt, isPending: isWritingOff } = useWriteOffCustomerDebt({
+    onSuccess: (data) => {
+      setShowWriteOff(false);
+      setWriteOffDone(data.writtenOff);
+      refetchBalance();
+      setTimeout(() => setWriteOffDone(null), 4000);
     },
   });
 
@@ -250,6 +394,14 @@ export default function CustomerProfile() {
           <div className="rounded-xl bg-green-50 border border-green-200 px-4 py-3 flex items-center gap-2 text-sm text-green-700 font-medium">
             <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
             {UGX(refundDone)} returned to {customer.name} — balance updated.
+          </div>
+        )}
+
+        {/* Write-off success banner */}
+        {writeOffDone !== null && (
+          <div className="rounded-xl bg-slate-100 border border-slate-300 px-4 py-3 flex items-center gap-2 text-sm text-slate-800 font-medium">
+            <Ban className="w-4 h-4 flex-shrink-0" />
+            {UGX(writeOffDone)} debt written off for {customer.name} — outstanding updated (cash unchanged).
           </div>
         )}
 
@@ -371,6 +523,13 @@ export default function CustomerProfile() {
                   <MessageCircle className="w-4 h-4" />
                   Remind on WhatsApp ({UGX(amountOwed)} owed)
                 </button>
+                <button
+                  onClick={() => setShowWriteOff(true)}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-800 text-sm font-semibold hover:bg-slate-100 transition-colors"
+                >
+                  <Ban className="w-4 h-4" />
+                  Write Off Debt ({UGX(amountOwed)})
+                </button>
                 {!hasWhatsAppNumber && (
                   <p className="text-xs text-muted-foreground text-center">
                     No phone number saved — WhatsApp will ask you to pick the contact. Add their number above to send directly.
@@ -411,6 +570,18 @@ export default function CustomerProfile() {
           isPending={isRefunding}
           onClose={() => setShowRefund(false)}
           onSubmit={(amount, note) => refundCustomer({ id: customerId, amount, note })}
+        />
+      )}
+
+      {showWriteOff && amountOwed > 0 && (
+        <WriteOffModal
+          customerName={customer.name}
+          maxAmount={amountOwed}
+          isPending={isWritingOff}
+          onClose={() => setShowWriteOff(false)}
+          onSubmit={(amount, note) =>
+            writeOffDebt({ id: customerId, amount, note })
+          }
         />
       )}
     </Layout>
