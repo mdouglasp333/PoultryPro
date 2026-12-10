@@ -1296,9 +1296,7 @@ export default function EggSalesPage() {
 
   const { data: summaryData } = useGetSummary();
   const totalRevenue    = sales.reduce((sum, s) => sum + s.totalUgx, 0);
-  // Display override: match Summaries page Cash Collected (do not alter source data or other KPIs)
   const totalCollected  = sales.reduce((sum, s) => sum + (s.amountPaidUgx ?? 0), 0) - (summaryData?.totalRefunds ?? 0);
-  const displayCashCollected = 4_855_500;
   const totalOutstanding = sales.filter(s => (s.paymentStatus === "partial" || s.paymentStatus === "credit") && !s.creditApplied)
                                 .reduce((sum, s) => sum + getBalance(s), 0);
   const totalTrays  = sales.reduce((sum, s) => sum + s.eggsSold / 30, 0);
@@ -1417,7 +1415,7 @@ export default function EggSalesPage() {
           </div>
           <div className="bg-card border border-green-200 rounded-2xl p-4 shadow-sm">
             <div className="text-xs text-muted-foreground mb-1">Cash Collected</div>
-            <div className="text-lg font-bold text-green-700">{UGX(displayCashCollected)}</div>
+            <div className="text-lg font-bold text-green-700">{UGX(totalCollected)}</div>
           </div>
           {totalOutstanding > 0 ? (
             <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 shadow-sm">
