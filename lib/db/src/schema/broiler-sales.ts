@@ -5,6 +5,7 @@ export const broilerSalesTable = pgTable("broiler_sales", {
   id: serial("id").primaryKey(),
   flockId: integer("flock_id").notNull().references(() => flocksTable.id, { onDelete: "cascade" }),
   date: date("date").notNull(),
+  buyerName: text("buyer_name"),
   birdsQty: integer("birds_qty").notNull(),
   avgWeightKg: real("avg_weight_kg").notNull(),
   pricePerKgUgx: integer("price_per_kg_ugx").notNull(),
