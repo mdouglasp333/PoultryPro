@@ -249,7 +249,8 @@ export default function BroilerDashboard() {
     "Feed (kg)": r.feedKg,
   }));
 
-  const currentWeek = Math.floor(data.flockAgeDays / 7);
+  // Week 1 = days 1–7, Week 2 = days 8–14, etc. (ceil so day 12 is Week 2)
+  const currentWeek = Math.max(1, Math.ceil(data.flockAgeDays / 7));
 
   return (
     <div>
@@ -767,12 +768,12 @@ export default function BroilerDashboard() {
         </div>
       )}
 
-      {/* ── Ugachick Expected Weight Per Week ── */}
+      {/* ── Expected Weight Per Week ── */}
       <div className="bg-card rounded-2xl border border-border p-6 shadow-sm mb-6">
         <div className="flex items-center gap-2 mb-4">
           <Scale className="w-4 h-4 text-orange-500" />
           <div>
-            <h2 className="font-display font-bold text-foreground">Ugachick Expected Body Weight</h2>
+            <h2 className="font-display font-bold text-foreground">Expected Body Weight</h2>
             <p className="text-xs text-muted-foreground mt-0.5">Broiler Program 2023 — weekly growth targets</p>
           </div>
         </div>
