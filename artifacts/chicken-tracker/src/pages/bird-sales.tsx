@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { customFetch } from "@workspace/api-client-react";
 import { escapeHtml, farmName } from "@/lib/farm-branding";
 import { Redirect, Link } from "wouter";
 import { Layout } from "@/components/layout";
@@ -42,6 +43,8 @@ import {
   Sparkles,
   Pencil,
   Check,
+  Scale,
+  ShoppingCart,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { shareReceiptImage } from "@/lib/receipt-image";
@@ -1183,6 +1186,258 @@ function DebtorsPanel({ sales, canManage }: { sales: BirdSale[]; canManage: bool
 }
 
 
+
+// ── Sales per Kg (broiler-style weight-based sales) ────────────────────────────
+interface BroilerSale {
+  id: number;
+  date: string;
+  birdsQty: number;
+  avgWeightKg: number;
+  pricePerKgUgx: number;
+  totalRevenueUgx: number;
+  notes: string | null;
+}
+
+function SalesPerKgTab() {
+  const { user } = useAuth();
+  const isUser = user?.role === "user";
+  const canDelete = user?.role === "admin" || user?.role === "manager" || user?.role === "superadmin";
+
+  const [sales, setSales] = useState<BroilerSale[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [saleQty, setSaleQty] = useState("");
+  const [saleWeightKg, setSaleWeightKg] = useState("");
+  const [salePricePerKg, setSalePricePerKg] = useState("");
+  const [saleNotes, setSaleNotes] = useState("");
+  const [saleSaving, setSaleSaving] = useState(false);
+  const [saleSaved, setSaleSaved] = useState(false);
+  const [saleError, setSaleError] = useState("");
+  const [deletingSaleId, setDeletingSaleId] = useState<number | null>(null);
+
+  const loadSales = useCallback(async () => {
+    try {
+      const all = await customFetch<BroilerSale[]>("/api/broiler-sales");
+      setSales(all);
+    } catch {
+      setSales([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadSales();
+  }, [loadSales]);
+
+  const handleSubmitSale = async () => {
+    setSaleError("");
+    const birdsQty = Number(saleQty);
+    const avgWeightKg = Number(saleWeightKg);
+    const pricePerKgUgx = Number(salePricePerKg);
+
+    if (birdsQty <= 0 || avgWeightKg <= 0 || pricePerKgUgx <= 0) {
+      setSaleError("Enter birds sold, avg weight (kg/bird), and price per kg — all must be positive.");
+      return;
+    }
+    setSaleSaving(true);
+    try {
+      await customFetch("/api/broiler-sales", {
+        method: "POST",
+        body: JSON.stringify({ date, birdsQty, avgWeightKg, pricePerKgUgx, notes: saleNotes || undefined }),
+      });
+      setSaleQty("");
+      setSaleWeightKg("");
+      setSalePricePerKg("");
+      setSaleNotes("");
+      setSaleSaved(true);
+      setTimeout(() => setSaleSaved(false), 2000);
+      await loadSales();
+    } catch {
+      setSaleError("Failed to save sale. Please try again.");
+    } finally {
+      setSaleSaving(false);
+    }
+  };
+
+  const handleDeleteSale = async (id: number) => {
+    setDeletingSaleId(id);
+    try {
+      await customFetch(`/api/broiler-sales/${id}`, { method: "DELETE" });
+      await loadSales();
+    } finally {
+      setDeletingSaleId(null);
+    }
+  };
+
+  const q = Number(saleQty);
+  const w = Number(saleWeightKg);
+  const p = Number(salePricePerKg);
+  const previewRev = q > 0 && w > 0 && p > 0 ? Math.round(q * w * p) : null;
+  const totalRevenue = sales.reduce((s, r) => s + r.totalRevenueUgx, 0);
+  const totalBirds = sales.reduce((s, r) => s + r.birdsQty, 0);
+  const totalKg = sales.reduce((s, r) => s + r.birdsQty * r.avgWeightKg, 0);
+
+  // Sort newest first
+  const sorted = [...sales].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+  return (
+    <div className="space-y-6">
+      {/* Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
+          <div className="text-xs text-muted-foreground mb-1">Total Revenue</div>
+          <div className="text-lg font-bold text-primary">{UGX(totalRevenue)}</div>
+        </div>
+        <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
+          <div className="text-xs text-muted-foreground mb-1">Birds Sold</div>
+          <div className="text-lg font-bold">{totalBirds.toLocaleString()}</div>
+        </div>
+        <div className="bg-card border border-border rounded-2xl p-4 shadow-sm col-span-2 sm:col-span-1">
+          <div className="text-xs text-muted-foreground mb-1">Total Weight</div>
+          <div className="text-lg font-bold">{totalKg.toFixed(1)} kg</div>
+        </div>
+      </div>
+
+      {/* Record form */}
+      {!isUser && (
+        <div className="bg-card border border-border rounded-2xl shadow-sm p-6">
+          <div className="flex items-center gap-2 mb-5">
+            <Scale className="w-5 h-5 text-emerald-600" />
+            <h2 className="font-display font-bold text-lg text-foreground">Record Sale (per kg)</h2>
+          </div>
+
+          {saleError && (
+            <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{saleError}</div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-1.5">Date *</label>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-1.5">Birds Sold *</label>
+              <input
+                type="number"
+                min={0}
+                placeholder="e.g. 500"
+                value={saleQty}
+                onChange={(e) => setSaleQty(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-1.5">Avg Live Weight (kg/bird) *</label>
+              <input
+                type="number"
+                step="0.01"
+                min={0}
+                placeholder="e.g. 2.10"
+                value={saleWeightKg}
+                onChange={(e) => setSaleWeightKg(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-foreground mb-1.5">Price per kg (UGX) *</label>
+              <input
+                type="number"
+                min={0}
+                placeholder="e.g. 7000"
+                value={salePricePerKg}
+                onChange={(e) => setSalePricePerKg(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2 lg:col-span-4">
+              <label className="block text-sm font-semibold text-foreground mb-1.5">Notes (optional)</label>
+              <input
+                type="text"
+                placeholder="e.g. Sold to local market"
+                value={saleNotes}
+                onChange={(e) => setSaleNotes(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
+              />
+            </div>
+          </div>
+
+          {previewRev != null && (
+            <div className="mb-4 flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200">
+              <span className="text-sm text-emerald-700 font-medium">
+                Revenue for this sale ({q} × {w} kg × {UGX(p)}/kg)
+              </span>
+              <span className="font-display font-bold text-emerald-700 text-lg">{UGX(previewRev)}</span>
+            </div>
+          )}
+
+          <button
+            onClick={handleSubmitSale}
+            disabled={saleSaving}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-sm ${
+              saleSaved ? "bg-emerald-500 text-white" : "bg-[#08544a] hover:bg-[#0a6357] text-white"
+            } disabled:opacity-50`}
+          >
+            <Plus className="w-4 h-4" />
+            {saleSaving ? "Saving…" : saleSaved ? "Saved!" : "Record Sale"}
+          </button>
+        </div>
+      )}
+
+      {/* Sales list */}
+      <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+        <div className="px-5 py-4 border-b border-border">
+          <h3 className="font-semibold text-foreground">Sales recorded (per kg)</h3>
+        </div>
+        {loading ? (
+          <div className="p-8 text-center text-muted-foreground text-sm">Loading…</div>
+        ) : sorted.length === 0 ? (
+          <div className="p-10 text-center text-muted-foreground">
+            <Scale className="w-10 h-10 mx-auto mb-3 opacity-40" />
+            <p className="font-medium">No per-kg sales recorded yet</p>
+            <p className="text-sm mt-1">Record live-bird sales by weight here.</p>
+          </div>
+        ) : (
+          <div className="divide-y divide-border">
+            {sorted.map((s) => (
+              <div key={s.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-muted/30 transition-colors">
+                <div className="text-sm min-w-0">
+                  <div className="font-semibold text-foreground">
+                    {s.birdsQty.toLocaleString()} birds · {s.avgWeightKg.toFixed(2)} kg/bird
+                  </div>
+                  <div className="text-muted-foreground text-xs mt-0.5">
+                    {formatDate(s.date)} · {UGX(s.pricePerKgUgx)}/kg
+                    {s.notes && <span className="italic"> — {s.notes}</span>}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 flex-shrink-0 ml-3">
+                  <span className="font-bold text-emerald-700 text-sm">{UGX(s.totalRevenueUgx)}</span>
+                  {canDelete && (
+                    <button
+                      onClick={() => handleDeleteSale(s.id)}
+                      disabled={deletingSaleId === s.id}
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-red-50 transition-colors disabled:opacity-40"
+                      title="Delete sale"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
 // ── Main Page ──────────────────────────────────────────────────────────────────
 export default function BirdSalesPage() {
   const { data: sales = [], isLoading } = useGetBirdSales();
@@ -1191,6 +1446,7 @@ export default function BirdSalesPage() {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "paid" | "partial" | "credit" | "overpaid">("all");
   const [expandedCustomers, setExpandedCustomers] = useState<Set<string>>(new Set());
+  const [activeTab, setActiveTab] = useState<"per-bird" | "per-kg">("per-bird");
 
   const isUser = user?.role === "user";
   if (isUser) return <Redirect to="/" />;
@@ -1226,9 +1482,9 @@ export default function BirdSalesPage() {
               <Drumstick className="w-6 h-6 text-primary" />
               Bird Sales
             </h1>
-            <p className="text-sm text-muted-foreground mt-0.5">Track bird buyers, payments, and credit accounts</p>
+            <p className="text-sm text-muted-foreground mt-0.5">Sell by bird or by weight — track buyers, payments, and revenue</p>
           </div>
-          {!isUser && (
+          {!isUser && activeTab === "per-bird" && (
             <button
               onClick={() => setShowAdd(true)}
               className="flex items-center gap-2 px-5 py-2.5 bg-[#08544a] hover:bg-[#0a6357] text-white rounded-xl font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
@@ -1239,6 +1495,36 @@ export default function BirdSalesPage() {
           )}
         </div>
 
+        {/* Tabs: Sales per Bird | Sales per Kg */}
+        <div className="flex gap-1 p-1 bg-muted/60 rounded-xl w-fit">
+          <button
+            type="button"
+            onClick={() => setActiveTab("per-bird")}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+              activeTab === "per-bird"
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Sales per Bird
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("per-kg")}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+              activeTab === "per-kg"
+                ? "bg-card text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            Sales per Kg
+          </button>
+        </div>
+
+        {activeTab === "per-kg" ? (
+          <SalesPerKgTab />
+        ) : (
+        <>
         {/* Summary cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
@@ -1394,9 +1680,11 @@ export default function BirdSalesPage() {
             })()}
           </div>
         )}
-      </div>
+        </>
+        )}
 
       {showAdd && <AddSaleModal onClose={() => setShowAdd(false)} />}
+      </div>
     </Layout>
   );
 }
