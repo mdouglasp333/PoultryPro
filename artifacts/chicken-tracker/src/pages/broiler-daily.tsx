@@ -107,8 +107,19 @@ export default function BroilerDailyPage() {
     const birdsQty = Number(saleQty);
     const avgWeightKg = Number(saleWeightKg);
     const pricePerKgUgx = Number(salePricePerKg);
+
+    // Nothing entered — treat as no-op so daily records can be saved independently
+    const nothingEntered =
+      !saleQty.trim() && !saleWeightKg.trim() && !salePricePerKg.trim() && !saleNotes.trim();
+    if (nothingEntered) {
+      return;
+    }
+
+    // Partial entry — guide the user; leaving all sale fields empty is allowed
     if (birdsQty <= 0 || avgWeightKg <= 0 || pricePerKgUgx <= 0) {
-      setSaleError("Fill in all required sale fields with positive values.");
+      setSaleError(
+        "To record a sale, enter birds sold, avg weight, and price (all positive). Leave all sale fields empty if you are only saving the daily record."
+      );
       return;
     }
     setSaleSaving(true);
@@ -408,12 +419,15 @@ export default function BroilerDailyPage() {
               <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{saleError}</div>
             )}
 
+            <p className="text-xs text-muted-foreground mb-3">
+              Optional — leave blank if you are only saving the daily record. Fill in only when recording a sale for this day.
+            </p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
               <div>
-                <label className="block text-sm font-semibold text-foreground mb-1.5">Birds Sold *</label>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Birds Sold</label>
                 <input
                   type="number"
-                  min={1}
+                  min={0}
                   placeholder="e.g. 500"
                   value={saleQty}
                   onChange={e => setSaleQty(e.target.value)}
@@ -421,11 +435,11 @@ export default function BroilerDailyPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-foreground mb-1.5">Avg Live Weight (kg/bird) *</label>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Avg Live Weight (kg/bird)</label>
                 <input
                   type="number"
                   step="0.01"
-                  min={0.1}
+                  min={0}
                   placeholder="e.g. 2.10"
                   value={saleWeightKg}
                   onChange={e => setSaleWeightKg(e.target.value)}
@@ -433,10 +447,10 @@ export default function BroilerDailyPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-foreground mb-1.5">Price per kg (UGX) *</label>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Price per kg (UGX)</label>
                 <input
                   type="number"
-                  min={1}
+                  min={0}
                   placeholder="e.g. 7000"
                   value={salePricePerKg}
                   onChange={e => setSalePricePerKg(e.target.value)}
