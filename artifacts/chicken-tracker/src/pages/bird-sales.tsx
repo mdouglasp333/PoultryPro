@@ -1191,6 +1191,7 @@ function DebtorsPanel({ sales, canManage }: { sales: BirdSale[]; canManage: bool
 interface BroilerSale {
   id: number;
   date: string;
+  buyerName: string | null;
   birdsQty: number;
   avgWeightKg: number;
   pricePerKgUgx: number;
@@ -1210,6 +1211,7 @@ function SalesPerKgTab({ showAdd, onClose }: { showAdd: boolean; onClose: () => 
   const [saleWeightKg, setSaleWeightKg] = useState("");
   const [salePricePerKg, setSalePricePerKg] = useState("");
   const [saleNotes, setSaleNotes] = useState("");
+  const [saleBuyerName, setSaleBuyerName] = useState("");
   const [saleSaving, setSaleSaving] = useState(false);
   const [saleSaved, setSaleSaved] = useState(false);
   const [saleError, setSaleError] = useState("");
@@ -1236,6 +1238,10 @@ function SalesPerKgTab({ showAdd, onClose }: { showAdd: boolean; onClose: () => 
     const avgWeightKg = Number(saleWeightKg);
     const pricePerKgUgx = Number(salePricePerKg);
 
+    if (!saleBuyerName.trim()) {
+      setSaleError("Enter the buyer / customer name.");
+      return;
+    }
     if (birdsQty <= 0 || avgWeightKg <= 0 || pricePerKgUgx <= 0) {
       setSaleError("Enter birds sold, avg weight (kg/bird), and price per kg — all must be positive.");
       return;
@@ -1244,12 +1250,13 @@ function SalesPerKgTab({ showAdd, onClose }: { showAdd: boolean; onClose: () => 
     try {
       await customFetch("/api/broiler-sales", {
         method: "POST",
-        body: JSON.stringify({ date, birdsQty, avgWeightKg, pricePerKgUgx, notes: saleNotes || undefined }),
+        body: JSON.stringify({ date, birdsQty, avgWeightKg, pricePerKgUgx, notes: saleNotes || undefined, buyerName: saleBuyerName.trim() || undefined }),
       });
       setSaleQty("");
       setSaleWeightKg("");
       setSalePricePerKg("");
       setSaleNotes("");
+      setSaleBuyerName("");
       setSaleSaved(true);
       setTimeout(() => {
         setSaleSaved(false);
@@ -1334,6 +1341,19 @@ function SalesPerKgTab({ showAdd, onClose }: { showAdd: boolean; onClose: () => 
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none bg-background text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5 flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-primary" />
+                  Buyer Name *
+                </label>
+                <input
+                  type="text"
+                  value={saleBuyerName}
+                  onChange={(e) => setSaleBuyerName(e.target.value)}
+                  placeholder="Type buyer / customer name…"
                   className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none bg-background text-sm"
                 />
               </div>
@@ -1434,7 +1454,7 @@ function SalesPerKgTab({ showAdd, onClose }: { showAdd: boolean; onClose: () => 
               <div key={s.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-muted/30 transition-colors">
                 <div className="text-sm min-w-0">
                   <div className="font-semibold text-foreground">
-                    {s.birdsQty.toLocaleString()} birds · {s.avgWeightKg.toFixed(2)} kg/bird
+                    {s.buyerName ? s.buyerName : "—"} · {s.birdsQty.toLocaleString()} birds · {s.avgWeightKg.toFixed(2)} kg/bird
                   </div>
                   <div className="text-muted-foreground text-xs mt-0.5">
                     {formatDate(s.date)} · {UGX(s.pricePerKgUgx)}/kg
