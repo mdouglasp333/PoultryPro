@@ -1198,7 +1198,7 @@ interface BroilerSale {
   notes: string | null;
 }
 
-function SalesPerKgTab() {
+function SalesPerKgTab({ showAdd, onClose }: { showAdd: boolean; onClose: () => void }) {
   const { user } = useAuth();
   const isUser = user?.role === "user";
   const canDelete = user?.role === "admin" || user?.role === "manager" || user?.role === "superadmin";
@@ -1251,7 +1251,10 @@ function SalesPerKgTab() {
       setSalePricePerKg("");
       setSaleNotes("");
       setSaleSaved(true);
-      setTimeout(() => setSaleSaved(false), 2000);
+      setTimeout(() => {
+        setSaleSaved(false);
+        onClose();
+      }, 1200);
       await loadSales();
     } catch {
       setSaleError("Failed to save sale. Please try again.");
@@ -1283,109 +1286,132 @@ function SalesPerKgTab() {
 
   return (
     <div className="space-y-6">
-      {/* Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      {/* Summary cards — match Sales per Bird layout */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
-          <div className="text-xs text-muted-foreground mb-1">Total Revenue</div>
+          <div className="text-xs text-muted-foreground mb-1">Invoice Total</div>
           <div className="text-lg font-bold text-primary">{UGX(totalRevenue)}</div>
+        </div>
+        <div className="bg-card border border-green-200 rounded-2xl p-4 shadow-sm">
+          <div className="text-xs text-muted-foreground mb-1">Cash Collected</div>
+          <div className="text-lg font-bold text-green-700">{UGX(totalRevenue)}</div>
+        </div>
+        <div className="bg-green-50 border border-green-200 rounded-2xl p-4 shadow-sm">
+          <div className="text-xs text-green-700 mb-1">Outstanding</div>
+          <div className="text-lg font-bold text-green-700">None</div>
         </div>
         <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
           <div className="text-xs text-muted-foreground mb-1">Birds Sold</div>
           <div className="text-lg font-bold">{totalBirds.toLocaleString()}</div>
-        </div>
-        <div className="bg-card border border-border rounded-2xl p-4 shadow-sm col-span-2 sm:col-span-1">
-          <div className="text-xs text-muted-foreground mb-1">Total Weight</div>
-          <div className="text-lg font-bold">{totalKg.toFixed(1)} kg</div>
+          {totalKg > 0 && (
+            <div className="text-xs text-muted-foreground mt-0.5">{totalKg.toFixed(1)} kg total</div>
+          )}
         </div>
       </div>
 
-      {/* Record form */}
-      {!isUser && (
-        <div className="bg-card border border-border rounded-2xl shadow-sm p-6">
-          <div className="flex items-center gap-2 mb-5">
-            <Scale className="w-5 h-5 text-emerald-600" />
-            <h2 className="font-display font-bold text-lg text-foreground">Record Sale (per kg)</h2>
+      {/* Record Sale modal — same appearance as Sales per Bird */}
+      {showAdd && !isUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+              <div className="flex items-center gap-2">
+                <Scale className="w-5 h-5 text-emerald-600" />
+                <h2 className="font-display font-bold text-lg text-foreground">Record Sale (per kg)</h2>
+              </div>
+              <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted transition-colors">
+                <X className="w-5 h-5 text-muted-foreground" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {saleError && (
+                <div className="px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{saleError}</div>
+              )}
+
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Date *</label>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none bg-background text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Birds Sold *</label>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="e.g. 500"
+                  value={saleQty}
+                  onChange={(e) => setSaleQty(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none bg-background text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Avg Live Weight (kg/bird) *</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min={0}
+                  placeholder="e.g. 2.10"
+                  value={saleWeightKg}
+                  onChange={(e) => setSaleWeightKg(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none bg-background text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Price per kg (UGX) *</label>
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="e.g. 7000"
+                  value={salePricePerKg}
+                  onChange={(e) => setSalePricePerKg(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none bg-background text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold text-foreground mb-1.5">Notes (optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Sold to local market"
+                  value={saleNotes}
+                  onChange={(e) => setSaleNotes(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/30 focus:border-primary outline-none bg-background text-sm"
+                />
+              </div>
+
+              {previewRev != null && (
+                <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <span className="text-sm text-emerald-700 font-medium">
+                    Revenue for this sale ({q} × {w} kg × {UGX(p)}/kg)
+                  </span>
+                  <span className="font-display font-bold text-emerald-700 text-lg">{UGX(previewRev)}</span>
+                </div>
+              )}
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="flex-1 py-2.5 border border-border rounded-xl text-sm font-medium hover:bg-muted transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSubmitSale}
+                  disabled={saleSaving}
+                  className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-sm ${
+                    saleSaved ? "bg-emerald-500 text-white" : "bg-[#08544a] hover:bg-[#0a6357] text-white"
+                  } disabled:opacity-50`}
+                >
+                  <Plus className="w-4 h-4" />
+                  {saleSaving ? "Saving…" : saleSaved ? "Saved!" : "Record Sale"}
+                </button>
+              </div>
+            </div>
           </div>
-
-          {saleError && (
-            <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-sm text-red-700">{saleError}</div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-semibold text-foreground mb-1.5">Date *</label>
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-foreground mb-1.5">Birds Sold *</label>
-              <input
-                type="number"
-                min={0}
-                placeholder="e.g. 500"
-                value={saleQty}
-                onChange={(e) => setSaleQty(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-foreground mb-1.5">Avg Live Weight (kg/bird) *</label>
-              <input
-                type="number"
-                step="0.01"
-                min={0}
-                placeholder="e.g. 2.10"
-                value={saleWeightKg}
-                onChange={(e) => setSaleWeightKg(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-foreground mb-1.5">Price per kg (UGX) *</label>
-              <input
-                type="number"
-                min={0}
-                placeholder="e.g. 7000"
-                value={salePricePerKg}
-                onChange={(e) => setSalePricePerKg(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
-              />
-            </div>
-            <div className="sm:col-span-2 lg:col-span-4">
-              <label className="block text-sm font-semibold text-foreground mb-1.5">Notes (optional)</label>
-              <input
-                type="text"
-                placeholder="e.g. Sold to local market"
-                value={saleNotes}
-                onChange={(e) => setSaleNotes(e.target.value)}
-                className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-emerald-400/30 focus:border-emerald-400 outline-none bg-background text-sm"
-              />
-            </div>
-          </div>
-
-          {previewRev != null && (
-            <div className="mb-4 flex items-center justify-between px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200">
-              <span className="text-sm text-emerald-700 font-medium">
-                Revenue for this sale ({q} × {w} kg × {UGX(p)}/kg)
-              </span>
-              <span className="font-display font-bold text-emerald-700 text-lg">{UGX(previewRev)}</span>
-            </div>
-          )}
-
-          <button
-            onClick={handleSubmitSale}
-            disabled={saleSaving}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-sm ${
-              saleSaved ? "bg-emerald-500 text-white" : "bg-[#08544a] hover:bg-[#0a6357] text-white"
-            } disabled:opacity-50`}
-          >
-            <Plus className="w-4 h-4" />
-            {saleSaving ? "Saving…" : saleSaved ? "Saved!" : "Record Sale"}
-          </button>
         </div>
       )}
 
@@ -1443,6 +1469,7 @@ export default function BirdSalesPage() {
   const { data: sales = [], isLoading } = useGetBirdSales();
   const { user } = useAuth();
   const [showAdd, setShowAdd] = useState(false);
+  const [showAddKg, setShowAddKg] = useState(false);
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState<"all" | "paid" | "partial" | "credit" | "overpaid">("all");
   const [expandedCustomers, setExpandedCustomers] = useState<Set<string>>(new Set());
@@ -1484,9 +1511,9 @@ export default function BirdSalesPage() {
             </h1>
             <p className="text-sm text-muted-foreground mt-0.5">Sell by bird or by weight — track buyers, payments, and revenue</p>
           </div>
-          {!isUser && activeTab === "per-bird" && (
+          {!isUser && (
             <button
-              onClick={() => setShowAdd(true)}
+              onClick={() => activeTab === "per-bird" ? setShowAdd(true) : setShowAddKg(true)}
               className="flex items-center gap-2 px-5 py-2.5 bg-[#08544a] hover:bg-[#0a6357] text-white rounded-xl font-semibold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all"
             >
               <Plus className="w-4 h-4" />
@@ -1522,7 +1549,7 @@ export default function BirdSalesPage() {
         </div>
 
         {activeTab === "per-kg" ? (
-          <SalesPerKgTab />
+          <SalesPerKgTab showAdd={showAddKg} onClose={() => setShowAddKg(false)} />
         ) : (
         <>
         {/* Summary cards */}
