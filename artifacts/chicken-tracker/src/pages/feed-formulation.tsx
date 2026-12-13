@@ -384,6 +384,23 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
 
   const grandTotalKg = phaseReqs.reduce((s, r) => s + r.totalKgFlock, 0);
 
+  // Estimated cost per phase from ingredient prices (same logic as formula table)
+  const cardPhaseCosts = BROILER_PHASES.map(ph => {
+    const formula = BROILER_FORMULAS[ph.key];
+    const costPer100kg = formula.reduce((sum, row) => {
+      const kg = row[selectedFormula];
+      const price = Number(ingredientPrices[row.ingredient]) || 0;
+      return sum + (kg * price);
+    }, 0);
+    const costPerKg = costPer100kg / 100;
+    const req = phaseReqs.find(r => r.key === ph.key)!;
+    const totalPhaseCost = costPerKg * req.totalKgFlock;
+    const hasPrices = formula.some(row => Number(ingredientPrices[row.ingredient]) > 0);
+    return { key: ph.key, costPerKg, totalPhaseCost, hasPrices };
+  });
+  const cardGrandCost = cardPhaseCosts.reduce((s, p) => s + p.totalPhaseCost, 0);
+  const cardAnyPriced = cardPhaseCosts.some(p => p.hasPrices);
+
   return (
     <Layout>
       <div className="max-w-5xl mx-auto">
@@ -443,6 +460,17 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                   <span className="ml-1 text-amber-600">(locked at start)</span>
                 )}
               </p>
+              {(() => {
+                const cost = cardPhaseCosts.find(x => x.key === ph.key);
+                if (!cost || !cost.hasPrices || cost.totalPhaseCost <= 0) return null;
+                return (
+                  <div className="mt-3 pt-3 border-t border-border/50">
+                    <p className="text-xs text-muted-foreground">Est. phase cost</p>
+                    <p className="text-lg font-display font-bold text-amber-700">{UGX(cost.totalPhaseCost)}</p>
+                    <p className="text-xs text-muted-foreground">{UGX(cost.costPerKg)}/kg mix</p>
+                  </div>
+                );
+              })()}
               {ph.todayGrams != null && (
                 <div className="mt-3 pt-3 border-t border-border/50">
                   <p className="text-xs font-semibold text-orange-700">Today (Day {flockAgeDays}): {ph.todayGrams}g/bird = {Math.round((ph.todayGrams / 1000) * ph.birdsForPhase).toLocaleString()} kg total</p>
@@ -458,7 +486,7 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
         </div>
 
         {/* Grand total */}
-        <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 mb-8 flex items-center justify-between">
+        <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-orange-800">Total Feed for Full Cycle (Day 1–42)</p>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -467,9 +495,21 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                 : `Based on ${currentBirds.toLocaleString()} birds`}
             </p>
           </div>
-          <div className="text-right">
-            <p className="text-2xl font-display font-bold text-orange-700">{Math.round(grandTotalKg).toLocaleString()} kg</p>
-            <p className="text-xs text-muted-foreground">{currentBirds > 0 ? (grandTotalKg / currentBirds).toFixed(2) : "—"} kg/bird (live)</p>
+          <div className="flex flex-wrap items-end gap-6">
+            <div className="text-right">
+              <p className="text-2xl font-display font-bold text-orange-700">{Math.round(grandTotalKg).toLocaleString()} kg</p>
+              <p className="text-xs text-muted-foreground">{currentBirds > 0 ? (grandTotalKg / currentBirds).toFixed(2) : "—"} kg/bird (live)</p>
+            </div>
+            {cardAnyPriced && cardGrandCost > 0 && (
+              <div className="text-right border-l border-orange-200 pl-6">
+                <p className="text-xs font-semibold text-amber-800 mb-0.5">Est. total feed cost</p>
+                <p className="text-2xl font-display font-bold text-amber-700">{UGX(cardGrandCost)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {currentBirds > 0 ? `${UGX(cardGrandCost / currentBirds)}/bird (live)` : ""}
+                  {" · enter ingredient prices below"}
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -802,6 +842,36 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                       {phaseCosts.map(ph => (
                         <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-semibold text-muted-foreground" style={{ borderColor: `${ph.color}22` }}>
                           {Math.round(ph.totalKgFlock).toLocaleString()} kg
+                        </td>
+                      ))}
+                    </tr>
+                    {/* Cost per kg of mixed feed */}
+                    <tr className="border-t border-border/60 bg-amber-50/40">
+                      <td
+                        className="sticky left-0 z-10 px-4 py-2 text-xs font-semibold text-amber-900 bg-amber-50/40"
+                        style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                      >
+                        Cost / kg of mix
+                      </td>
+                      <td className="px-3 py-2 text-center text-xs text-muted-foreground" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                      {phaseCosts.map(ph => (
+                        <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-semibold text-amber-800" style={{ borderColor: `${ph.color}22` }}>
+                          {ph.costPerKg > 0 ? UGX(ph.costPerKg) : "—"}
+                        </td>
+                      ))}
+                    </tr>
+                    {/* Estimated phase cost */}
+                    <tr className="border-t border-amber-200 bg-amber-50/70">
+                      <td
+                        className="sticky left-0 z-10 px-4 py-3 text-sm font-bold text-amber-900 bg-amber-50/70"
+                        style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}
+                      >
+                        Est. phase cost
+                      </td>
+                      <td className="px-3 py-3 text-center text-xs text-muted-foreground" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                      {phaseCosts.map(ph => (
+                        <td key={ph.key} className="px-3 py-3 text-center border-x font-display font-bold text-amber-700" style={{ borderColor: `${ph.color}22` }}>
+                          {ph.totalPhaseCost > 0 ? UGX(ph.totalPhaseCost) : "—"}
                         </td>
                       ))}
                     </tr>
