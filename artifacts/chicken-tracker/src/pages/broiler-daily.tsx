@@ -24,6 +24,28 @@ function broilerPhase(day: number) {
   return { label: "Finisher", color: "#ef4444" };
 }
 
+// Ugachick standard daily feed intake (g per bird per day, days 1-42)
+const BROILER_DAILY_INTAKE: { day: number; g: number }[] = [
+  { day:  1, g:  10 }, { day:  2, g:  12 }, { day:  3, g:  15 }, { day:  4, g:  18 }, { day:  5, g:  20 },
+  { day:  6, g:  23 }, { day:  7, g:  25 }, { day:  8, g:  28 }, { day:  9, g:  32 }, { day: 10, g:  35 },
+  { day: 11, g:  38 }, { day: 12, g:  40 }, { day: 13, g:  42 }, { day: 14, g:  45 },
+  { day: 15, g:  50 }, { day: 16, g:  58 }, { day: 17, g:  65 }, { day: 18, g:  72 }, { day: 19, g:  79 },
+  { day: 20, g:  85 }, { day: 21, g:  90 }, { day: 22, g:  95 }, { day: 23, g: 100 }, { day: 24, g: 105 },
+  { day: 25, g: 108 }, { day: 26, g: 110 }, { day: 27, g: 112 }, { day: 28, g: 115 },
+  { day: 29, g: 120 }, { day: 30, g: 125 }, { day: 31, g: 130 }, { day: 32, g: 133 }, { day: 33, g: 136 },
+  { day: 34, g: 139 }, { day: 35, g: 141 }, { day: 36, g: 145 }, { day: 37, g: 148 }, { day: 38, g: 150 },
+  { day: 39, g: 152 }, { day: 40, g: 154 }, { day: 41, g: 156 }, { day: 42, g: 158 },
+];
+
+function expectedFeedKg(cycleDay: number, birdsAlive: number): number | null {
+  if (birdsAlive <= 0) return null;
+  const entry = BROILER_DAILY_INTAKE.find(d => d.day === cycleDay);
+  const gPerBird = entry ? entry.g : (cycleDay > 42 ? 158 : null);
+  if (gPerBird == null) return null;
+  // total kg for the flock that day
+  return Math.round((birdsAlive * gPerBird) / 1000 * 10) / 10; // 1 decimal
+}
+
 export default function BroilerDailyPage() {
   const { activeFlock } = useFlock();
   const { user } = useAuth();
@@ -150,6 +172,15 @@ export default function BroilerDailyPage() {
   const cycleDay = activeFlock ? dayOfCycle(activeFlock.startDate, selectedDate) : 1;
   const phase = broilerPhase(cycleDay);
 
+  // Birds used for feed estimate: current form value, else previous day's alive, else start count
+  const birdsForFeed = (() => {
+    const fromForm = parseInt(birdsAlive, 10);
+    if (Number.isFinite(fromForm) && fromForm > 0) return fromForm;
+    return prevBirdsAlive || startBirds || 0;
+  })();
+  const expectedFeed = expectedFeedKg(cycleDay, birdsForFeed);
+  const feedPlaceholder = expectedFeed != null ? String(expectedFeed) : "e.g. 45.5";
+
   if (!activeFlock) {
     return (
       <Layout>
@@ -259,16 +290,28 @@ export default function BroilerDailyPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-semibold text-foreground mb-1.5">Feed Consumed (kg)</label>
+            <label className="block text-sm font-semibold text-foreground mb-1.5">
+              Feed Consumed (kg)
+              {expectedFeed != null && (
+                <span className="text-xs text-muted-foreground font-normal ml-1.5">
+                  — suggested {expectedFeed} kg for day {cycleDay}
+                </span>
+              )}
+            </label>
             <input
               type="number"
               step="0.1"
               value={feedKg}
               onChange={e => setFeedKg(e.target.value)}
               disabled={isUser}
-              placeholder="e.g. 45.5"
+              placeholder={feedPlaceholder}
               className="w-full px-4 py-2.5 rounded-xl border border-border focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none bg-background text-sm disabled:bg-muted/50"
             />
+            {expectedFeed != null && !feedKg && !isUser && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Standard requirement: {birdsForFeed.toLocaleString()} birds × day-{cycleDay} intake ≈ <button type="button" className="underline text-primary font-medium" onClick={() => setFeedKg(String(expectedFeed))}>{expectedFeed} kg</button>
+              </p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-semibold text-foreground mb-1.5">
