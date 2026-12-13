@@ -21,7 +21,7 @@ router.post("/broiler-sales", async (req, res): Promise<void> => {
   const flockId = req.activeFlockId;
   if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
 
-  const { date, birdsQty, avgWeightKg, pricePerKgUgx, notes } = req.body ?? {};
+  const { date, birdsQty, avgWeightKg, pricePerKgUgx, notes, buyerName } = req.body ?? {};
 
   if (
     typeof date !== "string" ||
@@ -35,10 +35,23 @@ router.post("/broiler-sales", async (req, res): Promise<void> => {
   }
 
   const totalRevenueUgx = Math.round(birdsQty * avgWeightKg * pricePerKgUgx);
+  const name =
+    typeof buyerName === "string" && buyerName.trim()
+      ? buyerName.trim()
+      : null;
 
   const [row] = await db
     .insert(broilerSalesTable)
-    .values({ flockId, date, birdsQty, avgWeightKg, pricePerKgUgx, totalRevenueUgx, notes: notes ?? null })
+    .values({
+      flockId,
+      date,
+      buyerName: name,
+      birdsQty,
+      avgWeightKg,
+      pricePerKgUgx,
+      totalRevenueUgx,
+      notes: notes ?? null,
+    })
     .returning();
 
   res.status(201).json(row);
