@@ -324,21 +324,58 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
     staleTime: 30_000,
   });
 
-  // Ingredient prices in UGX per kg — persisted to localStorage
-  const [ingredientPrices, setIngredientPrices] = useState<Record<string, string>>(() => {
-    try {
-      const stored = localStorage.getItem(storageKey);
-      const base = stored ? JSON.parse(stored) : {};
-      // Seed Koudijs default prices if not already set by the user
-      const merged = { ...KOUDIJS_DEFAULT_PRICES, ...base };
-      return merged;
-    } catch {}
-    return { ...KOUDIJS_DEFAULT_PRICES };
+  // Ingredient prices in UGX per kg — stored SEPARATELY per formula so
+  // Ugachick / Koudijs / Hendrix prices never cross-contaminate each other.
+  type FormulaPriceBook = Record<BroilerFormulaKey, Record<string, string>>;
+
+  const emptyPriceBook = (): FormulaPriceBook => ({
+    ugachick: {},
+    koudijs: { ...KOUDIJS_DEFAULT_PRICES },
+    hendrix: {},
   });
 
+  const loadPriceBook = (): FormulaPriceBook => {
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (!stored) return emptyPriceBook();
+      const parsed = JSON.parse(stored);
+      // New format: { ugachick: {...}, koudijs: {...}, hendrix: {...} }
+      if (parsed && typeof parsed === "object" && ("ugachick" in parsed || "koudijs" in parsed || "hendrix" in parsed)) {
+        return {
+          ugachick: { ...(parsed.ugachick ?? {}) },
+          koudijs: { ...KOUDIJS_DEFAULT_PRICES, ...(parsed.koudijs ?? {}) },
+          hendrix: { ...(parsed.hendrix ?? {}) },
+        };
+      }
+      // Legacy flat format: one shared map — migrate into current formula only
+      // so other formulas start clean.
+      const current =
+        (localStorage.getItem(`broiler_selected_formula:${flockId ?? "none"}`) as BroilerFormulaKey) || "ugachick";
+      const book = emptyPriceBook();
+      if (parsed && typeof parsed === "object") {
+        book[current] = { ...(current === "koudijs" ? KOUDIJS_DEFAULT_PRICES : {}), ...parsed };
+      }
+      try { localStorage.setItem(storageKey, JSON.stringify(book)); } catch {}
+      return book;
+    } catch {
+      return emptyPriceBook();
+    }
+  };
+
+  const [priceBook, setPriceBook] = useState<FormulaPriceBook>(() => loadPriceBook());
+
+  // Active price map for the currently selected formula only
+  const ingredientPrices = priceBook[selectedFormula] ?? {};
+
   const updatePrice = (ingredient: string, value: string) => {
-    setIngredientPrices(prev => {
-      const next = { ...prev, [ingredient]: value };
+    setPriceBook(prev => {
+      const next: FormulaPriceBook = {
+        ...prev,
+        [selectedFormula]: {
+          ...(prev[selectedFormula] ?? {}),
+          [ingredient]: value,
+        },
+      };
       try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
       return next;
     });
@@ -353,13 +390,9 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
     setFlockAgeDays(Math.max(0, Math.floor((today.getTime() - start.getTime()) / 86400000)));
   }, [flock?.startDate]);
 
+  // Reload price book when flock (storage key) changes
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(storageKey);
-      setIngredientPrices({ ...KOUDIJS_DEFAULT_PRICES, ...(stored ? JSON.parse(stored) : {}) });
-    } catch {
-      setIngredientPrices({ ...KOUDIJS_DEFAULT_PRICES });
-    }
+    setPriceBook(loadPriceBook());
   }, [storageKey]);
 
   const startingBirds = flock?.numberOfBirds || 0;
@@ -432,6 +465,9 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                 </button>
               ))}
             </div>
+            <span className="text-xs text-muted-foreground hidden sm:inline">
+              Prices are saved per formula
+            </span>
           </div>
         </div>
 
