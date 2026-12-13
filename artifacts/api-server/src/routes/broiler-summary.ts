@@ -28,7 +28,11 @@ router.get("/broiler-summary", async (req, res): Promise<void> => {
       .where(eq(expensesTable.flockId, flockId))
       .orderBy(expensesTable.date),
     db
-      .select()
+      .select({
+        id: broilerSalesTable.id,
+        date: broilerSalesTable.date,
+        totalRevenueUgx: broilerSalesTable.totalRevenueUgx,
+      })
       .from(broilerSalesTable)
       .where(eq(broilerSalesTable.flockId, flockId))
       .orderBy(broilerSalesTable.date),
