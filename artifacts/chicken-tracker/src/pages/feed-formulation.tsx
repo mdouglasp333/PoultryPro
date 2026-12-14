@@ -418,19 +418,40 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
   const grandTotalKg = phaseReqs.reduce((s, r) => s + r.totalKgFlock, 0);
 
   // Estimated cost per phase from ingredient prices (same logic as formula table)
-  const cardPhaseCosts = BROILER_PHASES.map(ph => {
-    const formula = BROILER_FORMULAS[ph.key];
-    const costPer100kg = formula.reduce((sum, row) => {
-      const kg = row[selectedFormula];
-      const price = Number(ingredientPrices[row.ingredient]) || 0;
-      return sum + (kg * price);
-    }, 0);
-    const costPerKg = costPer100kg / 100;
-    const req = phaseReqs.find(r => r.key === ph.key)!;
-    const totalPhaseCost = costPerKg * req.totalKgFlock;
-    const hasPrices = formula.some(row => Number(ingredientPrices[row.ingredient]) > 0);
-    return { key: ph.key, costPerKg, totalPhaseCost, hasPrices };
-  });
+  // Koudijs uses a different bag-based formula (Galdus / KBC 30 / Broken Maize)
+  const cardPhaseCosts = selectedFormula === "koudijs"
+    ? BROILER_PHASES.map(ph => {
+        // Map broiler phase key to Koudijs phase (starter/grower/finisher)
+        const bagTotal = KOUDIJS_BAG_TOTALS[ph.key];
+        const rows = KOUDIJS_FORMULA[ph.key] ?? [];
+        if (!bagTotal) {
+          // Fallback for phases without bag total
+          return { key: ph.key, costPerKg: 0, totalPhaseCost: 0, hasPrices: false };
+        }
+        const costPerBag = rows.reduce((sum, r) => {
+          if (r.kg == null) return sum;
+          const price = Number(ingredientPrices[r.ingredient]) || 0;
+          return sum + r.kg * price;
+        }, 0);
+        const costPerKg = costPerBag / bagTotal;
+        const req = phaseReqs.find(r => r.key === ph.key)!;
+        const totalPhaseCost = costPerKg * req.totalKgFlock;
+        const hasPrices = rows.some(r => r.kg != null && Number(ingredientPrices[r.ingredient]) > 0);
+        return { key: ph.key, costPerKg, totalPhaseCost, hasPrices };
+      })
+    : BROILER_PHASES.map(ph => {
+        const formula = BROILER_FORMULAS[ph.key];
+        const costPer100kg = formula.reduce((sum, row) => {
+          const kg = row[selectedFormula];
+          const price = Number(ingredientPrices[row.ingredient]) || 0;
+          return sum + (kg * price);
+        }, 0);
+        const costPerKg = costPer100kg / 100;
+        const req = phaseReqs.find(r => r.key === ph.key)!;
+        const totalPhaseCost = costPerKg * req.totalKgFlock;
+        const hasPrices = formula.some(row => Number(ingredientPrices[row.ingredient]) > 0);
+        return { key: ph.key, costPerKg, totalPhaseCost, hasPrices };
+      });
   const cardGrandCost = cardPhaseCosts.reduce((s, p) => s + p.totalPhaseCost, 0);
   const cardAnyPriced = cardPhaseCosts.some(p => p.hasPrices);
 
@@ -688,6 +709,48 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
                           return (
                             <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-semibold text-muted-foreground" style={{ borderColor: `${ph.color}22` }}>
                               {totalKg != null && totalKg > 0 ? `${Math.round(totalKg).toLocaleString()} kg` : "—"}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                      {/* Cost per kg of Koudijs mix */}
+                      <tr className="border-t border-border/60 bg-amber-50/40">
+                        <td className="sticky left-0 z-10 px-4 py-2 text-xs font-semibold text-amber-900 bg-amber-50/40" style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
+                          Cost / kg of mix
+                        </td>
+                        <td className="px-3 py-2 text-center text-xs text-muted-foreground" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                        {koudijsBagCosts.map(ph => (
+                          <td key={ph.key} className="px-3 py-2 text-center border-x text-xs font-semibold text-amber-800" style={{ borderColor: `${ph.color}22` }}>
+                            {ph.costPerKg != null && ph.costPerKg > 0 ? UGX(ph.costPerKg) : "—"}
+                          </td>
+                        ))}
+                      </tr>
+                      {/* Estimated phase cost for Koudijs */}
+                      <tr className="border-t border-amber-200 bg-amber-50/70">
+                        <td className="sticky left-0 z-10 px-4 py-3 text-sm font-bold text-amber-900 bg-amber-50/70" style={{ boxShadow: '1px 0 0 0 hsl(var(--border))' }}>
+                          Est. phase cost
+                        </td>
+                        <td className="px-3 py-3 text-center text-xs text-muted-foreground" style={{ background: 'hsl(var(--muted) / 0.25)' }}>—</td>
+                        {KOUDIJS_PHASES.map(ph => {
+                          const bag = koudijsBagCosts.find(b => b.key === ph.key);
+                          if (ph.key === "preStarter") {
+                            // Pre-starter: 134 g/bird of Galdus
+                            const galdusPrice = Number(ingredientPrices["Galdus Pre-Starter"]) || 0;
+                            const totalKg = (134 / 1000) * startingBirds;
+                            const cost = galdusPrice * totalKg;
+                            return (
+                              <td key={ph.key} className="px-3 py-3 text-center border-x font-display font-bold text-amber-700" style={{ borderColor: `${ph.color}22` }}>
+                                {cost > 0 ? UGX(cost) : "—"}
+                              </td>
+                            );
+                          }
+                          const req = phaseReqs.find(r => r.key === ph.key);
+                          const costPerKg = bag?.costPerKg ?? 0;
+                          const totalKg = req?.totalKgFlock ?? 0;
+                          const cost = costPerKg * totalKg;
+                          return (
+                            <td key={ph.key} className="px-3 py-3 text-center border-x font-display font-bold text-amber-700" style={{ borderColor: `${ph.color}22` }}>
+                              {cost > 0 ? UGX(cost) : "—"}
                             </td>
                           );
                         })}
