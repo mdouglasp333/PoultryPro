@@ -206,4 +206,69 @@ router.put("/feed-formulation/preset", requireRole("admin", "manager"), async (r
   res.json({ preset, label: presetData.label, ingredients: inserted });
 });
 
+
+// ── Broiler ingredient prices (shared across devices, stored in feed_ingredients) ──
+// Rows use name prefix "broiler_price::{formula}::{ingredient}"
+const BROILER_PRICE_PREFIX = "broiler_price::";
+
+router.get("/broiler-prices", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+
+  const rows = await db
+    .select()
+    .from(feedIngredientsTable)
+    .where(eq(feedIngredientsTable.flockId, flockId));
+
+  const book: Record<string, Record<string, string>> = { ugachick: {}, koudijs: {}, hendrix: {}, koudijs_pellets: {} };
+  for (const row of rows) {
+    if (!row.name.startsWith(BROILER_PRICE_PREFIX)) continue;
+    const rest = row.name.slice(BROILER_PRICE_PREFIX.length);
+    const sep = rest.indexOf("::");
+    if (sep < 0) continue;
+    const formula = rest.slice(0, sep);
+    const ingredient = rest.slice(sep + 2);
+    if (!book[formula]) book[formula] = {};
+    book[formula][ingredient] = String(row.pricePerKgUgx ?? 0);
+  }
+  res.json(book);
+});
+
+router.put("/broiler-prices", async (req, res): Promise<void> => {
+  const flockId = req.activeFlockId;
+  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
+
+  const book = req.body ?? {};
+  // Delete existing broiler price rows for this flock
+  const existing = await db
+    .select({ id: feedIngredientsTable.id, name: feedIngredientsTable.name })
+    .from(feedIngredientsTable)
+    .where(eq(feedIngredientsTable.flockId, flockId));
+
+  const toDelete = existing.filter(r => r.name.startsWith(BROILER_PRICE_PREFIX)).map(r => r.id);
+  if (toDelete.length) {
+    for (const id of toDelete) {
+      await db.delete(feedIngredientsTable).where(and(eq(feedIngredientsTable.id, id), eq(feedIngredientsTable.flockId, flockId)));
+    }
+  }
+
+  const inserts: any[] = [];
+  for (const [formula, prices] of Object.entries(book as Record<string, Record<string, string>>)) {
+    if (!prices || typeof prices !== "object") continue;
+    for (const [ingredient, priceStr] of Object.entries(prices)) {
+      const price = Number(priceStr);
+      if (!Number.isFinite(price) || price <= 0) continue;
+      inserts.push({
+        flockId,
+        name: `${BROILER_PRICE_PREFIX}${formula}::${ingredient}`,
+        pricePerKgUgx: price,
+      });
+    }
+  }
+  if (inserts.length) {
+    await db.insert(feedIngredientsTable).values(inserts);
+  }
+  res.json({ ok: true });
+});
+
 export default router;
