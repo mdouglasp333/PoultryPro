@@ -33,9 +33,10 @@ const BROILER_DAILY_INTAKE = [
 ];
 
 function phaseLabel(day: number) {
-  if (day <= 14) return { label: "Starter",  color: "#f59e0b", bg: "#fef3c7" };
-  if (day <= 28) return { label: "Grower",   color: "#10b981", bg: "#d1fae5" };
-  return             { label: "Finisher", color: "#ef4444", bg: "#fee2e2" };
+  if (day <= 7)  return { label: "Pre-Starter", color: "#8b5cf6", bg: "#ede9fe" };
+  if (day <= 14) return { label: "Starter",     color: "#f59e0b", bg: "#fef3c7" };
+  if (day <= 28) return { label: "Grower",      color: "#10b981", bg: "#d1fae5" };
+  return               { label: "Finisher",    color: "#ef4444", bg: "#fee2e2" };
 }
 
 interface BroilerSummary {
@@ -313,9 +314,10 @@ export default function BroilerDashboard() {
 
         // Remaining kg per phase (today onwards)
         const phases = [
-          { key: "Starter",  start: 1,  end: 14, color: "#f59e0b", bg: "#fef3c7" },
-          { key: "Grower",   start: 15, end: 28, color: "#10b981", bg: "#d1fae5" },
-          { key: "Finisher", start: 29, end: 42, color: "#ef4444", bg: "#fee2e2" },
+          { key: "Pre-Starter", start: 1,  end: 7,  color: "#8b5cf6", bg: "#ede9fe" },
+          { key: "Starter",     start: 8,  end: 14, color: "#f59e0b", bg: "#fef3c7" },
+          { key: "Grower",      start: 15, end: 28, color: "#10b981", bg: "#d1fae5" },
+          { key: "Finisher",    start: 29, end: 42, color: "#ef4444", bg: "#fee2e2" },
         ].map(ph => {
           const remainStart = Math.max(ph.start, day);
           const remainEnd   = ph.end;
@@ -385,7 +387,7 @@ export default function BroilerDashboard() {
             </div>
 
             {/* Phase remaining summary */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               {phases.map(ph => (
                 <div
                   key={ph.key}
