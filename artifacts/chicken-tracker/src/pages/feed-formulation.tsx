@@ -491,47 +491,62 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
   const grandTotalKg = phaseReqs.reduce((s, r) => s + r.totalKgFlock, 0);
 
   // Estimated cost per phase from ingredient prices (same logic as formula table)
-  // Koudijs uses a different bag-based formula (Galdus / KBC 30 / Broken Maize)
-  const cardPhaseCosts = selectedFormula === "koudijs" && koudijsVariant === "pellets"
-    ? activePhases.map(ph => {
-        const price = Number(ingredientPrices[ph.key === "preStarter" ? "Galdus Pre-Starter" : ph.key === "starter" ? "De Heus Starter Grumble" : ph.key === "grower" ? "De Heus Grower Pellet" : "De Heus Finisher Pellet"]) || 0;
-        const req = phaseReqs.find(r => r.key === ph.key)!;
-        const totalPhaseCost = price * req.totalKgFlock;
-        return { key: ph.key, costPerKg: price, totalPhaseCost, hasPrices: price > 0 };
-      })
-    : selectedFormula === "koudijs"
-    ? BROILER_PHASES.map(ph => {
-        // Map broiler phase key to Koudijs phase (starter/grower/finisher)
-        const bagTotal = KOUDIJS_BAG_TOTALS[ph.key];
-        const rows = KOUDIJS_FORMULA[ph.key] ?? [];
-        if (!bagTotal) {
-          // Fallback for phases without bag total
-          return { key: ph.key, costPerKg: 0, totalPhaseCost: 0, hasPrices: false };
-        }
-        const costPerBag = rows.reduce((sum, r) => {
-          if (r.kg == null) return sum;
-          const price = Number(ingredientPrices[r.ingredient]) || 0;
-          return sum + r.kg * price;
-        }, 0);
-        const costPerKg = costPerBag / bagTotal;
-        const req = phaseReqs.find(r => r.key === ph.key)!;
-        const totalPhaseCost = costPerKg * req.totalKgFlock;
-        const hasPrices = rows.some(r => r.kg != null && Number(ingredientPrices[r.ingredient]) > 0);
-        return { key: ph.key, costPerKg, totalPhaseCost, hasPrices };
-      })
-    : BROILER_PHASES.map(ph => {
-        const formula = BROILER_FORMULAS[ph.key];
-        const costPer100kg = formula.reduce((sum, row) => {
-          const kg = row[selectedFormula];
-          const price = Number(ingredientPrices[row.ingredient]) || 0;
-          return sum + (kg * price);
-        }, 0);
-        const costPerKg = costPer100kg / 100;
-        const req = phaseReqs.find(r => r.key === ph.key)!;
-        const totalPhaseCost = costPerKg * req.totalKgFlock;
-        const hasPrices = formula.some(row => Number(ingredientPrices[row.ingredient]) > 0);
-        return { key: ph.key, costPerKg, totalPhaseCost, hasPrices };
-      });
+  // Always use activePhases so Pre-Starter is included
+  const cardPhaseCosts = activePhases.map(ph => {
+    const req = phaseReqs.find(r => r.key === ph.key)!;
+
+    // Koudijs Pellets — complete feeds
+    if (selectedFormula === "koudijs" && koudijsVariant === "pellets") {
+      const ing = ph.key === "preStarter" ? "Galdus Pre-Starter"
+                : ph.key === "starter" ? "De Heus Starter Grumble"
+                : ph.key === "grower" ? "De Heus Grower Pellet"
+                : "De Heus Finisher Pellet";
+      const price = Number(ingredientPrices[ing]) || 0;
+      const totalPhaseCost = price * req.totalKgFlock;
+      return { key: ph.key, costPerKg: price, totalPhaseCost, hasPrices: price > 0 };
+    }
+
+    // Koudijs Broken / KBC
+    if (selectedFormula === "koudijs") {
+      if (ph.key === "preStarter") {
+        // Pre-starter is Galdus only at 134 g/bird
+        const galdusPrice = Number(ingredientPrices["Galdus Pre-Starter"]) || 0;
+        const totalKg = (134 / 1000) * req.birdsForPhase;
+        const totalPhaseCost = galdusPrice * totalKg;
+        return { key: ph.key, costPerKg: galdusPrice, totalPhaseCost, hasPrices: galdusPrice > 0 };
+      }
+      const bagTotal = KOUDIJS_BAG_TOTALS[ph.key];
+      const rows = KOUDIJS_FORMULA[ph.key] ?? [];
+      if (!bagTotal) {
+        return { key: ph.key, costPerKg: 0, totalPhaseCost: 0, hasPrices: false };
+      }
+      const costPerBag = rows.reduce((sum, r) => {
+        if (r.kg == null) return sum;
+        const price = Number(ingredientPrices[r.ingredient]) || 0;
+        return sum + r.kg * price;
+      }, 0);
+      const costPerKg = costPerBag / bagTotal;
+      const totalPhaseCost = costPerKg * req.totalKgFlock;
+      const hasPrices = rows.some(r => r.kg != null && Number(ingredientPrices[r.ingredient]) > 0);
+      return { key: ph.key, costPerKg, totalPhaseCost, hasPrices };
+    }
+
+    // Ugachick / Hendrix — use starter mix cost for pre-starter if no dedicated mix
+    const formulaKey = ph.key === "preStarter" ? "starter" : ph.key;
+    const formula = BROILER_FORMULAS[formulaKey];
+    if (!formula) {
+      return { key: ph.key, costPerKg: 0, totalPhaseCost: 0, hasPrices: false };
+    }
+    const costPer100kg = formula.reduce((sum, row) => {
+      const kg = row[selectedFormula as "ugachick" | "hendrix"] ?? 0;
+      const price = Number(ingredientPrices[row.ingredient]) || 0;
+      return sum + (kg * price);
+    }, 0);
+    const costPerKg = costPer100kg / 100;
+    const totalPhaseCost = costPerKg * req.totalKgFlock;
+    const hasPrices = formula.some(row => Number(ingredientPrices[row.ingredient]) > 0);
+    return { key: ph.key, costPerKg, totalPhaseCost, hasPrices };
+  });
   const cardGrandCost = cardPhaseCosts.reduce((s, p) => s + p.totalPhaseCost, 0);
   const cardAnyPriced = cardPhaseCosts.some(p => p.hasPrices);
 
