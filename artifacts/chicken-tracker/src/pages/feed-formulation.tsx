@@ -1201,6 +1201,122 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
           </div>
         </div>
 
+        {/* ── Total Feed Requirements by Growth Stage (non-pellet formulas) ── */}
+        {!(selectedFormula === "koudijs" && koudijsVariant === "pellets") && (
+          <div className="mt-10">
+            <div className="flex items-start justify-between gap-4 mb-5">
+              <div>
+                <h2 className="text-xl font-display font-bold text-foreground">
+                  Total Feed Requirements by Growth Stage
+                </h2>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  Exact ingredient amounts needed for {currentBirds.toLocaleString()} live birds, by phase.
+                </p>
+              </div>
+              <div className="flex-shrink-0 bg-orange-50 border border-orange-200 rounded-xl px-4 py-2.5 text-right">
+                <p className="text-xs font-medium text-orange-700 uppercase tracking-wide">Live Birds</p>
+                <p className="text-2xl font-extrabold text-orange-700">{currentBirds.toLocaleString()}</p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-2xl border border-border shadow-sm">
+              <table className="w-full min-w-[700px] text-sm border-collapse">
+                <thead>
+                  <tr className="border-b-2 border-border bg-muted/30">
+                    <th className="sticky left-0 z-10 bg-muted/30 text-left px-4 py-3 font-bold text-foreground">Growth Stage</th>
+                    <th className="text-center px-3 py-3 font-semibold text-muted-foreground">Days</th>
+                    <th className="text-center px-3 py-3 font-semibold text-muted-foreground">Total Feed (kg)</th>
+                    {selectedFormula === "koudijs" ? (
+                      KOUDIJS_INGREDIENTS.map(ing => (
+                        <th key={ing} className="text-center px-3 py-3 font-semibold text-muted-foreground text-xs">{ing}<br/><span className="font-normal">(kg)</span></th>
+                      ))
+                    ) : (
+                      BROILER_INGREDIENTS.map(ing => (
+                        <th key={ing} className="text-center px-3 py-3 font-semibold text-muted-foreground text-xs">{ing}<br/><span className="font-normal">(kg)</span></th>
+                      ))
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {phaseReqs.map(ph => {
+                    const totalKg = ph.totalKgFlock;
+                    return (
+                      <tr key={ph.key} className="border-b border-border/50">
+                        <td className="sticky left-0 z-10 bg-card px-4 py-3 font-semibold">
+                          <span className="inline-block w-2 h-2 rounded-full mr-2" style={{ background: ph.color }} />
+                          {ph.label}
+                        </td>
+                        <td className="text-center px-3 py-3 text-muted-foreground text-xs">{ph.days}</td>
+                        <td className="text-center px-3 py-3 font-bold" style={{ color: ph.color }}>
+                          {Math.round(totalKg).toLocaleString()}
+                        </td>
+                        {selectedFormula === "koudijs" ? (
+                          KOUDIJS_INGREDIENTS.map(ing => {
+                            const bagTotal = KOUDIJS_BAG_TOTALS[ph.key] || 0;
+                            const row = KOUDIJS_FORMULA[ph.key]?.find(r => r.ingredient === ing);
+                            const kgInBag = row?.kg ?? 0;
+                            const kgNeeded = bagTotal > 0 ? (kgInBag / bagTotal) * totalKg : 0;
+                            return (
+                              <td key={ing} className="text-center px-3 py-3 font-medium">
+                                {kgNeeded > 0 ? Math.round(kgNeeded).toLocaleString() : "—"}
+                              </td>
+                            );
+                          })
+                        ) : (
+                          BROILER_INGREDIENTS.map(ing => {
+                            const formulaKey = ph.key === "preStarter" ? "starter" : ph.key;
+                            const row = BROILER_FORMULAS[formulaKey]?.find(r => r.ingredient === ing);
+                            const pct = row ? (row[selectedFormula as "ugachick" | "hendrix"] ?? 0) / 100 : 0;
+                            const kgNeeded = pct * totalKg;
+                            return (
+                              <td key={ing} className="text-center px-3 py-3 font-medium">
+                                {kgNeeded > 0 ? Math.round(kgNeeded).toLocaleString() : "—"}
+                              </td>
+                            );
+                          })
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="bg-muted/30 border-t-2 border-border font-bold">
+                    <td className="sticky left-0 z-10 bg-muted/30 px-4 py-3">Total</td>
+                    <td className="text-center px-3 py-3">—</td>
+                    <td className="text-center px-3 py-3 text-orange-700">
+                      {Math.round(phaseReqs.reduce((s, p) => s + p.totalKgFlock, 0)).toLocaleString()} kg
+                    </td>
+                    {(selectedFormula === "koudijs" ? KOUDIJS_INGREDIENTS : BROILER_INGREDIENTS).map(ing => {
+                      const total = phaseReqs.reduce((sum, ph) => {
+                        const totalKg = ph.totalKgFlock;
+                        if (selectedFormula === "koudijs") {
+                          const bagTotal = KOUDIJS_BAG_TOTALS[ph.key] || 0;
+                          const row = KOUDIJS_FORMULA[ph.key]?.find(r => r.ingredient === ing);
+                          const kgInBag = row?.kg ?? 0;
+                          return sum + (bagTotal > 0 ? (kgInBag / bagTotal) * totalKg : 0);
+                        } else {
+                          const formulaKey = ph.key === "preStarter" ? "starter" : ph.key;
+                          const row = BROILER_FORMULAS[formulaKey]?.find(r => r.ingredient === ing);
+                          const pct = row ? (row[selectedFormula as "ugachick" | "hendrix"] ?? 0) / 100 : 0;
+                          return sum + pct * totalKg;
+                        }
+                      }, 0);
+                      return (
+                        <td key={ing} className="text-center px-3 py-3">
+                          {total > 0 ? Math.round(total).toLocaleString() : "—"}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <p className="text-xs text-muted-foreground mt-2">
+              Ingredient amounts are scaled from the mix formula to the total feed required for {currentBirds.toLocaleString()} live birds.
+            </p>
+          </div>
+        )}
+
         <p className="text-xs text-muted-foreground/60 italic mt-4 text-center">
           Sources: Ugachick Poultry Breeders Ltd · Koudijs Animal Nutrition EA · Hendrix Genetics — Broiler Production Guide 2023
         </p>
