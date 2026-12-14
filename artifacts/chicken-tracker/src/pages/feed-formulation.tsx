@@ -272,6 +272,17 @@ const KOUDIJS_FORMULA: Record<string, { ingredient: string; kg: number | null; n
 const KOUDIJS_INGREDIENTS = ["Galdus Pre-Starter", "KBC 30", "Broken Maize"];
 const KOUDIJS_DEFAULT_PRICES: Record<string, string> = { "Galdus Pre-Starter": "4400" };
 const KOUDIJS_BAG_TOTALS: Record<string, number | null> = { preStarter: null, starter: 150, grower: 170, finisher: 185 };
+
+// Koudijs / De Heus pellets (complete feed) — from recommended feeding program
+// Performance programme intake totals
+const KOUDIJS_PELLET_PHASES = [
+  { key: "preStarter", label: "Pre-Starter", days: "0 – 7 Days",  dayStart: 0,  dayEnd: 7,  totalGPerBird: 150,  gPerDay: null, color: "#8B5CF6", bg: "rgba(139,92,246,0.07)", pillBg: "#EDE9FE", pillText: "#4C1D95" },
+  { key: "starter",    label: "Starter",     days: "8 – 14 Days", dayStart: 8,  dayEnd: 14, totalGPerBird: 500,  gPerDay: null, color: "#F59E0B", bg: "rgba(251,191,36,0.07)", pillBg: "#FEF3C7", pillText: "#92400E" },
+  { key: "grower",     label: "Grower",      days: "15 – 28 Days",dayStart: 15, dayEnd: 28, totalGPerBird: 1500, gPerDay: null, color: "#3B82F6", bg: "rgba(59,130,246,0.06)", pillBg: "#EFF6FF", pillText: "#1E40AF" },
+  { key: "finisher",   label: "Finisher",    days: "29 Days – Slaughter", dayStart: 29, dayEnd: 42, totalGPerBird: 200 * 14, gPerDay: 200, color: "#10B981", bg: "rgba(16,185,129,0.06)", pillBg: "#ECFDF5", pillText: "#064E3B" },
+];
+const KOUDIJS_PELLET_INGREDIENTS = ["Galdus Pre-Starter", "De Heus Starter Grumble", "De Heus Grower Pellet", "De Heus Finisher Pellet"];
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Ugachick daily broiler feed intake schedule (g/bird/day)
@@ -315,6 +326,13 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
     setSelectedFormula(f);
     localStorage.setItem(`broiler_selected_formula:${flockId ?? "none"}`, f);
   };
+  const [koudijsVariant, setKoudijsVariant] = useState<"broken" | "pellets">(
+    () => (localStorage.getItem(`broiler_koudijs_variant:${flockId ?? "none"}`) as "broken" | "pellets") ?? "broken"
+  );
+  const changeKoudijsVariant = (v: "broken" | "pellets") => {
+    setKoudijsVariant(v);
+    localStorage.setItem(`broiler_koudijs_variant:${flockId ?? "none"}`, v);
+  };
   const [flockAgeDays, setFlockAgeDays] = useState(0);
 
   // Fetch live bird count directly from the broiler summary (birdsAlive = start − deaths)
@@ -326,13 +344,16 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
 
   // Ingredient prices in UGX per kg — stored SEPARATELY per formula so
   // Ugachick / Koudijs / Hendrix prices never cross-contaminate each other.
-  type FormulaPriceBook = Record<BroilerFormulaKey, Record<string, string>>;
+  type FormulaPriceBook = Record<string, Record<string, string>>;
 
   const emptyPriceBook = (): FormulaPriceBook => ({
     ugachick: {},
     koudijs: { ...KOUDIJS_DEFAULT_PRICES },
     hendrix: {},
+    koudijs_pellets: {},
   });
+
+  const priceKey = selectedFormula === "koudijs" && koudijsVariant === "pellets" ? "koudijs_pellets" : selectedFormula;
 
   const loadPriceBook = (): FormulaPriceBook => {
     try {
@@ -365,18 +386,20 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
   const [priceBook, setPriceBook] = useState<FormulaPriceBook>(() => loadPriceBook());
 
   // Active price map for the currently selected formula only
-  const ingredientPrices = priceBook[selectedFormula] ?? {};
+  const ingredientPrices = priceBook[priceKey] ?? {};
 
   const updatePrice = (ingredient: string, value: string) => {
     setPriceBook(prev => {
       const next: FormulaPriceBook = {
         ...prev,
-        [selectedFormula]: {
-          ...(prev[selectedFormula] ?? {}),
+        [priceKey]: {
+          ...(prev[priceKey] ?? {}),
           [ingredient]: value,
         },
       };
       try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch {}
+      // Persist to server so other devices see the prices
+      customFetch("/api/broiler-prices", { method: "PUT", body: JSON.stringify(next) }).catch(() => {});
       return next;
     });
   };
@@ -394,20 +417,111 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
   useEffect(() => {
     setPriceBook(loadPriceBook());
   }, [storageKey]);
+  // Load shared prices from server (overrides localStorage when available)
+  useEffect(() => {
+    let cancelled = false;
+    customFetch<Record<string, Record<string, string>>>("/api/broiler-prices")
+      .then(serverBook => {
+        if (cancelled || !serverBook) return;
+        setPriceBook(prev => {
+          const merged = { ...emptyPriceBook(), ...prev };
+          for (const key of Object.keys(serverBook)) {
+            if (serverBook[key] && Object.keys(serverBook[key]).length > 0) {
+              merged[key] = { ...(merged[key] ?? {}), ...serverBook[key] };
+            }
+          }
+          try { localStorage.setItem(storageKey, JSON.stringify(merged)); } catch {}
+          return merged;
+        });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [flockId]);
+
 
   const startingBirds = flock?.numberOfBirds || 0;
   // birdsAlive from broiler summary = start − total recorded deaths (server-computed)
   const currentBirds  = broilerSummary?.birdsAlive ?? startingBirds;
 
-  const phaseReqs = BROILER_PHASES.map(ph => {
+  // Dynamic phases — 4 stages, days aligned to the selected formula
+  const activePhases = (() => {
+    if (selectedFormula === "koudijs" && koudijsVariant === "pellets") {
+      return KOUDIJS_PELLET_PHASES.map(p => ({
+        key: p.key, label: p.label, days: p.days, dayStart: p.dayStart, dayEnd: p.dayEnd,
+        durationDays: p.dayEnd - p.dayStart + 1, totalGPerBirdFixed: p.totalGPerBird,
+        color: p.color, bg: p.bg, pillBg: p.pillBg, pillText: p.pillText,
+        cpTarget: p.key === "preStarter" ? 23 : p.key === "starter" ? 22 : p.key === "grower" ? 20 : 18,
+        meTarget: 3100, avgFeedGPerBirdDay: p.gPerDay ?? 0,
+      }));
+    }
+    if (selectedFormula === "koudijs" && koudijsVariant === "pellets") {
+            const pelletIngs = KOUDIJS_PELLET_INGREDIENTS;
+            return (
+              <div className="overflow-x-auto rounded-2xl border border-border shadow-sm mb-6">
+                <div className="px-5 py-4 border-b border-border">
+                  <h3 className="font-display font-bold text-foreground">De Heus / Koudijs Pellets — Complete Feed</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">Performance programme · enter price per kg for each complete feed</p>
+                </div>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/30">
+                      <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground">Feed</th>
+                      <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground">Days</th>
+                      <th className="text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground">Intake / bird</th>
+                      <th className="text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground">Price / kg (UGX)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {KOUDIJS_PELLET_PHASES.map((ph, i) => {
+                      const ing = pelletIngs[i];
+                      return (
+                        <tr key={ph.key} className="border-b border-border/50">
+                          <td className="px-4 py-3 font-semibold">{ing}</td>
+                          <td className="px-4 py-3 text-muted-foreground">{ph.days}</td>
+                          <td className="px-4 py-3 text-right">{ph.totalGPerBird} g</td>
+                          <td className="px-4 py-3 text-right">
+                            <input
+                              type="number" min={0} placeholder="0"
+                              value={ingredientPrices[ing] ?? ""}
+                              onChange={e => updatePrice(ing, e.target.value)}
+                              className="w-28 px-2 py-1 border border-border rounded-lg text-sm outline-none text-center focus:border-amber-400 bg-background"
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            );
+          }
+          if (selectedFormula === "koudijs") {
+      // Broken / KBC: Pre-Starter 0-7, Starter 8-17, Grower 18-32, Finisher 33-end
+      return [
+        { key: "preStarter", label: "Pre-Starter", days: "0 – 7 Days",  dayStart: 0,  dayEnd: 7,  durationDays: 8,  color: "#8B5CF6", bg: "rgba(139,92,246,0.07)", pillBg: "#EDE9FE", pillText: "#4C1D95", cpTarget: 23, meTarget: 3000, avgFeedGPerBirdDay: 19 },
+        { key: "starter",    label: "Starter",     days: "8 – 17 Days", dayStart: 8,  dayEnd: 17, durationDays: 10, color: "#F59E0B", bg: "rgba(251,191,36,0.07)", pillBg: "#FEF3C7", pillText: "#92400E", cpTarget: 22, meTarget: 3050, avgFeedGPerBirdDay: 40 },
+        { key: "grower",     label: "Grower",      days: "18 – 32 Days",dayStart: 18, dayEnd: 32, durationDays: 15, color: "#3B82F6", bg: "rgba(59,130,246,0.06)", pillBg: "#EFF6FF", pillText: "#1E40AF", cpTarget: 20, meTarget: 3150, avgFeedGPerBirdDay: 90 },
+        { key: "finisher",   label: "Finisher",    days: "33 Days – End", dayStart: 33, dayEnd: 42, durationDays: 10, color: "#10B981", bg: "rgba(16,185,129,0.06)", pillBg: "#ECFDF5", pillText: "#064E3B", cpTarget: 18, meTarget: 3200, avgFeedGPerBirdDay: 140 },
+      ];
+    }
+    // Ugachick / Hendrix: Pre-starter 1-7, Starter 8-14, Grower 15-28, Finisher 29-42
+    return [
+      { key: "preStarter", label: "Pre-Starter", days: "Day 1 – 7",  dayStart: 1,  dayEnd: 7,  durationDays: 7,  color: "#8B5CF6", bg: "rgba(139,92,246,0.07)", pillBg: "#EDE9FE", pillText: "#4C1D95", cpTarget: 23, meTarget: 3000, avgFeedGPerBirdDay: 18 },
+      { key: "starter",    label: "Starter",     days: "Day 8 – 14", dayStart: 8,  dayEnd: 14, durationDays: 7,  color: "#F59E0B", bg: "rgba(251,191,36,0.07)", pillBg: "#FEF3C7", pillText: "#92400E", cpTarget: 22, meTarget: 3050, avgFeedGPerBirdDay: 40 },
+      { key: "grower",     label: "Grower",      days: "Day 15 – 28",dayStart: 15, dayEnd: 28, durationDays: 14, color: "#3B82F6", bg: "rgba(59,130,246,0.06)", pillBg: "#EFF6FF", pillText: "#1E40AF", cpTarget: 20, meTarget: 3150, avgFeedGPerBirdDay: 90 },
+      { key: "finisher",   label: "Finisher",    days: "Day 29 – 42",dayStart: 29, dayEnd: 42, durationDays: 14, color: "#10B981", bg: "rgba(16,185,129,0.06)", pillBg: "#ECFDF5", pillText: "#064E3B", cpTarget: 18, meTarget: 3200, avgFeedGPerBirdDay: 140 },
+    ];
+  })();
+
+  const phaseReqs = activePhases.map(ph => {
     const isDone     = flockAgeDays > ph.dayEnd;
     const inPhaseNow = flockAgeDays >= ph.dayStart && flockAgeDays <= ph.dayEnd;
-    // Completed phases are frozen to the starting-flock count so historical
-    // feed estimates don't shift when birds are later lost or sold.
     const birdsForPhase  = isDone ? startingBirds : currentBirds;
-    const totalGPerBird = BROILER_DAILY_INTAKE
-      .filter(d => d.day >= ph.dayStart && d.day <= ph.dayEnd)
-      .reduce((s, d) => s + d.g, 0);
+    const totalGPerBird = (ph as any).totalGPerBirdFixed != null
+      ? (ph as any).totalGPerBirdFixed
+      : BROILER_DAILY_INTAKE
+          .filter(d => d.day >= ph.dayStart && d.day <= ph.dayEnd)
+          .reduce((s, d) => s + d.g, 0);
     const totalKgFlock = (totalGPerBird / 1000) * birdsForPhase;
     const todayGrams = inPhaseNow
       ? (BROILER_DAILY_INTAKE.find(d => d.day === flockAgeDays)?.g ?? ph.avgFeedGPerBirdDay)
@@ -419,7 +533,14 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
 
   // Estimated cost per phase from ingredient prices (same logic as formula table)
   // Koudijs uses a different bag-based formula (Galdus / KBC 30 / Broken Maize)
-  const cardPhaseCosts = selectedFormula === "koudijs"
+  const cardPhaseCosts = selectedFormula === "koudijs" && koudijsVariant === "pellets"
+    ? activePhases.map(ph => {
+        const price = Number(ingredientPrices[ph.key === "preStarter" ? "Galdus Pre-Starter" : ph.key === "starter" ? "De Heus Starter Grumble" : ph.key === "grower" ? "De Heus Grower Pellet" : "De Heus Finisher Pellet"]) || 0;
+        const req = phaseReqs.find(r => r.key === ph.key)!;
+        const totalPhaseCost = price * req.totalKgFlock;
+        return { key: ph.key, costPerKg: price, totalPhaseCost, hasPrices: price > 0 };
+      })
+    : selectedFormula === "koudijs"
     ? BROILER_PHASES.map(ph => {
         // Map broiler phase key to Koudijs phase (starter/grower/finisher)
         const bagTotal = KOUDIJS_BAG_TOTALS[ph.key];
@@ -473,27 +594,46 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
             </p>
           </div>
           {/* Formula selector */}
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-muted-foreground">Formula standard:</span>
-            <div className="flex rounded-xl overflow-hidden border border-border">
-              {(["ugachick", "koudijs", "hendrix"] as BroilerFormulaKey[]).map(f => (
-                <button
-                  key={f}
-                  onClick={() => changeFormula(f)}
-                  className={`px-3.5 py-1.5 text-xs font-bold capitalize transition-colors ${selectedFormula === f ? "bg-orange-500 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}
-                >
-                  {f === "ugachick" ? "Ugachick" : f === "koudijs" ? "Koudijs" : "Hendrix"}
-                </button>
-              ))}
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-muted-foreground">Formula standard:</span>
+              <div className="flex rounded-xl overflow-hidden border border-border">
+                {(["ugachick", "koudijs", "hendrix"] as BroilerFormulaKey[]).map(f => (
+                  <button
+                    key={f}
+                    onClick={() => changeFormula(f)}
+                    className={`px-3.5 py-1.5 text-xs font-bold capitalize transition-colors ${selectedFormula === f ? "bg-orange-500 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}
+                  >
+                    {f === "ugachick" ? "Ugachick" : f === "koudijs" ? "Koudijs" : "Hendrix"}
+                  </button>
+                ))}
+              </div>
             </div>
-            <span className="text-xs text-muted-foreground hidden sm:inline">
-              Prices are saved per formula
-            </span>
+            {selectedFormula === "koudijs" && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground">Koudijs type:</span>
+                <div className="flex rounded-lg overflow-hidden border border-border text-xs">
+                  <button
+                    onClick={() => changeKoudijsVariant("broken")}
+                    className={`px-3 py-1 font-semibold ${koudijsVariant === "broken" ? "bg-violet-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}
+                  >
+                    Broken / KBC
+                  </button>
+                  <button
+                    onClick={() => changeKoudijsVariant("pellets")}
+                    className={`px-3 py-1 font-semibold ${koudijsVariant === "pellets" ? "bg-violet-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}
+                  >
+                    Pellets (De Heus)
+                  </button>
+                </div>
+              </div>
+            )}
+            <span className="text-xs text-muted-foreground">Prices saved per formula · shared across devices</span>
           </div>
         </div>
 
         {/* Phase requirement cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {phaseReqs.map(ph => (
             <div
               key={ph.key}
