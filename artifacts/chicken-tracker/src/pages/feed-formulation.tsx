@@ -454,47 +454,6 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
         meTarget: 3100, avgFeedGPerBirdDay: p.gPerDay ?? 0,
       }));
     }
-    if (selectedFormula === "koudijs" && koudijsVariant === "pellets") {
-            const pelletIngs = KOUDIJS_PELLET_INGREDIENTS;
-            return (
-              <div className="overflow-x-auto rounded-2xl border border-border shadow-sm mb-6">
-                <div className="px-5 py-4 border-b border-border">
-                  <h3 className="font-display font-bold text-foreground">De Heus / Koudijs Pellets — Complete Feed</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">Performance programme · enter price per kg for each complete feed</p>
-                </div>
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-muted/30">
-                      <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground">Feed</th>
-                      <th className="text-left px-4 py-2.5 text-xs font-semibold text-muted-foreground">Days</th>
-                      <th className="text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground">Intake / bird</th>
-                      <th className="text-right px-4 py-2.5 text-xs font-semibold text-muted-foreground">Price / kg (UGX)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {KOUDIJS_PELLET_PHASES.map((ph, i) => {
-                      const ing = pelletIngs[i];
-                      return (
-                        <tr key={ph.key} className="border-b border-border/50">
-                          <td className="px-4 py-3 font-semibold">{ing}</td>
-                          <td className="px-4 py-3 text-muted-foreground">{ph.days}</td>
-                          <td className="px-4 py-3 text-right">{ph.totalGPerBird} g</td>
-                          <td className="px-4 py-3 text-right">
-                            <input
-                              type="number" min={0} placeholder="0"
-                              value={ingredientPrices[ing] ?? ""}
-                              onChange={e => updatePrice(ing, e.target.value)}
-                              className="w-28 px-2 py-1 border border-border rounded-lg text-sm outline-none text-center focus:border-amber-400 bg-background"
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            );
-          }
           if (selectedFormula === "koudijs") {
       // Broken / KBC: Pre-Starter 0-7, Starter 8-17, Grower 18-32, Finisher 33-end
       return [
@@ -715,6 +674,69 @@ function BroilerFeedFormulationView({ flock }: { flock: any }) {
           const UGX = (v: number) => `UGX ${Math.round(v).toLocaleString()}`;
 
           // ── Koudijs-specific table ──────────────────────────────────────────
+          if (selectedFormula === "koudijs" && koudijsVariant === "pellets") {
+            const pelletIngs = KOUDIJS_PELLET_INGREDIENTS;
+            return (
+              <div className="space-y-6">
+                <div className="flex items-start gap-3 bg-emerald-50 border border-emerald-200 rounded-2xl px-5 py-4">
+                  <span className="text-emerald-600 text-lg mt-0.5">🌾</span>
+                  <div>
+                    <p className="text-sm font-bold text-emerald-800">Koudijs Pellets — De Heus Complete Feed</p>
+                    <p className="text-xs text-emerald-700 mt-0.5">
+                      Performance programme. These are complete feeds (no mixing). Enter the price per kg for each product.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-2xl border border-border shadow-sm">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b-2 border-border bg-muted/30">
+                        <th className="text-left px-4 py-3 font-bold text-foreground">Feed Product</th>
+                        <th className="text-left px-4 py-3 font-semibold text-muted-foreground">Phase / Days</th>
+                        <th className="text-right px-4 py-3 font-semibold text-muted-foreground">Intake per bird</th>
+                        <th className="text-right px-4 py-3 font-semibold text-muted-foreground">Price / kg (UGX)</th>
+                        <th className="text-right px-4 py-3 font-semibold text-muted-foreground">Est. phase cost</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {KOUDIJS_PELLET_PHASES.map((ph, i) => {
+                        const ing = pelletIngs[i];
+                        const price = Number(ingredientPrices[ing]) || 0;
+                        const req = phaseReqs.find(r => r.key === ph.key);
+                        const totalKg = req?.totalKgFlock ?? 0;
+                        const phaseCost = price * totalKg;
+                        return (
+                          <tr key={ph.key} className="border-b border-border/40 hover:bg-muted/20">
+                            <td className="px-4 py-3 font-semibold text-foreground">{ing}</td>
+                            <td className="px-4 py-3">
+                              <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ background: ph.pillBg, color: ph.pillText }}>
+                                {ph.label}
+                              </span>
+                              <span className="text-xs text-muted-foreground ml-2">{ph.days}</span>
+                            </td>
+                            <td className="px-4 py-3 text-right font-medium">{ph.totalGPerBird.toLocaleString()} g</td>
+                            <td className="px-4 py-3 text-right">
+                              <input
+                                type="number" min={0} placeholder="0"
+                                value={ingredientPrices[ing] ?? ""}
+                                onChange={e => updatePrice(ing, e.target.value)}
+                                className="w-28 px-2 py-1 border border-border rounded-lg text-sm outline-none text-center focus:border-amber-400 bg-background"
+                              />
+                            </td>
+                            <td className="px-4 py-3 text-right font-bold text-amber-700">
+                              {phaseCost > 0 ? `UGX ${Math.round(phaseCost).toLocaleString()}` : "—"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          }
+
           if (selectedFormula === "koudijs") {
             const ingList = ["Galdus Pre-Starter", "KBC 30", "Broken Maize", "Bran"];
             const anyPricedK = KOUDIJS_INGREDIENTS.some(ing => Number(ingredientPrices[ing]) > 0);
