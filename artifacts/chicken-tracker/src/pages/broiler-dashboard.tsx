@@ -322,12 +322,17 @@ export default function BroilerDashboard() {
           const remainStart = Math.max(ph.start, day);
           const remainEnd   = ph.end;
           const daysLeft    = Math.max(0, remainEnd - remainStart + 1);
-          const totalKgLeft = BROILER_DAILY_INTAKE
+          // Full phase requirement (always shown)
+          const totalKg = BROILER_DAILY_INTAKE
+            .filter(d => d.day >= ph.start && d.day <= ph.end)
+            .reduce((s, d) => s + (d.g / 1000) * birds, 0);
+          // Remaining from today onwards
+          const totalKgLeft = isNaN(day) || day > ph.end ? 0 : BROILER_DAILY_INTAKE
             .filter(d => d.day >= remainStart && d.day <= remainEnd)
             .reduce((s, d) => s + (d.g / 1000) * birds, 0);
           const isDone = day > ph.end;
           const isActive = day >= ph.start && day <= ph.end;
-          return { ...ph, daysLeft, totalKgLeft, isDone, isActive };
+          return { ...ph, daysLeft, totalKg, totalKgLeft, isDone, isActive };
         });
 
         return (
@@ -410,10 +415,14 @@ export default function BroilerDashboard() {
                     {ph.isDone ? " · completed" : ` · ${ph.daysLeft} day${ph.daysLeft !== 1 ? "s" : ""} left`}
                   </p>
                   <p className="text-xl font-display font-bold text-foreground">
-                    {ph.isDone ? "—" : `${Math.round(ph.totalKgLeft).toLocaleString()} kg`}
+                    {Math.round(ph.totalKg).toLocaleString()} kg
                   </p>
                   <p className="text-xs text-muted-foreground mt-0.5">
-                    {ph.isDone ? "Phase complete" : `remaining for ${birds.toLocaleString()} birds`}
+                    {ph.isDone
+                      ? `phase total for ${birds.toLocaleString()} birds`
+                      : ph.isActive
+                        ? `${Math.round(ph.totalKgLeft).toLocaleString()} kg remaining · ${birds.toLocaleString()} birds`
+                        : `for ${birds.toLocaleString()} birds`}
                   </p>
                 </div>
               ))}
