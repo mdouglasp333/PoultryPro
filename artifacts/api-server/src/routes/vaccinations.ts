@@ -139,8 +139,37 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
 
   const defaults = birdType === "broiler" ? BROILER_DEFAULT_VACCINATIONS : LAYER_DEFAULT_VACCINATIONS;
 
+  // For broilers, force-update if the schedule doesn't match the current chart
+  // (e.g. missing Mareks or different vaccine list). Preserves "done" status where dayOffset matches.
+  let rowsToUse = dbRows;
+  if (birdType === "broiler" && dbRows.length > 0) {
+    const hasMareks = dbRows.some(r => r.vaccine.toLowerCase().includes("marek"));
+    const sameCount = dbRows.length === defaults.length;
+    if (!hasMareks || !sameCount) {
+      // Keep done status by dayOffset where possible
+      const doneByOffset = new Map(dbRows.map(r => [r.dayOffset, r.done]));
+      await db.delete(vaccinationsTable).where(eq(vaccinationsTable.flockId, flockId));
+      const today = new Date();
+      const start = new Date(startDate);
+      const toInsert = defaults.map((v) => {
+        const dueDate = new Date(start);
+        dueDate.setDate(dueDate.getDate() + v.dayOffset - 1);
+        const alreadyPast = dueDate <= today;
+        const previouslyDone = doneByOffset.get(v.dayOffset) ?? false;
+        return {
+          ...v,
+          flockId,
+          done: previouslyDone || alreadyPast,
+        };
+      });
+      const inserted = await db.insert(vaccinationsTable).values(toInsert).returning();
+      rowsToUse = inserted;
+      vaccinationCache.delete(cacheKey);
+    }
+  }
+
   let payload;
-  if (dbRows.length === 0) {
+  if (rowsToUse.length === 0) {
     const today = new Date();
     const start = new Date(startDate);
     const toInsert = defaults.map((v) => {
@@ -160,7 +189,7 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
     }));
     payload = GetVaccinationScheduleResponse.parse(result);
   } else {
-    const result = dbRows.map((row) => ({
+    const result = rowsToUse.map((row) => ({
       ...row,
       dueDate: addDays(startDate, row.dayOffset - 1),
     }));
