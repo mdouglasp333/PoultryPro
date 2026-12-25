@@ -7,7 +7,7 @@ import { ensureAdminExists } from "./lib/auth";
 import { ensureFarmPlanColumns } from "./lib/farm-plans";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
 import { regroupLegacyExpenses } from "./lib/expense-recategorize";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership, zeroConfirmedSettledCustomerBalances, repairInflatedWriteOffs } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership, zeroConfirmedSettledCustomerBalances, repairInflatedWriteOffs, reclassifyOtherInventoryToToxinBinder } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -77,6 +77,10 @@ if (Number.isNaN(port) || port <= 0) {
 
     runDataMigration().catch((e) =>
       logger.warn({ err: e }, "Data migration failed (non-fatal)")
+    );
+
+    reclassifyOtherInventoryToToxinBinder().catch((e) =>
+      logger.warn({ err: e }, "Inventory Other → Toxin Binder reclassify failed (non-fatal)")
     );
 
     resetStaleVaccinationSchedule().catch((e) =>
