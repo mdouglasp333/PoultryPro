@@ -1543,27 +1543,56 @@ export async function reclassifyOtherInventoryToToxinBinder(): Promise<void> {
 }
 
 /**
- * Normalize Toxin Binder inventory entries that were recorded in grams
- * into kilograms so stock totals are correct.
- * Safe to run on every startup — only touches rows still in g/grams.
+ * Normalize Toxin Binder inventory entries.
+ * - Converts any row still in g/grams → kg.
+ * - Also converts "out" rows that look like grams stored as kg
+ *   (quantity > 50, which is unrealistic for a single usage entry).
+ * Logs a short diagnostic every startup so we can see what it found.
+ * Safe to re-run — after conversion the rows no longer match the conditions.
  */
 export async function normalizeToxinBinderGramsToKg(): Promise<void> {
   try {
-    const result = await db.execute(sql`
+    // Diagnostic: log current toxin binder rows (type, qty, unit)
+    const diag = await db.execute(sql`
+      SELECT id, type, quantity_kg, unit, date
+      FROM inventory_entries
+      WHERE item ILIKE '%toxin%'
+      ORDER BY date, id
+    `);
+    const diagRows = (diag as any).rows ?? [];
+    console.log(`[inventory-migration] Toxin Binder rows found: ${diagRows.length}`);
+    for (const r of diagRows.slice(0, 20)) {
+      console.log(`  id=${r.id} type=${r.type} qty=${r.quantity_kg} unit=${r.unit} date=${r.date}`);
+    }
+
+    // 1) Explicit gram units
+    const gramResult = await db.execute(sql`
       UPDATE inventory_entries
       SET quantity_kg = quantity_kg * 0.001,
           unit = 'kg'
-      WHERE (item ILIKE '%toxin binder%' OR item ILIKE '%toxinbinder%')
-        AND unit IN ('g', 'grams', 'gram', 'G', 'Grams')
-      RETURNING id, quantity_kg
+      WHERE item ILIKE '%toxin%'
+        AND LOWER(unit) IN ('g', 'grams', 'gram')
+      RETURNING id
     `);
-    const rows = (result as any).rows ?? [];
+    const gramCount = (gramResult as any).rows?.length ?? 0;
+
+    // 2) Out entries with unrealistically large kg quantities (likely grams entered as kg)
+    const largeResult = await db.execute(sql`
+      UPDATE inventory_entries
+      SET quantity_kg = quantity_kg * 0.001,
+          unit = 'kg'
+      WHERE item ILIKE '%toxin%'
+        AND type = 'out'
+        AND unit = 'kg'
+        AND quantity_kg > 50
+      RETURNING id
+    `);
+    const largeCount = (largeResult as any).rows?.length ?? 0;
+
     console.log(
-      rows.length > 0
-        ? `[inventory-migration] Converted ${rows.length} Toxin Binder gram entry(ies) to kg`
-        : "[inventory-migration] No Toxin Binder gram entries to convert"
+      `[inventory-migration] Converted ${gramCount} gram-unit + ${largeCount} large-kg-out Toxin Binder entries to kg`
     );
   } catch (e) {
-    console.warn("[inventory-migration] Toxin Binder gram→kg conversion failed (non-fatal)", e);
+    console.warn("[inventory-migration] Toxin Binder normalization failed (non-fatal)", e);
   }
 }
