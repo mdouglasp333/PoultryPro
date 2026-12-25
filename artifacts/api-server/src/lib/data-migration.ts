@@ -1541,3 +1541,29 @@ export async function reclassifyOtherInventoryToToxinBinder(): Promise<void> {
     console.warn("[inventory-migration] Reclassify failed (non-fatal)", e);
   }
 }
+
+/**
+ * Normalize Toxin Binder inventory entries that were recorded in grams
+ * into kilograms so stock totals are correct.
+ * Safe to run on every startup — only touches rows still in g/grams.
+ */
+export async function normalizeToxinBinderGramsToKg(): Promise<void> {
+  try {
+    const result = await db.execute(sql`
+      UPDATE inventory_entries
+      SET quantity_kg = quantity_kg * 0.001,
+          unit = 'kg'
+      WHERE (item ILIKE '%toxin binder%' OR item ILIKE '%toxinbinder%')
+        AND unit IN ('g', 'grams', 'gram', 'G', 'Grams')
+      RETURNING id, quantity_kg
+    `);
+    const rows = (result as any).rows ?? [];
+    console.log(
+      rows.length > 0
+        ? `[inventory-migration] Converted ${rows.length} Toxin Binder gram entry(ies) to kg`
+        : "[inventory-migration] No Toxin Binder gram entries to convert"
+    );
+  } catch (e) {
+    console.warn("[inventory-migration] Toxin Binder gram→kg conversion failed (non-fatal)", e);
+  }
+}
