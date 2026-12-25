@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { and, eq, desc } from "drizzle-orm";
-import { db, inventoryEntriesTable } from "@workspace/db";
+import { and, eq, desc, inArray } from "drizzle-orm";
+import { db, inventoryEntriesTable, flocksTable } from "@workspace/db";
 import {
   GetInventoryResponse,
   CreateInventoryBody,
@@ -10,9 +10,25 @@ import {
 const router: IRouter = Router();
 
 router.get("/inventory", async (req, res): Promise<void> => {
-  const flockId = req.activeFlockId;
-  if (!flockId) { res.status(400).json({ error: "No active flock" }); return; }
-  const filter = eq(inventoryEntriesTable.flockId, flockId);
+  const activeFlockId = req.activeFlockId;
+  if (!activeFlockId) { res.status(400).json({ error: "No active flock" }); return; }
+  const farmId = req.user?.farmId;
+
+  let filter;
+  if (req.query.scope === "farm" && farmId) {
+    const fls = await db.select({ id: flocksTable.id }).from(flocksTable).where(eq(flocksTable.farmId, farmId));
+    if (fls.length === 0) { res.json([]); return; }
+    filter = inArray(inventoryEntriesTable.flockId, fls.map(f => f.id));
+  } else if (req.query.flockId) {
+    const id = parseInt(String(req.query.flockId));
+    const [flock] = !isNaN(id) && farmId
+      ? await db.select({ id: flocksTable.id }).from(flocksTable).where(and(eq(flocksTable.id, id), eq(flocksTable.farmId, farmId))).limit(1)
+      : [];
+    filter = flock ? eq(inventoryEntriesTable.flockId, flock.id) : eq(inventoryEntriesTable.flockId, activeFlockId);
+  } else {
+    filter = eq(inventoryEntriesTable.flockId, activeFlockId);
+  }
+
   const rows = await db
     .select()
     .from(inventoryEntriesTable)
