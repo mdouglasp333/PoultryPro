@@ -37,7 +37,7 @@ const INVENTORY_ITEMS = [
   "Maize Bran", "Maize Broken", "Soya Cake", "Sunflower Cake",
   "Galdus Layer", "KBC 30/35", "KLC 5", "Limestone/Shells",
   "Dewormers", "Disinfectants", "Toxin Binder", "Vaccinations", "Vitamins",
-  "Water", "Medicines", "Other",
+  "Water", "Medicines",
 ];
 
 const UNITS = ["kg", "bags (50 kg)", "liters", "g", "units", "trays", "pieces"];
