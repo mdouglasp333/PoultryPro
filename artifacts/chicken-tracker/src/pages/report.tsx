@@ -120,7 +120,13 @@ export default function Report() {
   const { data: inventory } = useQuery({
     queryKey: ["/api/inventory", activeFlockId],
     queryFn: () => customFetch<any[]>("/api/inventory"),
-    enabled: !!activeFlockId,
+    enabled: !!activeFlockId && viewMode === "active",
+  });
+  const { data: scopedInventory } = useQuery({
+    queryKey: ["/api/inventory", viewMode, activeFlockId],
+    queryFn: () => customFetch<any[]>(`/api/inventory${scopeParam}`),
+    enabled: viewMode !== "active",
+    staleTime: 60_000,
   });
   const deleteRecord = useDeleteDailyRecord();
   const deleteExpense = useDeleteExpense();
@@ -165,6 +171,7 @@ export default function Report() {
   const displayExpenses = isActiveFlock ? (expenses ?? []) : (scopedExpenses ?? []);
   const displayEggSales = isActiveFlock ? (eggSales ?? []) : (scopedEggSales ?? []);
   const displayBirdSales = isActiveFlock ? (birdSales ?? []) : (scopedBirdSales ?? []);
+  const displayInventory = isActiveFlock ? (inventory ?? []) : (scopedInventory ?? []);
   const displayProduction = isActiveFlock
     ? production
     : typeof viewMode === "number"
@@ -448,7 +455,7 @@ export default function Report() {
       {tab === "expenses" && (
         <ExpensesTab
           expenses={displaySortedExpenses}
-          inventory={isActiveFlock ? (inventory ?? []) : []}
+          inventory={displayInventory}
           isActiveFlock={isActiveFlock}
           deleteExpense={(id) => {
             if (confirm("Delete this expense?")) {
@@ -998,7 +1005,10 @@ function ExpensesTab({
             <Package className="w-4 h-4 text-muted-foreground" />
             <div>
               <h3 className="font-display font-bold text-base">Inventory Stock Summary</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">{inventory.length} log entries · {stockSummary.length} items tracked</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {inventory.length} log entries · {stockSummary.length} items tracked
+                {!isActiveFlock && " · Entire farm"}
+              </p>
             </div>
           </div>
           <div className="overflow-x-auto">
