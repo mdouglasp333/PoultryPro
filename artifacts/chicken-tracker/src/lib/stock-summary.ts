@@ -4,7 +4,7 @@
 export type StockEntry = {
   type: "in" | "out" | string;
   item: string;
-  quantityKg: number;   // quantity in `unit` (despite the name)
+  quantityKg: number;   // quantity in \`unit\` (despite the name)
   unit: string;
   costUgx?: number | null;
 };
@@ -25,33 +25,47 @@ export type StockLine = {
   low: boolean;   // 20% or less left
 };
 
-const TO_KG: Record<string, number> = { "kg": 1, "bags (50 kg)": 50, "g": 0.001 };
-const round2 = (n: number) => Math.round(n * 100) / 100;
+// Weight units we know how to convert to kg.
+const TO_KG: Record<string, number> = {
+  "kg": 1,
+  "kgs": 1,
+  "bags (50 kg)": 50,
+  "g": 0.001,
+  "grams": 0.001,
+  "gram": 0.001,
+};
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 export function summarizeStock(entries: StockEntry[]): StockLine[] {
   const items = Array.from(new Set(entries.map((e) => e.item)));
   return items
     .map((item) => {
       const rows = entries.filter((e) => e.item === item);
-      // Mixed weight units (e.g. stocked in as bags, out in kg) are converted
-      // to kg so they subtract correctly; otherwise keep the unit staff used.
-      const convert =
-        rows.every((e) => TO_KG[e.unit] !== undefined) && new Set(rows.map((e) => e.unit)).size > 1;
-      const qty = (e: StockEntry) => (convert ? e.quantityKg * TO_KG[e.unit] : e.quantityKg);
+
+      // Always convert known weight units to kg so g / kg / bags mix correctly.
+      // If every row uses a known weight unit, display as kg.
+      const allWeight = rows.every((e) => TO_KG[(e.unit || "").toLowerCase()] !== undefined);
+      const toKg = (e: StockEntry) => {
+        const factor = TO_KG[(e.unit || "").toLowerCase()];
+        return factor !== undefined ? e.quantityKg * factor : e.quantityKg;
+      };
+
       const ins = rows.filter((e) => e.type === "in");
       const outs = rows.filter((e) => e.type === "out");
-      // Rounded to 2 decimals so tiny leftovers like 0.0000000000004 count as 0.
-      const bought = round2(ins.reduce((s, e) => s + qty(e), 0));
-      const used = round2(outs.reduce((s, e) => s + qty(e), 0));
-      const remaining = Math.max(0, round2(bought - used));
+
+      const bought = round3(ins.reduce((s, e) => s + toKg(e), 0));
+      const used = round3(outs.reduce((s, e) => s + toKg(e), 0));
+      const remaining = Math.max(0, round3(bought - used));
       const out = bought > 0 && remaining <= 0;
+
       return {
         item,
         bought,
         used,
         remaining,
         costTotal: ins.reduce((s, e) => s + (e.costUgx ?? 0), 0),
-        unit: convert ? "kg" : (rows[0]?.unit ?? "kg"),
+        unit: allWeight ? "kg" : (rows[0]?.unit ?? "kg"),
         pctUsed: bought > 0 ? Math.min(100, (used / bought) * 100) : 0,
         barPct: out
           ? 100
