@@ -7,7 +7,7 @@ import { ensureAdminExists } from "./lib/auth";
 import { ensureFarmPlanColumns } from "./lib/farm-plans";
 import { ensureDefaultFeedIngredients } from "./lib/seed";
 import { regroupLegacyExpenses } from "./lib/expense-recategorize";
-import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership, zeroConfirmedSettledCustomerBalances, repairInflatedWriteOffs, reclassifyOtherInventoryToToxinBinder } from "./lib/data-migration";
+import { runDataMigration, resetStaleVaccinationSchedule, ensureEggSalesTable, ensureBirdSalesTable, ensureCustomersTable, clearDeletedReceiptCredits, markConfirmedNcdIbDosesDone, ensureTransactionTables, ensureTransactionReferenceColumns, seedTransactionBalances, ensureCreditAppliedColumn, ensureLoansTable, migrateLegacyFlockOwnership, zeroConfirmedSettledCustomerBalances, repairInflatedWriteOffs, reclassifyOtherInventoryToToxinBinder, normalizeToxinBinderGramsToKg } from "./lib/data-migration";
 
 const rawPort = process.env["PORT"];
 
@@ -81,6 +81,10 @@ if (Number.isNaN(port) || port <= 0) {
 
     reclassifyOtherInventoryToToxinBinder().catch((e) =>
       logger.warn({ err: e }, "Inventory Other → Toxin Binder reclassify failed (non-fatal)")
+    );
+
+    normalizeToxinBinderGramsToKg().catch((e) =>
+      logger.warn({ err: e }, "Toxin Binder gram→kg conversion failed (non-fatal)")
     );
 
     resetStaleVaccinationSchedule().catch((e) =>
