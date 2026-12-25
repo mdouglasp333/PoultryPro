@@ -1515,3 +1515,29 @@ export async function repairInflatedWriteOffs(): Promise<void> {
       : "[write-off-repair] bird_sales: nothing to repair.");
   });
 }
+
+/**
+ * One-time reclassification: inventory entries previously recorded as
+ * "Other" / "Others" are actually Toxin Binder.
+ * Safe to run on every startup — becomes a no-op once nothing matches.
+ */
+export async function reclassifyOtherInventoryToToxinBinder(): Promise<void> {
+  try {
+    const result = await db.execute(sql`
+      UPDATE inventory_entries
+      SET item = 'Toxin Binder',
+          category = 'Toxin Binder'
+      WHERE item IN ('Other', 'Others')
+         OR category IN ('Other', 'Others')
+      RETURNING id
+    `);
+    const count = (result as any).rows?.length ?? 0;
+    console.log(
+      count > 0
+        ? `[inventory-migration] Reclassified ${count} 'Other'/'Others' → 'Toxin Binder'`
+        : "[inventory-migration] No 'Other' inventory rows to reclassify"
+    );
+  } catch (e) {
+    console.warn("[inventory-migration] Reclassify failed (non-fatal)", e);
+  }
+}
