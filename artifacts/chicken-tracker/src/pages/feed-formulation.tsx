@@ -1419,8 +1419,8 @@ export default function FeedFormulationPage() {
     { key: 'developer',  label: 'Developer',   startWeek: 11, endWeek: 17, calcEndWeek: 18,                           group: 'growth'     },
     { key: 'preLayer',   label: 'Pre Layer',   startWeek: 18, endWeek: 19, calcEndWeek: 20,                           group: 'prelay'     },
     { key: 'prePeak',    label: 'Pre Peak',    startWeek: 20, endWeek: 28, calcEndWeek: 29,                           group: 'production' },
-    { key: 'layer1',     label: 'Layer 1',     startWeek: 29, endWeek: 45, calcEndWeek: 46,                           group: 'production' },
-    { key: 'layer2',     label: 'Layer 2',     startWeek: 46, endWeek: endOfCycleWeek, calcEndWeek: endOfCycleWeek + 1, group: 'production' },
+    { key: 'layer1',     label: 'Layer 1',     startWeek: 29, endWeek: 44, calcEndWeek: 45,                           group: 'production' },
+    { key: 'layer2',     label: 'Layer 2',     startWeek: 45, endWeek: endOfCycleWeek, calcEndWeek: endOfCycleWeek + 1, group: 'production' },
   ], [isHendrix, endOfCycleWeek]);
 
   // ── Requirements calculation ──────────────────────────────────────────────

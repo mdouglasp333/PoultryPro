@@ -36,8 +36,8 @@ function getFeedPhase(ageWeeks: number): string {
   if (ageWeeks < 18) return "Developer";   // display weeks 11–17
   if (ageWeeks < 20) return "Pre Layer";   // display weeks 18–19
   if (ageWeeks < 29) return "Pre Peak";    // display weeks 20–28
-  if (ageWeeks < 46) return "Layer 1";     // display weeks 29–45
-  return "Layer 2";                        // display weeks 46+
+  if (ageWeeks < 45) return "Layer 1";     // display weeks 29–44
+  return "Layer 2";                        // from 45 weeks
 }
 
 const PHASE_KEY_MAP: Record<string, string> = {

@@ -21,8 +21,8 @@ function getFeedPhase(ageWeeks: number): string {
   if (ageWeeks < 18) return "Developer";   // days 77–125 (7 weeks)
   if (ageWeeks < 20) return "Pre Layer";   // days 126–139 (2 weeks)
   if (ageWeeks < 29) return "Pre Peak";    // days 140–202 (9 weeks)
-  if (ageWeeks < 46) return "Layer 1";     // days 203–321 (17 weeks)
-  return "Layer 2";                        // days 322+
+  if (ageWeeks < 45) return "Layer 1";     // days 203–314 (16 weeks)
+  return "Layer 2";                        // days 315+, from 45 weeks
 }
 
 /** Hendrix 5-phase naming (Chick / Grower / Pre-lay / Layer 1 / Layer 2) */

@@ -85,8 +85,8 @@ function getFeedPhase(ageWeeks: number): string {
   if (ageWeeks < 18) return "Developer";   // days 77–125 (7 weeks)
   if (ageWeeks < 20) return "Pre Layer";   // days 126–139 (2 weeks)
   if (ageWeeks < 29) return "Pre Peak";    // days 140–202 (9 weeks)
-  if (ageWeeks < 46) return "Layer 1";     // days 203–321 (17 weeks)
-  return "Layer 2";                        // days 322+
+  if (ageWeeks < 45) return "Layer 1";     // days 203–314 (16 weeks)
+  return "Layer 2";                        // days 315+, from 45 weeks
 }
 
 const PHASE_KEYS: Record<string, string> = {
@@ -572,7 +572,7 @@ const PHASE_START_DAYS: Record<string, number> = {
   "Pre Layer":   126,  // week 18
   "Pre Peak":    140,  // week 20
   "Layer 1":     203,  // week 29
-  "Layer 2":     322,  // week 46
+  "Layer 2":     315,  // week 45
 };
 
 // Full calendar length of each completed phase
@@ -583,7 +583,7 @@ const PHASE_FULL_DAYS: Record<string, number> = {
   "Developer":   49,   // days 77–125 (7 weeks)
   "Pre Layer":   14,   // days 126–139 (2 weeks)
   "Pre Peak":    63,   // days 140–202 (9 weeks)
-  "Layer 1":     119,  // days 203–321 (17 weeks)
+  "Layer 1":     112,  // days 203–314 (16 weeks)
   // "Layer 2" is ongoing — no fixed end
 };
 
