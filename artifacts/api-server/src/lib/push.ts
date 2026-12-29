@@ -293,6 +293,10 @@ export async function dueVaccinationsFor(farmId: number | null): Promise<DueVacc
     WHERE v.done = FALSE
       AND f.is_active = TRUE
       AND (${farmId}::int IS NULL OR f.farm_id = ${farmId}::int)
+      AND NOT (
+        LOWER(BTRIM(v.vaccine)) = 'mycoplasma'
+        AND EXISTS (SELECT 1 FROM farms fm WHERE fm.id = f.farm_id AND fm.is_owner = TRUE)
+      )
       AND (f.start_date + (v.day_offset - 1)) BETWEEN (SELECT d FROM today) - 7 AND (SELECT d FROM today) + 1
     ORDER BY days_until, f.name
   `);

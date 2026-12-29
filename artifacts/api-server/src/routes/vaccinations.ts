@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, asc } from "drizzle-orm";
+import { and, eq, asc, sql } from "drizzle-orm";
 import { db, vaccinationsTable, flocksTable } from "@workspace/db";
 import {
   GetVaccinationScheduleResponse,
@@ -102,6 +102,25 @@ const BROILER_DEFAULT_VACCINATIONS = [
   },
 ];
 
+// The owner farm does not use the Mycoplasma vaccine. Stored records are preserved.
+function isMycoplasma(vaccine: string): boolean {
+  return vaccine.trim().toLowerCase() === "mycoplasma";
+}
+
+async function isOwnerFarmFlock(flockId: number): Promise<boolean> {
+  const result = await db.execute<{ is_owner: boolean }>(sql`
+    SELECT fm.is_owner
+    FROM flocks f
+    JOIN farms fm ON fm.id = f.farm_id
+    WHERE f.id = ${flockId}
+  `);
+  return result.rows[0]?.is_owner === true;
+}
+
+function visibleVaccinations<T extends { vaccine: string }>(rows: T[], ownerFarm: boolean): T[] {
+  return ownerFarm ? rows.filter((row) => !isMycoplasma(row.vaccine)) : rows;
+}
+
 function addDays(dateStr: string, days: number): string {
   const d = new Date(dateStr);
   d.setDate(d.getDate() + days);
@@ -116,7 +135,7 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
 
   const hit = vaccinationCache.get(cacheKey);
   if (hit) {
-    res.json(hit);
+    res.json(visibleVaccinations(hit as { vaccine: string }[], await isOwnerFarmFlock(flockId)));
     return;
   }
 
@@ -142,6 +161,7 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
   // For broilers, force-update if the schedule doesn't match the current chart
   // (e.g. missing Mareks or different vaccine list). Preserves "done" status where dayOffset matches.
   let rowsToUse = dbRows;
+  const ownerFarm = await isOwnerFarmFlock(flockId);
   if (birdType === "broiler" && dbRows.length > 0) {
     const hasMareks = dbRows.some(r => r.vaccine.toLowerCase().includes("marek"));
     const sameCount = dbRows.length === defaults.length;
@@ -169,10 +189,11 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
   }
 
   let payload;
-  if (rowsToUse.length === 0) {
+  // Decide whether to seed using the original stored rows, before any hidden vaccines are filtered.
+  if (dbRows.length === 0) {
     const today = new Date();
     const start = new Date(startDate);
-    const toInsert = defaults.map((v) => {
+    const toInsert = visibleVaccinations(defaults, ownerFarm).map((v) => {
       const dueDate = new Date(start);
       dueDate.setDate(dueDate.getDate() + v.dayOffset - 1);
       const alreadyPast = dueDate <= today;
@@ -187,13 +208,13 @@ router.get("/vaccination-schedule", async (req, res): Promise<void> => {
       ...row,
       dueDate: addDays(startDate, row.dayOffset - 1),
     }));
-    payload = GetVaccinationScheduleResponse.parse(result);
+    payload = GetVaccinationScheduleResponse.parse(visibleVaccinations(result, ownerFarm));
   } else {
     const result = rowsToUse.map((row) => ({
       ...row,
       dueDate: addDays(startDate, row.dayOffset - 1),
     }));
-    payload = GetVaccinationScheduleResponse.parse(result);
+    payload = GetVaccinationScheduleResponse.parse(visibleVaccinations(result, ownerFarm));
   }
 
   vaccinationCache.set(cacheKey, payload);
@@ -213,7 +234,19 @@ router.put("/vaccination-schedule", async (req, res): Promise<void> => {
   const [row] = await db
     .update(vaccinationsTable)
     .set({ done: parsed.data.done })
-    .where(and(eq(vaccinationsTable.id, parsed.data.id), eq(vaccinationsTable.flockId, flockId)))
+    .where(and(
+      eq(vaccinationsTable.id, parsed.data.id),
+      eq(vaccinationsTable.flockId, flockId),
+      // A stale client must not update a hidden owner-farm Mycoplasma entry.
+      sql`NOT (
+        LOWER(BTRIM(${vaccinationsTable.vaccine})) = 'mycoplasma'
+        AND EXISTS (
+          SELECT 1 FROM flocks f
+          JOIN farms fm ON fm.id = f.farm_id
+          WHERE f.id = ${vaccinationsTable.flockId} AND fm.is_owner = TRUE
+        )
+      )`,
+    ))
     .returning();
 
   if (!row) {
